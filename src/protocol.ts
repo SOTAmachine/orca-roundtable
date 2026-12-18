@@ -1,0 +1,105 @@
+export const cliIds = ['codex', 'claude', 'gemini', 'grok', 'antigravity', 'copilot', 'cursor', 'kimi', 'opencode', 'devin', 'glm'] as const
+export const apiIds = ['opencodego','minimax','deepseek'] as const
+export type ApiAgent = typeof apiIds[number]
+export const ids = [...cliIds, ...apiIds] as const
+export type Agent = typeof ids[number]
+export type CliAgent = typeof cliIds[number]
+export const names = { codex: 'Codex', claude: 'Claude', gemini: 'Gemini', grok: 'Grok', antigravity:'Antigravity', copilot:'Copilot', cursor:'Cursor', kimi:'Kimi', opencode:'OpenCode', opencodego:'OpenCode Go', devin:'Devin', minimax:'MiniMax', glm:'GLM', deepseek: 'DeepSeek', you: 'You', chair:'Chair' }
+export const providerNames = {...names, copilot:'GitHub Copilot', grok:'Grok (xAI)', deepseek:'DeepSeek API',
+  gemini:'Gemini CLI (legacy)', glm:'GLM Coding Plan'}
+export const providerOrder:Agent[] = ['codex','claude','antigravity','gemini','grok','opencode','opencodego','devin','minimax','cursor','copilot','glm','deepseek','kimi']
+export function apiAgent(id:unknown): id is ApiAgent { return apiIds.some(a=>a===id) }
+export function needsFull(id:Agent) { return id==='cursor' || id==='opencode' || id==='devin' || id==='glm' }
+export const modelDefaults = {deepseek:'deepseek-flash',glm:'glm-5.3',minimax:'MiniMax-M2.7',opencodego:'deepseek-v4-pro'}
+export type AgentState = 'ready' | 'local' | 'signin' | 'missing' | 'profile' | 'connect' | 'unverified'
+export type Roster = { states: Record<Agent, AgentState>; synced: boolean; deepSeekInOrca: boolean; usageOnly?:Agent[]; viaOpenCode?:ApiAgent[]; extra?:string[] }
+export function selectable(state: AgentState) { return state === 'ready' || state === 'local' || state === 'unverified' }
+export function textAdvisor(id:Agent): id is Exclude<Agent,'codex'|'claude'|'gemini'|'grok'|'deepseek'> {
+  return id!=='codex' && id!=='claude' && id!=='gemini' && id!=='grok' && id!=='deepseek'
+}
+export type Bot = { id:string; name:string; agent:string }
+export type ChairRequest = { botId:string; purpose:'guide'|'summary'|'moderate'|'mention'; discussion:string; remaining?:number }
+export type ChairAnswer = {text:string; name:string} | {error:string}
+export type BotList = {bots:Bot[]; error?:string}
+export function chairIdentity(name:string) {
+  return 'You are ' + name + ', the advisory chair for Roundtable. Keep independent views focused on the host’s question, surface disagreements and recommend a next step. Advise only. Never execute tasks or contact others.'
+}
+export type ChairSetup =
+  | {step:'welcome'|'off'}
+  | {step:'pending'; name:string; automatic:boolean; prepared?:boolean}
+  | {step:'linked'; bot:Bot; enabled:boolean; automatic:boolean; available:boolean}
+export type ChairAction =
+  | {action:'status'|'skip'}
+  | {action:'begin'|'prepare'|'check'|'connect'; name:string; automatic:boolean}
+  | {action:'unlink'; id:string}
+  | {action:'update'; id:string; enabled:boolean; automatic:boolean}
+export type ChairResult = ChairSetup | {error:string}
+export type Page = { url: string; text: string; capture?: string }
+export type Message = { by: Agent | 'you' | 'chair'; model?:string; qualified?:boolean; chairName?:string; text: string; at?: number; round?: number; summary?: boolean; error?: boolean; searched?: boolean; visual?: boolean; replyTo?: number; newTopic?: boolean
+  phase?:'opening'|'challenge'|'synthesis'
+  outcome?:'open'|'waiting'|'research'|'decided'
+}
+
+// The seat routes replies. Its selected model determines the name in the room.
+export function chatIdentity(id:Message['by'], model?:string) {
+  if (id==='opencodego' && model==='') model=modelDefaults.opencodego
+  if ((id==='opencode' || id==='opencodego') && typeof model==='string' &&
+      /^(?:deepseek\/|(?:[^/]+\/)?deepseek(?:$|[-.:_]))/i.test(model)) return 'deepseek'
+  return id
+}
+export function attribution(id:Agent, models:Partial<Models>, people:Agent[]):Pick<Message,'by'|'model'|'qualified'> {
+  const model = id==='opencodego' && models[id]==='' ? modelDefaults.opencodego : models[id]
+  if (chatIdentity(id,model)===id) return {by:id}
+  const duplicate = people.some(other=>other!==id && chatIdentity(other,models[other])==='deepseek')
+  return {by:id,model,...(duplicate?{qualified:true}:{})}
+}
+export function chatName(id:Agent, models:Partial<Models>, people:Agent[]) {
+  return speaker(attribution(id,models,people))
+}
+export function speaker(m: Pick<Message,'by'|'model'|'qualified'|'chairName'>) {
+  if (m.by==='chair' && m.chairName) return m.chairName
+  const identity = chatIdentity(m.by,m.model)
+  return names[identity]+(identity!==m.by && m.qualified ? ' ('+names[m.by]+')' : '')
+}
+export type Access = 'chat' | 'web' | 'full'
+export type Models = Record<Agent, string>
+export const effortLevels = ['none','minimal','low','medium','high','xhigh','max'] as const
+export type Effort = typeof effortLevels[number]
+export type Tuning = {effort?:Effort; fast?:boolean}
+export type Preferences = Partial<Record<Agent,Tuning>>
+export type ModelOption = {id:string; label:string; efforts:Effort[]; defaultEffort?:Effort; fast:boolean; isDefault?:boolean}
+export type Catalog = {models:ModelOption[]; source:'orca'|'deepseek'|'suggestions'|'opencodego'|'minimax'}
+export function supportsEffort(id:Agent, value:unknown):value is Effort {
+  return effortLevels.some(e=>e===value) && (id==='codex' ||
+    (id==='claude' && value!=='minimal' && value!=='none') || (id==='antigravity' && value!=='minimal'))
+}
+export function supportsFast(id:Agent) { return id==='codex' || id==='claude' }
+export function tuningFor(id:Agent, value?:Tuning):Tuning {
+  return {
+    ...(supportsEffort(id,value?.effort) ? {effort:value.effort} : {}),
+    ...(supportsFast(id) && typeof value?.fast==='boolean' ? {fast:value.fast} : {})
+  }
+}
+export type Turn = { agent: Agent; prompt: string; access?: Access; model?: string; viaOpenCode?:boolean; capture?: string } & Tuning
+export function validModel(value: unknown): value is string {
+  return typeof value === 'string' && (value === '' || /^[a-zA-Z0-9][a-zA-Z0-9._:/@+\[\]-]{0,159}$/.test(value))
+}
+export type Answer = { text: string; searched?: boolean } | { error: string }
+export const maxPrompt = 24000
+export const maxReply = 4000
+
+declare module 'orca' {
+  interface PluginRequests {
+    'room.agents': { output: Agent[] }
+    'room.openAccounts': { output:boolean }
+    'room.roster': { output: Roster }
+    'room.models': { input: {agent:Agent}; output: Catalog }
+    'room.chairSetup': { input: ChairAction; output: ChairResult }
+    'room.chair': { input: ChairRequest; output: ChairAnswer }
+    'room.page': { input: { url: string }; output: Page | null }
+    'room.release': { input: { capture: string }; output: boolean }
+    'room.connect': { input: { apiKey: string; agent?:ApiAgent }; output: { error?: string } }
+    'room.disconnect': { input: {agent:ApiAgent} | undefined; output: { error?: string } }
+    'room.reply': { input: Turn; output: Answer }
+  }
+}

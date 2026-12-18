@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Roundtable</title>
+  <link rel="stylesheet" href="./panel.css">
+</head>
+<body>
+  <svg width="0" height="0" class="defs" aria-hidden="true">
+    <defs>
+      <symbol id="codex" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16"/></symbol>
+      <symbol id="claude" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M7 3.34l10 17.32M3.34 7l17.32 10M3.34 17 20.66 7M7 20.66 17 3.34"/></symbol>
+      <symbol id="gemini" viewBox="0 0 24 24"><path d="M12 2Q11 11 2 12q9 1 10 10 1-9 10-10Q13 11 12 2Z"/></symbol>
+      <symbol id="grok" viewBox="0 0 24 24"><path d="M15 4a8.5 8.5 0 0 0-11 11M9 20A8.5 8.5 0 0 0 20 9M2 22 22 2M12 12l6-3"/></symbol>
+      <symbol id="antigravity" viewBox="0 0 24 24"><path stroke-width="3" d="M2 19C7 19 8 5 12 5S17 19 22 19"/></symbol>
+      <symbol id="copilot" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="6"/><path d="M3 10h18M12 4v6M8 14v2m8-2v2M1 12v4m22-4v4"/></symbol>
+      <symbol id="cursor" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M3 7h18l-9 15"/></symbol>
+      <symbol id="kimi" viewBox="0 0 24 24"><path d="M5 3v18M5 14 16 3m-6 7 9 11" stroke-width="3"/><circle cx="19" cy="8" r="1"/></symbol>
+      <symbol id="opencode" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM9 8h6v8H9z" fill-rule="evenodd" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="opencodego" viewBox="0 0 24 24"><use href="#opencode"/></symbol>
+      <symbol id="devin" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="8.5" cy="7" r="3.7"/><circle cx="8.5" cy="17" r="3.7"/><circle cx="16.5" cy="12" r="3.7"/></g></symbol>
+      <symbol id="minimax" viewBox="0 0 24 24"><path d="M2 12h1m2-4v8m3-12v16m3-12v8m3-11v14m3-12v10m3-7v4m2-2h1"/></symbol>
+      <symbol id="glm" viewBox="0 0 24 24"><path stroke-width="3" d="M5 5h13L6 19h13"/></symbol>
+      <symbol id="deepseek" viewBox="0 0 24 24"><path d="M2 10q6-4 12 1 4 2 5-2-3-1-3-5l4 2 3-2q0 4-3 5-1 12-12 9-5-2-6-8Z"/><path d="M6 12h.3M10 14q2 4 5 5"/></symbol>
+      <symbol id="searchIcon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+      <symbol id="bolt" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></symbol>
+      <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+      <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+      <symbol id="reply" viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M3 11h10q7 0 7 8"/></symbol>
+      <symbol id="pin" viewBox="0 0 24 24"><path d="M8 3h8l-1 8 4 4H5l4-4-1-8ZM12 15v7"/></symbol>
+      <symbol id="notesIcon" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zM14 3v5h5M9 12h6m-6 4h5"/></symbol>
+      <symbol id="planIcon" viewBox="0 0 24 24"><path d="m3 6 2 2 4-4M12 6h9M3 15l2 2 4-4M12 15h9"/></symbol>
+      <symbol id="peopleIcon" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a7 6 0 0 1 14 0v2M16 4q6 3 0 8m2 3q4 1 4 6"/></symbol>
+      <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+      <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+      <symbol id="cross" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+      <symbol id="logo" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12 1 22 7v10L12 23 2 17V7zM12 6 7 9v6l5 3 5-3V9z"/><circle cx="12" cy="12" r="2" fill="currentColor"/></symbol>
+      <symbol id="roundtable" viewBox="0 0 32 32">
+        <g stroke-width="5">
+          <path d="M16 3v5m0 16v5M3 16h5m16 0h5"/>
+          <path opacity=".68" d="m6.8 6.8 3.5 3.5m11.4 11.4 3.5 3.5m0-18.4-3.5 3.5M10.3 21.7l-3.5 3.5"/>
+        </g>
+      </symbol>
+      <symbol id="chatIcon" viewBox="0 0 24 24"><path d="M20.5 12a8.5 8.5 0 0 1-12 7.7L3 21l1.4-5A8.5 8.5 0 1 1 20.5 12Z"/><path d="M8 10.5h8M8 14h5"/></symbol>
+      <symbol id="playIcon" viewBox="0 0 24 24"><path d="M6 4.5v15l13-7.5z"/></symbol>
+      <symbol id="sparkIcon" viewBox="0 0 24 24"><path d="M9.5 4Q10 13 18 13q-8 .5-8.5 9Q9 13.5 1 13q8 0 8.5-9ZM19 2v6m-3-3h6"/></symbol>
+      <symbol id="latestIcon" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></symbol>
+      <symbol id="lockIcon" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+    </defs>
+  </svg>
+  <header>
+    <div class="mast">
+      <div class="brand"><svg><use href="#roundtable"/></svg>Roundtable</div>
+      <span id="title"></span>
+      <button id="find" aria-label="Find in chat" title="Find in chat" aria-expanded="false" aria-controls="findBar"><svg><use href="#searchIcon"/></svg></button>
+      <button id="save" title="Export transcript" aria-label="Export transcript" disabled><svg><use href="#down"/></svg></button>
+      <button id="new" aria-label="New meeting" title="New meeting" disabled><svg><use href="#plus"/></svg>New meeting</button>
+    </div>
+    <nav aria-label="Meeting">
+      <button id="chatTab" aria-pressed="true" title="Back to chat"><svg><use href="#chatIcon"/></svg>Chat</button>
+      <button id="notesTab" title="Notes" aria-label="Notes"><svg><use href="#notesIcon"/></svg>Notes<span id="pinCount" hidden></span></button>
+      <button id="planTab" title="Plan" aria-label="Plan"><svg><use href="#planIcon"/></svg>Plan</button>
+      <button id="peopleTab" title="People and models" aria-label="People and models"><span id="lineup" aria-hidden="true"></span><svg><use href="#peopleIcon"/></svg>People</button>
+    </nav>
+  </header>
+  <div id="workspace">
+    <section id="room">
+      <div id="findBar" role="search" hidden>
+        <svg><use href="#searchIcon"/></svg>
+        <input id="findText" type="text" maxlength="160" autocomplete="off" aria-label="Search messages" placeholder="Find a message or speaker">
+        <output id="findResult" aria-live="polite"></output>
+        <button id="previous" disabled title="Previous match" aria-label="Previous match"><svg><use href="#arrow"/></svg></button>
+        <button id="next" disabled title="Next match" aria-label="Next match"><svg><use href="#latestIcon"/></svg></button>
+        <button id="closeFind" title="Close search" aria-label="Close search"><svg><use href="#cross"/></svg></button>
+      </div>
+      <main id="scroll">
+        <div id="messages" role="log" aria-label="Discussion"></div>
+        <div id="welcome" hidden>
+          <svg><use href="#roundtable"/></svg>
+          <h2>What’s on the agenda?</h2>
+          <p>Invite your advisors to compare ideas, challenge assumptions and recommend a next step.</p>
+          <button id="openNew" class="primary"><svg><use href="#plus"/></svg>New meeting</button>
+        </div>
+      </main>
+      <footer>
+        <button id="latest" hidden><svg><use href="#latestIcon"/></svg>Latest</button>
+        <div id="activity" class="row">
+          <label class="outcome" hidden><select id="meetingStatus" aria-label="Meeting status" title="Change meeting status"></select></label>
+          <p id="status" role="status"></p>
+          <div class="row" id="extras" hidden>
+            <span id="retries"></span><button id="again"><svg><use href="#playIcon"/></svg>Continue</button>
+            <button id="guide" hidden><svg><use href="#logo"/></svg><span id="guideLabel">Ask chair</span></button>
+            <button id="recap"><svg><use href="#sparkIcon"/></svg>Summarize</button>
+            <button id="newTopic" aria-pressed="false" title="Start the next message without previous context"><svg><use href="#plus"/></svg>New topic</button>
+          </div>
+          <button id="stop" hidden>■ Stop</button>
+        </div>
+        <form id="composer">
+          <div class="row" id="topicBar" hidden>Start fresh
+            <select id="topicFormat" aria-label="New topic format"><option value="debate">Structured debate</option><option value="chat">Open chat</option></select>
+            <button type="button" id="cancelTopic" aria-label="Cancel new topic">×</button>
+          </div>
+          <div id="replyBar" hidden><span id="replyLabel"></span><button type="button" id="cancelReply" aria-label="Cancel reply">×</button></div>
+          <div id="topicMentions" class="mentions" role="listbox" aria-label="Mention an advisor" hidden></div>
+          <div class="mentionField">
+            <div class="highlights" aria-hidden="true"></div>
+            <textarea id="topic" rows="2" maxlength="2000" aria-label="Message" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="topicMentions" placeholder="Message the room or @mention someone…" disabled></textarea>
+          </div>
+          <div class="row controls">
+            <label class="target">@<select id="to" aria-label="Address your message"></select></label>
+            <label class="mode"><svg><use href="#globe"/></svg><select id="access" aria-label="Tool access" disabled>
+              <option value="chat">Chat only</option><option value="web" selected>Web search</option><option value="full">Full tools</option>
+            </select></label>
+            <span class="shared" title="Messages and mentions are shared with the room"><svg><use href="#peopleIcon"/></svg>Visible to the room</span>
+            <button class="primary" id="send" aria-label="Send to room" title="Send to room" disabled><svg><use href="#arrow"/></svg></button>
+          </div>
+        </form>
+        <p id="privacy"></p>
+      </footer>
+    </section>
+    <aside id="side" hidden>
+      <div class="row"><h2 id="sideTitle"></h2><button id="closeSide" aria-label="Close pane"><svg><use href="#cross"/></svg></button></div>
+      <section id="notesPane" hidden>
+        <label for="notes"><svg><use href="#lockIcon"/></svg>Private notes</label>
+        <textarea id="notes" rows="7" maxlength="10000" placeholder="Jot down decisions or open questions…"></textarea>
+        <p class="fine">Saved locally. Only you see these notes.</p>
+        <h3><svg><use href="#pin"/></svg>Pinned messages</h3><div id="pins"></div>
+      </section>
+      <section id="planPane" hidden>
+        <div class="row planTools">
+          <label class="outcome"><select id="planStatus" aria-label="Plan status" title="Change meeting status"></select></label>
+          <button id="brief" title="Export brief as Markdown"><svg><use href="#down"/></svg>Export brief</button>
+        </div>
+        <div id="planLead"></div>
+        <button class="primary" id="createPlan"><svg><use href="#sparkIcon"/></svg><span id="planAction">Get recommendation</span></button>
+        <div id="plan"></div>
+        <details id="archives"><summary>Archived meetings</summary><div id="archiveList"></div></details>
+        <p class="fine">Saved locally. Changing status never assigns work or runs tools.</p>
+      </section>
+      <section id="peoplePane" hidden>
+        <div class="chairSettings">
+          <h3 class="row"><svg><use href="#logo"/></svg><span id="chairTitle">Chairman</span><button id="manageChair">Set up</button></h3>
+          <p class="fine" id="chairHint"></p>
+        </div>
+        <h3 class="row"><span id="peopleLabel">Advisors</span><button id="syncPeople">Refresh from Orca</button></h3>
+        <p class="fine pickerHint">Choose an advisor to change their model or invitation.</p>
+        <div id="people" class="picker"></div>
+        <details class="more"><summary>More providers</summary><div class="picker" id="peopleMore"></div><p class="fine" id="peopleInfo"></p></details>
+        <div id="connected" hidden></div>
+        <p id="missing" class="fine"></p>
+        <h3>Participant views</h3>
+        <div id="views"></div>
+      </section>
+      <section id="threadPane" hidden><div id="thread"></div><button id="address">Reply in room</button></section>
+    </aside>
+  </div>
+  <dialog id="modelMenu" aria-label="Choose a model">
+    <div class="modelSearch">
+      <svg aria-hidden="true"><use href="#searchIcon"/></svg>
+      <input type="search" id="modelSearch" autocomplete="off" spellcheck="false" maxlength="160" placeholder="Search all models and agents…" aria-label="Search all models and agents">
+      <button id="closeModels" aria-label="Cancel model selection" title="Cancel"><svg><use href="#cross"/></svg></button>
+    </div>
+    <div class="modelBody">
+      <div id="agentRail" role="group" aria-label="Available agents"></div>
+      <div id="modelResults" role="group" aria-label="Models"></div>
+    </div>
+    <div id="modelTools">
+      <label id="effortGroup"><span id="effortLabel"></span><input type="range" id="effort" min="0" step="1" aria-label="Reasoning effort"></label>
+      <button id="fastMode" title="Fast mode may increase usage"><svg><use href="#bolt"/></svg>Fast</button>
+    </div>
+    <div id="modelActions">
+      <button id="removeAgent">Remove</button>
+      <span id="modelSummary" aria-live="polite"></span>
+      <button id="commitModel" class="primary">Invite</button>
+    </div>
+  </dialog>
+  <dialog id="chairSetup" aria-labelledby="chairHeading">
+    <form id="chairForm">
+      <div class="row">
+        <div class="brand"><svg aria-hidden="true"><use href="#logo"/></svg>Roundtable</div>
+        <button id="closeChair" type="button" aria-label="Close chairman setup"><svg><use href="#cross"/></svg></button>
+      </div>
+      <h2 id="chairHeading">Would you like a chairman?</h2>
+      <p id="chairIntro">A dedicated Orca bot can keep the discussion focused, ask the board to challenge an idea and bring you a recommendation. You make the final decision.</p>
+      <div id="chairNameStep" hidden>
+        <label for="chairName">Chairman’s name</label>
+        <input id="chairName" type="text" maxlength="40" placeholder="For example, Atlas" autocomplete="off" spellcheck="false">
+        <p class="fine">Roundtable will use Orca’s desktop controls to fill in the name and advisory instructions. Review the bot and click Create in Orca to finish.</p>
+        <button type="button" id="manualChair">Set up manually instead</button>
+      </div>
+      <div id="chairCreateStep" hidden>
+        <p id="chairReview">Check the name and identity in Orca’s New bot window, then click <strong>Create</strong>. Roundtable will connect your chairman automatically.</p>
+        <details id="chairManual">
+          <summary>Set up manually</summary>
+          <ol>
+            <li>In Orca, open Workspaces and choose <strong>+</strong> beside <strong>Bots</strong>, then <strong>New bot</strong>.</li>
+            <li>Name the local bot <strong id="chairNativeName"></strong>. Paste the identity below. Leave projects and automations empty.</li>
+            <li>Click Create and open its Home Chat. Return here and choose Connect.</li>
+          </ol>
+          <label for="chairPurpose">Identity</label>
+          <textarea id="chairPurpose" readonly rows="4" spellcheck="false"></textarea>
+        </details>
+      </div>
+      <div id="chairPreferences" hidden>
+        <label><input id="autoChair" type="checkbox">Guide discussions automatically</label>
+        <p class="fine">The chairman reviews the opening replies and wraps up with a recommendation or a question for you. Shared discussion can stay in the bot’s Home Chat and memory. Private notes stay in Roundtable.</p>
+      </div>
+      <p class="fine" id="chairExtra" role="status"></p>
+      <p id="chairError" class="fine" role="alert"></p>
+      <div class="end">
+        <button id="chairSecondary" type="button">No thanks</button>
+        <button id="chairPrimary" class="primary" type="submit">Yes, set it up</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="setup" aria-labelledby="setupHeading">
+    <form id="launch">
+      <div class="row"><h2 id="setupHeading"><svg><use href="#roundtable"/></svg>New meeting</h2><button type="button" id="back" aria-label="Cancel new meeting"><svg><use href="#cross"/></svg></button></div>
+      <label for="question">What should the room decide?</label>
+      <div class="questionBox mentionField">
+        <div class="highlights" aria-hidden="true"></div>
+        <textarea id="question" rows="3" maxlength="2000" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="questionMentions" required placeholder="Bring a question or ask the room to research a topic…"></textarea>
+        <div id="questionMentions" class="mentions" role="listbox" aria-label="Mention an advisor" hidden></div>
+      </div>
+      <p class="fine" id="newChairHint" hidden></p>
+      <div class="row formatRow">
+        <label for="newFormat">Meeting format</label>
+        <select id="newFormat"><option value="debate">Structured debate</option><option value="chat">Open chat</option></select>
+      </div>
+      <p class="fine" id="formatHint"></p>
+      <h3 class="row"><span id="inviteLabel">Advisors</span><button type="button" id="syncInvite">Refresh from Orca</button></h3>
+      <p class="fine pickerHint">Select an advisor to choose a model.</p>
+      <div class="picker" id="invite"></div>
+      <details class="more"><summary>More providers</summary><div class="picker" id="inviteMore"></div><p class="fine" id="inviteInfo"></p></details>
+      <p id="inviteStatus" class="fine"></p>
+      <div class="row">
+        <label for="newAccess">Tool access</label>
+        <select id="newAccess" aria-label="Meeting tool access">
+          <option value="chat">Chat only</option><option value="web" selected>Web search</option><option value="full">Full tools</option>
+        </select>
+      </div>
+      <p class="fine" id="startHint"></p>
+      <p id="replace" class="fine" hidden>Starting replaces your current chat, pins and notes. <button type="button" id="saveOld">Export chat first</button></p>
+      <div class="end"><button id="start" class="primary" disabled>Start meeting →</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="accountHelp" aria-labelledby="accountHeading">
+    <div class="row">
+      <h2 id="accountHeading"></h2>
+      <button id="closeAccountHelp" aria-label="Close account help"><svg><use href="#cross"/></svg></button>
+    </div>
+    <p id="accountInstructions"></p>
+    <p class="fine" id="accountStatus" role="status"></p>
+    <div class="end">
+      <button id="checkAccount">Check again</button>
+      <button id="openAccounts" class="primary">Open Orca accounts</button>
+    </div>
+    <button id="useKey" hidden>Use an API key instead</button>
+  </dialog>
+  <dialog id="connect" aria-labelledby="connectTitle">
+    <form id="credentials" autocomplete="off">
+      <div class="row"><h2 id="connectTitle">Connect DeepSeek</h2><button type="button" id="cancelConnect" aria-label="Cancel connection"><svg><use href="#cross"/></svg></button></div>
+      <label id="keyLabel" for="apiKey">DeepSeek API key</label>
+      <input type="password" autocomplete="off" id="apiKey" spellcheck="false" maxlength="512" required>
+      <p class="fine">Orca saves the key in OS-protected storage. Remove it anytime in People.</p>
+      <p class="fine" id="keyInfo"></p>
+      <p id="keyError" role="alert"></p>
+      <div class="end"><button class="primary" id="verify">Save key and choose model</button></div>
+    </form>
+  </dialog>
+  <p id="notice" role="alert" hidden></p>
+  <script type="module" src="./panel.ts"></script>
+</body>
+</html>

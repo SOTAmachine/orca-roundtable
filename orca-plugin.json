@@ -1,0 +1,32 @@
+{
+  "manifestVersion": 2,
+  "id": "roundtable",
+  "name": "Roundtable",
+  "version": "0.1.0",
+  "description": "Ask multiple AI advisors one question. Compare independent answers, challenge assumptions and turn the discussion into a decision brief.",
+  "cover": {
+    "path": "images/cover.png",
+    "alt": "Roundtable, your AI advisory board in Orca"
+  },
+  "screenshots": [{
+    "path": "images/plan.png",
+    "alt": "Three advisors debate a workshop format while the chair summarizes the evidence, disagreement and next step in Plan.",
+    "caption": "An example meeting with fictional replies. Select a position in Plan to revisit it in chat.",
+    "theme": "dark"
+  }],
+  "engines": { "orca": ">=1.4.291" },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [{
+      "id": "roundtable",
+      "title": "Roundtable",
+      "icon": { "path": "M21 11a9 9 0 0 1-9 9c-1.4 0-2.7-.3-4-.9L3 21l1.6-5A9 9 0 1 1 21 11ZM8 11h.1M12 11h.1M16 11h.1" },
+      "entry": "src/panel.html",
+      "ui": "html",
+      "whenHidden": "keep"
+    }]
+  },
+  "capabilities": [{ "kind": "storage:own" }, { "kind": "secrets:own" }]
+}

@@ -1,0 +1,9 @@
+[[rule]]
+toolName = "google_web_search"
+decision = "allow"
+priority = 999
+
+[[rule]]
+toolName = "*"
+decision = "deny"
+priority = 998
