@@ -1,4 +1,4 @@
-import { ids, names, chatIdentity, chatName, providerNames, providerOrder, needsFull as cliNeedsFull, apiIds, apiAgent, type ApiAgent, speaker as byline, type Models, type Preferences, selectable, textAdvisor, type Roster, type ChairSetup, type Bot, type Agent, type Message } from './protocol.ts'
+import { ids, names, chatIdentity, chatName, providerNames, providerOrder, freeDeepSeek, needsFull as cliNeedsFull, apiIds, apiAgent, type ApiAgent, speaker as byline, type Models, type Preferences, selectable, textAdvisor, type Roster, type ChairSetup, type Bot, type Agent, type Message } from './protocol.ts'
 import { addressed, capacity, chairDiscussion, discuss, restore, retryTargets, startsAudit, transcript, topicMessages, website, type Room } from './meeting.ts'
 import { modelMenu } from './modelMenu.ts'
 import { mentionKey, mentionOptions, mentions, mentionsChair } from './mentions.ts'
@@ -310,7 +310,8 @@ function connectProvider(id:ApiAgent) {
 
 const unavailable = {signin:'Sign in via Orca',missing:'CLI not installed',profile:'Check account'}
 const linked = (id:Agent)=>apiAgent(id) && !!roster.viaOpenCode?.includes(id)
-const needsFull = (id:Agent)=>cliNeedsFull(id) || linked(id)
+const requiresFull = (id:Agent,models:Models)=>cliNeedsFull(id,models[id]) || linked(id)
+const needsFull = (id:Agent)=>requiresFull(id,room.models)
 
 let accountGeneration = 0
 function accountSetup(id:Agent, newMeeting:boolean) {
@@ -425,15 +426,15 @@ async function syncRoster() {
   }
 }
 
-function eligible(people:Agent[], mode:string) {
-  return people.filter(id=>!needsFull(id) || mode === 'full')
+function eligible(people:Agent[], mode:string, models=room.models) {
+  return people.filter(id=>!requiresFull(id,models) || mode === 'full')
 }
 
-function chooseModel(id:Agent, newMeeting:boolean) {
+function chooseModel(id:Agent, newMeeting:boolean, preset?:string) {
   const list = newMeeting ? draft : room.people
   const models = newMeeting ? draftModels : room.models
   const preferences = newMeeting ? draftPreferences : room.preferences
-  picker.open(id,available,list,models,preferences,(agent,model,tuning)=>{
+  picker.open(id,available,list,preset ? {...models,[id]:preset} : models,preferences,(agent,model,tuning)=>{
     if (model !== null) {
       models[agent] = model
       preferences[agent] = tuning
@@ -448,13 +449,13 @@ function drawPicker(newMeeting = false) {
   const more = el(box.id+'More')
   el(box.id+'Label').textContent = 'Advisors · '+list.length+' invited'
   const info = el(newMeeting ? 'inviteStatus' : 'missing')
-  const restricted = list.filter(needsFull)
   const models = newMeeting ? draftModels : room.models
+  const restricted = list.filter(id=>requiresFull(id,models))
   const display = (id:Agent)=>chatName(id,models,list)
   const meters = roster.usageOnly?.filter(id=>!available.includes(id)).map(id=>names[id]) ?? []
   const providerInfo = el(box.id+'Info')
   providerInfo.textContent = [
-    meters.length ? 'Orca tracks usage for '+meters.join(', ')+'. Select a provider to check for a chat login.' : '',
+    meters.length ? 'Orca tracks usage for '+meters.map(name=>name==='DeepSeek'?'DeepSeek API':name).join(', ')+'. Select a provider to check for a chat login.' : '',
     roster.extra?.length ? roster.extra.join(', ')+' · Listed in Orca. Chat unavailable.' : ''
   ].filter(Boolean).join(' ')
   const textOnly = list.filter(id=>linked(id)||textAdvisor(id))
@@ -475,6 +476,22 @@ function drawPicker(newMeeting = false) {
     const title = chosen ? display(id) : providerNames[id]
     const identity = chosen ? chatIdentity(id,models[id]) : id
     const enabled = available.includes(id)
+    if (id==='opencode' && !chosen && enabled && roster.freeDeepSeekListed) {
+      const shortcut = action('Choose DeepSeek Free via OpenCode',()=>chooseModel(id,newMeeting,freeDeepSeek),'deepseek')
+      shortcut.className = 'deepseek'
+      shortcut.disabled = syncing || Boolean(active)
+      shortcut.setAttribute('aria-pressed','false')
+      shortcut.title = 'DeepSeek V4.1 Flash Free via OpenCode · Text only · Usage limits apply'
+      const label = document.createElement('div')
+      label.className = 'tileName'
+      const sub = document.createElement('small')
+      sub.textContent = 'Free via OpenCode'
+      const name = document.createElement('div')
+      name.textContent = 'DeepSeek'
+      label.append(name,sub)
+      shortcut.append(label,document.createElement('span'))
+      box.append(shortcut)
+    }
     const tile = action(enabled ? 'Choose model for '+title : 'Connect '+title,
       ()=>enabled ? chooseModel(id,newMeeting) : accountSetup(id,newMeeting), identity)
     tile.className = identity
@@ -495,8 +512,9 @@ function drawPicker(newMeeting = false) {
       tile.classList.add('connectKey')
     } else {
       if (state==='ready') tile.classList.add('connected')
-      sub.textContent = identity!==id ? 'Via '+names[id] : linked(id) ? 'Via OpenCode' : chosen ? models[id] || 'Default'
-        : state==='unverified' ? 'Key saved' : needsFull(id) ? 'Full tools only' : 'Choose model'
+      sub.textContent = id==='opencode' && chosen && models[id]===freeDeepSeek ? 'Free via OpenCode'
+        : identity!==id ? 'Via '+names[id] : linked(id) ? 'Via OpenCode' : chosen ? models[id] || 'Default'
+        : state==='unverified' ? 'Key saved' : cliNeedsFull(id) ? 'Full tools only' : 'Choose model'
       tile.setAttribute('aria-pressed',String(chosen))
       const tick = document.createElement('span')
       if (chosen) tick.append(icon('check'))
@@ -526,7 +544,7 @@ function planAction() {
 
 function setupState() {
   const chair = selectedChair()
-  const count = eligible(draft,select('newAccess').value).length
+  const count = eligible(draft,select('newAccess').value,draftModels).length
   const reviews = !!chair && room.autoChair
   el('formatHint').textContent = select('newFormat').value==='debate'
     ? 'Independent views, then peer challenges.'+(reviews ? ' '+chair.name+' reviews the evidence.' : '')+
@@ -641,6 +659,7 @@ function controls() {
   el('welcome').hidden = Boolean(room.messages.length)
   btn('new').disabled = busy || archiving
   btn('find').disabled = !room.messages.length
+  btn('phone').disabled = !room.messages.length && !btn('phone').classList.contains('live')
   btn('save').disabled = !room.messages.length || !orca.files
   el('extras').hidden = !room.messages.length || busy || full || archived
   el('retries').replaceChildren()
@@ -960,7 +979,7 @@ function bindMentions(input:HTMLTextAreaElement, menu:HTMLElement, current:()=>{
         badge.textContent = 'Chair'
         row.append(badge)
         row.setAttribute('aria-label',option.name + ', Chair')
-      } else if (mode !== 'full' && needsFull(option.id)) {
+      } else if (mode !== 'full' && requiresFull(option.id,models)) {
         const hint = document.createElement('small')
         hint.textContent = 'Full tools only'
         row.append(hint)
@@ -994,7 +1013,48 @@ function bindMentions(input:HTMLTextAreaElement, menu:HTMLElement, current:()=>{
   },true)
 }
 
+function bindMobile() {
+  const phone = btn('phone')
+  const bar = el('mobileBar')
+  const toggle = btn('mobileToggle')
+  let live = false
+  function display(value:boolean,error?:string) {
+    live = value
+    phone.classList.toggle('live',live)
+    phone.title = live ? 'Mobile view active' : 'Mobile view'
+    phone.setAttribute('aria-label',phone.title)
+    toggle.textContent = live ? 'Stop sharing' : 'Open mobile tab'
+    el('mobileInfo').textContent = error || (live ?
+      'Sharing in this workspace. In paired Orca Mobile, open the Roundtable browser tab and choose Mobile. Closing the tab ends sharing.' :
+      'Show this chat, private notes, pins and plan in a read-only browser tab in the active workspace. Anyone viewing that tab can read them. Sharing ends after two hours or when you start a new meeting.')
+  }
+  function expand(show:boolean) {
+    bar.hidden = !show
+    phone.setAttribute('aria-expanded',String(show))
+  }
+  async function update(action:'status'|'open'|'stop') {
+    toggle.disabled = true
+    try {
+      if (action==='open') await writing
+      const result = await orca.plugin.request('room.mobile',{action,firstAt:room.messages[0]?.at},{timeoutMs:15000})
+      display(result.active,result.error)
+      if (action==='stop' && !result.active) expand(false)
+    } catch { display(live,'Could not reach the worker. Close the browser tab to stop sharing.') }
+    finally { toggle.disabled=false }
+  }
+  phone.disabled=false
+  phone.onclick=()=>{
+    expand(bar.hidden)
+    if (!bar.hidden) void update('status')
+  }
+  toggle.onclick=()=>void update(live?'stop':'open')
+  orca.plugin.on('room.mobileEnded',()=>{display(false);expand(false)})
+  display(false)
+  void update('status')
+}
+
 function bind() {
+  bindMobile()
   for (const id of ['meetingStatus','planStatus']) {
     const field = select(id)
     for (const [value,label] of Object.entries(states)) field.add(new Option(label,value))
@@ -1068,7 +1128,7 @@ function bind() {
       el('startHint').textContent = 'Your chairman is unavailable. Check Chairman in People.'
       return
     }
-    const blocked = addressed(area('question').value,draft,draftModels).find(needsFull)
+    const blocked = addressed(area('question').value,draft,draftModels).find(id=>requiresFull(id,draftModels))
     if (mode!=='full' && blocked) {
       el('startHint').textContent = chatName(blocked,draftModels,draft)+' requires Full tools. Change the tool setting or remove the mention.'
       return

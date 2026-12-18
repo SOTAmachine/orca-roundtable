@@ -1,6 +1,6 @@
 import { isAbsolute } from 'node:path'
 import { local } from './chair.ts'
-import { apiIds, ids, cliIds, type ApiAgent, type Agent, type CliAgent, type Roster } from './protocol.ts'
+import { apiIds, ids, cliIds, freeDeepSeek, type ApiAgent, type Agent, type CliAgent, type Roster } from './protocol.ts'
 import { applyLogins, openCodeAccounts } from './accounts.ts'
 import { locate } from './providers.ts'
 
@@ -76,15 +76,21 @@ export function directory(installed:any, accounts:any, connected:Connected,
     usageOnly,extra:[...extra]}, homes }
 }
 
-export async function discover(connected:Connected, signal:AbortSignal, call = local, list=openCodeAccounts) {
+export async function discover(connected:Connected, signal:AbortSignal, call = local, list=openCodeAccounts,
+  present?: (id:CliAgent)=>boolean) {
   const [agents,accounts] = await Promise.all([
     call(['agent','installed'],signal).catch(()=>null),
     call(['account','list'],signal).catch(()=>null)
   ])
-  const result = directory(agents,accounts,connected)
+  const result = directory(agents,accounts,connected,present)
   const {roster} = result
-  if (roster.synced && ['ready','local'].includes(roster.states.opencode) && apiIds.some(id=>roster.states[id]==='connect')) {
-    applyLogins(roster,await list(signal).catch(()=>[]))
+  if (roster.synced && ['ready','local'].includes(roster.states.opencode)) {
+    const [logins, catalog] = await Promise.all([
+      apiIds.some(id=>roster.states[id]==='connect') ? list(signal).catch(()=>[]) : [],
+      call(['agent','models','--agent','opencode'],AbortSignal.any([signal,AbortSignal.timeout(3500)])).catch(()=>null)
+    ])
+    applyLogins(roster,logins)
+    roster.freeDeepSeekListed = Array.isArray(catalog?.models) && catalog.models.some((m:any)=>m?.id===freeDeepSeek)
   }
   return result
 }

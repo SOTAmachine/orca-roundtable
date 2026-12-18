@@ -1,7 +1,7 @@
 import { assert, test } from 'orca/testing'
 import { resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
-import { cliIds, ids, selectable, type Turn } from './protocol.ts'
+import { cliIds, freeDeepSeek, ids, selectable, type Turn } from './protocol.ts'
 import { directory, discover } from './roster.ts'
 import { discuss, restore } from './meeting.ts'
 import { execute, flags, parseOutput } from './providers.ts'
@@ -15,7 +15,7 @@ test('Orca discovery separates account status, installation, usage and plugin-ow
     deepseekApiKeyConfigured:true,gemini:{status:'unavailable'},kimi:{error:'Not signed in to Kimi Code'},
     grok:{status:'ok'}},antigravity:{activeAccountId:'chosen',currentAccount:{email:'private'},
     accounts:[{id:'chosen',email:'private'}]}}
-  await discover(false,signal,async args=>{calls.push(args);return args[0]==='agent'? installed : accounts})
+  await discover(false,signal,async args=>{calls.push(args);return args[0]==='agent'? installed : accounts},async()=>[],id=>id!=='opencode')
   assert.deepEqual(calls,[['agent','installed'],['account','list']])
   const {roster} = directory(installed,accounts,false,()=>true)
   assert.ok(roster.synced && roster.deepSeekInOrca)
@@ -31,6 +31,20 @@ test('Orca discovery separates account status, installation, usage and plugin-ow
   const fallback = directory(null,null,false,id=>id==='gemini').roster
   assert.ok(!fallback.synced)
   assert.deepEqual(ids.filter(id=>selectable(fallback.states[id])),['gemini'])
+})
+
+test('a listed free OpenCode model is independent of the direct DeepSeek login',async()=>{
+  for (const id of [freeDeepSeek,freeDeepSeek+'x','deepseek/deepseek-flash','']) {
+    const {roster} = await discover(false,signal,async args=>{
+      if (args[1]==='installed') return installed
+      if (args[1]==='list') return {opencode:{activeAccountId:'system'},rateLimits:{deepseekApiKeyConfigured:true}}
+      if (!id) throw Error()
+      return {models:[{id}]}
+    },async()=>[],()=>true)
+    assert.equal(roster.freeDeepSeekListed,id===freeDeepSeek)
+    assert.equal(roster.states.deepseek,'connect')
+    assert.deepEqual(roster.viaOpenCode,[])
+  }
 })
 
 test('selected local account homes are scoped to the child and never exposed to the panel',async ()=>{

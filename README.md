@@ -13,10 +13,10 @@ A shared advisory board in Orca’s right sidebar. Invite advisors, choose their
 Use Orca 1.4.291 or later. In Settings → Plugins, search for **Roundtable** in the community catalog or install directly from the GitHub repository with the Orca CLI.
 
 ```powershell
-orca plugin install SOTAmachine/orca-roundtable@v0.1.0 --json
+orca plugin install SOTAmachine/orca-roundtable@v0.1.1 --json
 ```
 
-Review the permissions before approving. Roundtable runs a trusted Node worker with your account’s access to the machine. It can start local AI tools, contact providers, retrieve public pages, and use Orca’s desktop controls during account and chairman setup. It stores meetings and private notes locally and can save API keys in Orca’s protected secret storage. Your provider usage limits and fees apply. No subscription or model access is included.
+Review the permissions before approving. Roundtable runs a trusted Node worker with your account’s access to the machine. It can start local AI tools, contact providers, retrieve public pages, and use Orca’s desktop controls during account and chairman setup. It stores meetings and private notes locally and can save API keys in Orca’s protected secret storage. If you open the read-only mobile view, the worker shares the current discussion, notes and plan with a local Orca browser tab. Your provider usage limits and fees apply. No subscription or model access is included.
 
 Install and sign in to the AI tools you want to use. Start with two available advisors. The optional chairman uses a dedicated Orca bot. Development and UI checks were performed on Windows.
 
@@ -51,7 +51,7 @@ If no direct key is saved, Roundtable checks the system OpenCode login for DeepS
 ### Additional providers
 
 - **OpenCode** and **Devin** use their local system CLI logins. If a separate Orca-managed account is active and cannot be matched, the tile says **Check account**. The plugin does not switch accounts. **GLM Coding Plan** uses the [Z.AI Coding Plan provider](https://models.opencode.ai/providers/zai-coding-plan/) in [OpenCode](https://opencode.ai/docs/cli/commands/). Sign in to that provider through OpenCode. GLM model IDs use the `zai-coding-plan/` prefix automatically.
-- These three advisors require **Full tools** because the CLIs can read files and retain sessions. They receive text and page excerpts only. [Devin](https://docs.devin.ai/cli/reference/commands) uses normal permissions and passes the prompt in local process arguments. It skips the workspace trust prompt for the single invocation only after checking that Roundtable’s newly created temporary directory is empty.
+- Devin, GLM and standard OpenCode sessions require **Full tools** because the CLIs can read files and retain sessions. **DeepSeek Free via OpenCode** uses a separate text-only profile. They receive text and page excerpts only. [Devin](https://docs.devin.ai/cli/reference/commands) uses normal permissions and passes the prompt in local process arguments. It skips the workspace trust prompt for the single invocation only after checking that Roundtable’s newly created temporary directory is empty.
 - **OpenCode Go** and **MiniMax** connect independently of the local CLIs. Click **Check login**. If no reusable login is found, choose **Use an API key instead** and supply the key for that provider in the masked field. Keys are stored separately in Orca’s OS-protected plugin storage. Model lists can be public, so saving does not prove account access. The first actual reply checks the key and can incur charges. **Remove key** in People removes just that provider’s key and seat.
 - [OpenCode Go](https://opencode.ai/docs/console/harnesses/) uses the Go chat endpoint at opencode.ai and defaults to `deepseek-v4-pro`. [MiniMax](https://platform.minimax.io/docs/api-reference/text-anthropic-api) uses api.minimax.io and defaults to `MiniMax-M2.7`. Both send shared text only and have no tools. Use **@OpenCode Go** to address Go separately from **@OpenCode**.
 
@@ -76,7 +76,23 @@ Use **People → Chairman → Manage** to change automatic guidance, turn the ch
 - The chair receives an excerpt of the current topic’s shared text. Roundtable excludes private notes, raw captures and error messages. The bot’s Home Chat and memory can retain meeting content. The bot retains its own permissions. Advisory instructions do not enforce a tool sandbox. Use a dedicated bot and review its permissions before sharing sensitive information.
 - The trusted worker uses the local Orca CLI. The message passed to agent send can be visible in local process arguments. Roundtable checks the exact bot and owner chat, waits for the request receipt and verifies the reply against the current request. Stopping the panel’s wait cannot recall a submitted chat message. If delivery is uncertain, check the Home Chat before sending again.
 
+## Follow a meeting on Orca Mobile
+
+1. After the first message, select the phone icon in the Roundtable header on your desktop. Choose **Open mobile tab** in the local workspace where you want to follow the meeting.
+2. On a [paired phone](https://github.com/stablyai/orca/blob/main/docs/site/content/docs/mobile.mdx), open the same workspace and its **Roundtable · Mobile** browser tab. Choose **Mobile** for the phone layout. The desktop must stay connected.
+3. Switch between **Chat**, **Notes** (including pinned messages) and **Plan**. The view follows saved changes. It has no message composer, tool controls, account settings or archive browser.
+4. Choose **Stop sharing** in the desktop panel or close the browser tab. Opening a new meeting or restarting the worker also ends the view. To reconnect after refreshing the tab, open a fresh mobile tab from Roundtable.
+
+Sharing is off by default. Anyone who can view the paired browser tab can read this meeting, including private notes and earlier topics in the same meeting. The desktop worker serves one read-only stream on a temporary loopback address for up to two hours. The tab claims a single-use connection within 90 seconds. No public URL or LAN listener is created.
+
+### iPhone Duo and resizable windows
+
+Keep the same Orca browser tab open when folding or rotating the phone. The layout follows the space Orca gives the page. On the cover display and in narrow windows, choose **Chat**, **Notes** or **Plan**. At 600 × 441 CSS pixels or larger, the discussion stays on the left while you switch between **Notes** and **Plan** on the right. Each side scrolls independently. Tap **Latest** to follow new messages again after scrolling up.
+
 ## Grok and DeepSeek
+
+- **DeepSeek · Free via OpenCode** appears in People and New meeting when Orca lists `opencode/deepseek-v4.1-flash-free` for the local OpenCode CLI. Choose it and click **Invite DeepSeek**. It uses the OpenCode seat. If OpenCode is already invited, select that seat and choose the free model there. Use **@DeepSeek** in chat. The separate **DeepSeek API** tile is for direct or linked accounts.
+- This [limited-time OpenCode model](https://opencode.ai/docs/console/models/) needs no DeepSeek API balance. Roundtable sends shared text and any supplied page excerpt through OpenCode, which may retain session history. It runs a temporary OpenCode 2 advisor with tools denied in all meeting modes. Roundtable checks the effective rules before sending a prompt. It stops if the model or permissions cannot be confirmed. If OpenCode reports a free usage limit, retry after the indicated delay. There is no automatic switch to paid inference.
 
 - **Grok** uses the signed-in Grok CLI. Roundtable checks PATH and the user’s .grok/bin directory. Chat only denies tool calls. Web search allows the built-in web search tool. Full tools uses the CLI’s normal tools with noninteractive permissions. Cross-session memory and subagents are disabled.
 - Select **DeepSeek API** in People or New meeting. When no reusable login is found, choose **Use an API key instead**. Enter a DeepSeek API key in the masked field. **Save key and choose model** checks the model list without sending chat content, then stores the verified key through Orca’s OS-protected secret store. This requires the secrets:own grant. If OS protection is unavailable, Roundtable refuses to save the key. **Remove key** in People deletes it from Roundtable and removes DeepSeek from the lineup. It does not revoke the key at DeepSeek.
@@ -124,7 +140,7 @@ orca plugin dev unload . --json
 
 ## Data and limits
 
-- Each local CLI turn starts a fresh process in a new temporary directory. No existing Orca chats are read. Most prompts use standard input. Kimi and Devin use process arguments and Grok visual turns use a temporary JSON prompt file. The plugin does not request workspace access. DeepSeek uses a separate HTTPS request from the worker.
+- Each local CLI turn starts a fresh process in a new temporary directory. No existing Orca chats are read. Most prompts use standard input. Kimi and Devin use process arguments and Grok visual turns use a temporary JSON prompt file. The plugin does not request workspace access. Direct DeepSeek API connections use a separate HTTPS request from the worker.
 - Gemini gets `--skip-trust` for that process only, after Roundtable checks that its newly created turn directory is still a directory and empty. The worker refuses that turn if the check fails. Gemini stays in plan mode. Roundtable does not change global folder trust or add the project to the trusted folders list.
 - The Node worker runs with the OS user's permissions. The plugin requests `storage:own` for the current meeting, notes and preferences. This storage is not a secret vault. The selected CLIs use their own credentials, providers, usage allowances and data policies. Their own logs and history can persist after a meeting is cleared.
 - Selecting a new participant shares the original topic and recent discussion with it on its next request. Use content suitable for all participants. In Web search and Chat only, Codex disables shell and apps and ignores user settings, Claude uses restricted mode with an explicit tool list, Gemini loads a per-process policy in plan mode and Grok limits built-in tools. These settings do not guarantee complete isolation.

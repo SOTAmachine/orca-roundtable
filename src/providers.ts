@@ -1,11 +1,13 @@
-import { spawn } from 'node:child_process'
-import { accessSync, constants, lstatSync, mkdtempSync, readdirSync, rmdirSync, unlinkSync } from 'node:fs'
+import { execFile, spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { promisify } from 'node:util'
+import { accessSync, constants, lstatSync, mkdtempSync, readdirSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { geminiConversation, visualInput } from './vision.ts'
 import type { Images } from './capture.ts'
 import { tmpdir, homedir } from 'node:os'
 import { delimiter, isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { maxReply, modelDefaults, names, textAdvisor, tuningFor, type Access, type CliAgent as Agent, type Answer, type Tuning } from './protocol.ts'
+import { freeDeepSeek, maxReply, modelDefaults, names, textAdvisor, tuningFor, type Access, type CliAgent as Agent, type Answer, type Tuning } from './protocol.ts'
 
 export type Command = { file: string; args: string[]; events?: boolean; accountHome?:string }
 const windows = process.platform === 'win32'
@@ -152,6 +154,41 @@ export function locate(id: Agent, access: Access = 'chat', model = '', settings?
   }
 }
 
+// Verify the effective permission order in the same fresh folder as the turn.
+// Unknown CLI versions or an ignored project config must never fall back to Build.
+export function restrictedAdvisor(agents:unknown, name:string):boolean {
+  if (!Array.isArray(agents)) return false
+  const matches = agents.filter(a=>a?.id===name)
+  const rules = matches[0]?.permissions
+  if (matches.length!==1 || matches[0].mode!=='primary' || !Array.isArray(rules)) return false
+  const deny = rules.findIndex(r=>r?.action==='*' && r.resource==='*' && r.effect==='deny')
+  return deny>=0 && rules.slice(deny).every(r=>r?.effect==='deny')
+}
+
+async function advisorArgs(file:string,cwd:string,signal:AbortSignal) {
+  const name = 'roundtable-'+randomUUID()
+  const advisor = {description:'Text-only Roundtable advisor',mode:'primary',
+    prompt:'Give text advice only. Never use tools.',permissions:[{action:'*',resource:'*',effect:'deny'}]}
+  writeFileSync(join(cwd,'opencode.json'),JSON.stringify({agents:{[name]:advisor}}),{flag:'wx',mode:0o600})
+  const {stdout} = await promisify(execFile)(file,['debug','agents','--standalone'],{
+    cwd,signal,windowsHide:true,shell:false,timeout:8000,maxBuffer:1_000_000,encoding:'utf8'
+  })
+  if (!restrictedAdvisor(JSON.parse(stdout),name)) throw Error()
+  return ['run','--standalone','--archived','--title','Roundtable','--format','json','--agent',name,'--model',freeDeepSeek]
+}
+
+export function freeLimit(stdout:string) {
+  for (const line of stdout.split('\n')) {
+    let row
+    try { row = JSON.parse(line) } catch { continue }
+    if (row?.type!=='error' || row.error?.type!=='provider.free-limit') continue
+    const ms = row.error.retryAfterMs
+    const retry = Number.isFinite(ms) && ms>0 && ms<=86400000
+      ? 'Try again in about '+Math.ceil(ms/60000)+' min.' : 'Try again later.'
+    return {error:'OpenCode free usage limit reached. '+retry+' No paid model was used.'}
+  }
+}
+
 export function parseOutput(id: Agent, stdout: string, events = false): Answer {
   let text = stdout.trim()
   let searched = false
@@ -224,10 +261,18 @@ export async function execute(id: Agent, command: Command, prompt: string, signa
   timeout = 105000, images?: Images): Promise<Answer> {
   if (signal.aborted) return { error: 'Stopped.' }
   const cwd = mkdtempSync(join(tmpdir(), 'roundtable-'))
+  const restricted = id==='opencode' && command.args.includes(freeDeepSeek)
   try {
     let args = command.args
     let stdin = prompt
-    if (id === 'antigravity') {
+    if (restricted) {
+      try {
+        args = await advisorArgs(command.file,cwd,signal)
+      } catch {
+        return {error:signal.aborted ? 'Stopped.' : 'Could not verify text-only permissions for DeepSeek Free. Check OpenCode 2 in People.'}
+      }
+      if (signal.aborted) return {error:'Stopped.'}
+    } else if (id === 'antigravity') {
       stdin = JSON.stringify({event:'user',message:{content:[{type:'text',text:prompt}]}}) + '\n'
     } else if (id==='devin') {
       // Noninteractive Devin cannot prompt to trust a workspace. Scope the flag to
@@ -305,6 +350,10 @@ export async function execute(id: Agent, command: Command, prompt: string, signa
         clearTimeout(timer)
         signal.removeEventListener('abort', cancel)
         if (failure) return resolve({ error: failure })
+        if (restricted) {
+          const limit = freeLimit(stdout)
+          if (limit) return resolve(limit)
+        }
         if (completed || code === 0) return resolve(parseOutput(id, stdout, command.events))
         // Provider diagnostics can contain private input. Only surface a category.
         const diagnostic = stderr + stdout
@@ -318,6 +367,9 @@ export async function execute(id: Agent, command: Command, prompt: string, signa
       if (!acp) child.stdin.end(stdin, 'utf8')
     })
   } finally {
+    if (restricted) {
+      try { unlinkSync(join(cwd,'opencode.json')) } catch { /* No temporary configuration left. */ }
+    }
     const files = id === 'grok' ? ['visual-turn.json'] : id === 'codex' ? ['desktop.jpg','phone.jpg'] : []
     if (images) for (const file of files) {
       try { unlinkSync(join(cwd,file)) } catch { /* Not created or already deleted. */ }

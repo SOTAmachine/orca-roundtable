@@ -1,5 +1,6 @@
 import { assert, test } from 'orca/testing'
-import { chatIdentity, chatName, speaker, type Agent, type Turn } from './protocol.ts'
+import { chatIdentity, chatName, speaker, needsFull, freeDeepSeek, type Agent, type Turn } from './protocol.ts'
+import { freeLimit, restrictedAdvisor } from './providers.ts'
 import { addressed, chairDiscussion, discuss, restore, transcript } from './meeting.ts'
 import { brief } from './brief.ts'
 
@@ -45,8 +46,8 @@ test('chat labels distinguish two DeepSeek connections and preserve original han
   assert.equal(chatIdentity('codex',model),'codex')
 })
 
-test('peer requests and failure bylines use DeepSeek without granting additional tools',async()=>{
-  const room = restore({people,models:{opencode:model},messages:[{by:'you',text:'@Codex ask your peer.'}]},people)
+test('other OpenCode models keep their Full tools requirement and DeepSeek byline',async()=>{
+  const room = restore({people,models:{opencode:'deepseek/deepseek-flash'},messages:[{by:'you',text:'@Codex ask your peer.'}]},people)
   const turns:Turn[]=[]
   const reply = async (turn:Turn)=>{
     turns.push(turn)
@@ -62,4 +63,48 @@ test('peer requests and failure bylines use DeepSeek without granting additional
   assert.equal(turns[1].agent,'opencode')
   assert.equal(speaker(room.messages.at(-1)!),'DeepSeek')
   assert.ok(room.messages.at(-1)?.error)
+})
+
+test('only the exact free model joins chat and web debate with text only',async()=>{
+  assert.equal(model,freeDeepSeek)
+  for (const m of ['',model+'-copy','deepseek/deepseek-flash','opencode/deepseek-v4.1-flash']) {
+    assert.ok(needsFull('opencode',m))
+  }
+  assert.ok(needsFull('glm',freeDeepSeek))
+  for (const web of [true,false]) {
+    const room = restore({people,models:{opencode:model},web,messages:[{by:'you',text:'Pick a venue.'}]},people)
+    const turns:Turn[]=[]
+    await discuss(room,{people,summary:false,debate:true,page:{url:'https://example.org',text:'park',capture:'handle'}},
+      new AbortController().signal,async turn=>{
+        if (turn.agent==='opencode') turns.push(turn)
+        return {text:'The park.'}
+      },()=>{})
+    assert.equal(turns.length,2)
+    for (const turn of turns) {
+      assert.equal(turn.model,freeDeepSeek)
+      assert.ok(!turn.capture && !turn.viaOpenCode)
+      assert.match(turn.prompt,/Web search is off/)
+      assert.match(turn.prompt,/You are DeepSeek/)
+    }
+  }
+})
+
+test('only a verified primary advisor with a final blanket denial may run',()=>{
+  const allow={action:'*',resource:'*',effect:'allow'}
+  const deny={...allow,effect:'deny'}
+  const profile={id:'advisor',mode:'primary',permissions:[allow,deny,{...deny,action:'browser'}]}
+  assert.ok(restrictedAdvisor([profile],'advisor'))
+  for (const rows of [null,[],[profile,profile],[{...profile,id:'build'}],[{...profile,mode:'subagent'}],
+    [{...profile,permissions:[allow]}],[{...profile,permissions:[deny,{...allow,action:'read'}]}],
+    [{...profile,permissions:[{...deny,resource:'some'}]}]]) assert.ok(!restrictedAdvisor(rows,'advisor'))
+})
+
+test('OpenCode free quota has a safe retry hint and never exposes raw diagnostics',()=>{
+  const line=(retryAfterMs:unknown)=>JSON.stringify({type:'error',error:{type:'provider.free-limit',message:'private',retryAfterMs}})
+  const result=freeLimit('ignored\n'+line(3990000))
+  assert.match(result!.error,/67 min/)
+  assert.match(result!.error,/No paid model/)
+  assert.ok(!result!.error.includes('private'))
+  assert.match(freeLimit(line('private'))!.error,/later/)
+  assert.equal(freeLimit('{"type":"text"}'),undefined)
 })

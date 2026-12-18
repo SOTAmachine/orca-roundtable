@@ -9,10 +9,13 @@ export const providerNames = {...names, copilot:'GitHub Copilot', grok:'Grok (xA
   gemini:'Gemini CLI (legacy)', glm:'GLM Coding Plan'}
 export const providerOrder:Agent[] = ['codex','claude','antigravity','gemini','grok','opencode','opencodego','devin','minimax','cursor','copilot','glm','deepseek','kimi']
 export function apiAgent(id:unknown): id is ApiAgent { return apiIds.some(a=>a===id) }
-export function needsFull(id:Agent) { return id==='cursor' || id==='opencode' || id==='devin' || id==='glm' }
+export const freeDeepSeek = 'opencode/deepseek-v4.1-flash-free'
+export function needsFull(id:Agent, model='') {
+  return id==='cursor' || (id==='opencode' && model!==freeDeepSeek) || id==='devin' || id==='glm'
+}
 export const modelDefaults = {deepseek:'deepseek-flash',glm:'glm-5.3',minimax:'MiniMax-M2.7',opencodego:'deepseek-v4-pro'}
 export type AgentState = 'ready' | 'local' | 'signin' | 'missing' | 'profile' | 'connect' | 'unverified'
-export type Roster = { states: Record<Agent, AgentState>; synced: boolean; deepSeekInOrca: boolean; usageOnly?:Agent[]; viaOpenCode?:ApiAgent[]; extra?:string[] }
+export type Roster = { states: Record<Agent, AgentState>; synced: boolean; deepSeekInOrca: boolean; freeDeepSeekListed?:boolean; usageOnly?:Agent[]; viaOpenCode?:ApiAgent[]; extra?:string[] }
 export function selectable(state: AgentState) { return state === 'ready' || state === 'local' || state === 'unverified' }
 export function textAdvisor(id:Agent): id is Exclude<Agent,'codex'|'claude'|'gemini'|'grok'|'deepseek'> {
   return id!=='codex' && id!=='claude' && id!=='gemini' && id!=='grok' && id!=='deepseek'
@@ -90,6 +93,7 @@ export const maxReply = 4000
 
 declare module 'orca' {
   interface PluginRequests {
+    'room.mobile': { input: {action:'status'|'open'|'stop';firstAt?:number}; output: {active:boolean;error?:string} }
     'room.agents': { output: Agent[] }
     'room.openAccounts': { output:boolean }
     'room.roster': { output: Roster }

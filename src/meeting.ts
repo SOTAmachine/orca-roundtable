@@ -249,7 +249,7 @@ export async function discuss(room: Room, job: Job, signal: AbortSignal, reply: 
   if (signal.aborted || meetingState(room)==='archived') return
   const access: Access = job.summary ? 'chat' : job.full ? 'full' : room.web ? 'web' : 'chat'
   const linked = new Set(job.viaOpenCode)
-  const people = [...new Set(job.people)].filter(id=>access==='full' || (!needsFull(id) && !linked.has(id)))
+  const people = [...new Set(job.people)].filter(id=>access==='full' || (!needsFull(id,room.models[id]) && !linked.has(id)))
   if (job.retry && !people.includes(job.retry)) return
   const capture = access === 'chat' ? undefined : job.page?.capture
   const models = { ...room.models }

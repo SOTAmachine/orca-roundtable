@@ -55,8 +55,13 @@
       <div class="brand"><svg><use href="#roundtable"/></svg>Roundtable</div>
       <span id="title"></span>
       <button id="find" aria-label="Find in chat" title="Find in chat" aria-expanded="false" aria-controls="findBar"><svg><use href="#searchIcon"/></svg></button>
+      <button id="phone" title="Mobile view" aria-label="Mobile view" aria-expanded="false" aria-controls="mobileBar" disabled><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4"/></svg></button>
       <button id="save" title="Export transcript" aria-label="Export transcript" disabled><svg><use href="#down"/></svg></button>
       <button id="new" aria-label="New meeting" title="New meeting" disabled><svg><use href="#plus"/></svg>New meeting</button>
+    </div>
+    <div id="mobileBar" hidden>
+      <p id="mobileInfo" role="status"></p>
+      <button class="primary" id="mobileToggle">Open mobile tab</button>
     </div>
     <nav aria-label="Meeting">
       <button id="chatTab" aria-pressed="true" title="Back to chat"><svg><use href="#chatIcon"/></svg>Chat</button>

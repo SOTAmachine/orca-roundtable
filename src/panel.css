@@ -47,6 +47,16 @@ header button,.mast .brand { flex-shrink:0 }
 #new { color:var(--accent); border:1px solid var(--edge); background:var(--wash); padding:6px 10px; font-weight:600 }
 #new:hover:enabled { background:var(--accent); color:var(--on) }
 #find { margin-left:auto }
+#phone { padding:6px }
+#phone svg { width:17px; height:17px }
+#phone.live { color:var(--good); background:color-mix(in srgb,var(--good) 12%,transparent) }
+#mobileBar { background:var(--card); padding:10px 12px; border-radius:10px; font-size:12px; color:var(--ink) }
+#mobileToggle { margin-top:8px }
+@media(max-width:406px) {
+  .mast { gap:3px }
+  #phone,#find,#save { padding:4px }
+  #new { font-size:0; gap:0 }
+}
 #find,#save { padding:7px }
 #find svg,#save svg { width:17px; height:17px }
 #findBar { display:flex; gap:5px; align-items:center; padding:6px var(--pad); border-bottom:1px solid var(--line); color:var(--sub); background:var(--surface) }

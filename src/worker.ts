@@ -1,5 +1,5 @@
 import type { OrcaWorkerApi } from 'orca/worker'
-import { ids, apiIds, apiAgent, needsFull, type ApiAgent, maxPrompt, names, selectable, textAdvisor, validModel, supportsEffort, supportsFast } from './protocol.ts'
+import { ids, apiIds, apiAgent, needsFull, freeDeepSeek, type ApiAgent, maxPrompt, names, selectable, textAdvisor, validModel, supportsEffort, supportsFast } from './protocol.ts'
 import { catalog } from './catalog.ts'
 import { discover } from './roster.ts'
 import { execute, locate } from './providers.ts'
@@ -10,9 +10,14 @@ import { randomUUID } from 'node:crypto'
 import { openAccounts, openCodeModel } from './accounts.ts'
 import { local, configuredChair, consultChair, setupChair } from './chair.ts'
 import { planReply } from './planApi.ts'
+import { mobileController } from './mobile.ts'
+
+let closeMobile:(()=>void)|undefined
+export function deactivate() { closeMobile?.(); closeMobile=undefined }
 
 const secret = (agent:ApiAgent)=>agent+'-api-key'
 export default function activate(orca: OrcaWorkerApi) {
+  closeMobile = mobileController(orca)
   let setupQueue = Promise.resolve()
   orca.panels.handle('room.chairSetup', (input, {signal}) => {
     const result = setupQueue.then(()=>setupChair(orca.storage,input,signal))
@@ -126,7 +131,10 @@ export default function activate(orca: OrcaWorkerApi) {
     if (state === 'signin') return {error:'Sign in to ' + names[agent] + ' and refresh People.'}
     if (state === 'profile') return {error:'Could not match the selected Orca account. Check People.'}
     if (state === 'missing') return {error:names[agent] + ' is unavailable. Refresh People.'}
-    if (needsFull(agent) && access!=='full') return {error:names[agent]+' requires Full tools because it can read files.'}
+    if (agent==='opencode' && model===freeDeepSeek && !roster.freeDeepSeekListed) {
+      return {error:'DeepSeek Free is unavailable in OpenCode. Refresh from Orca in People. No paid model was used.'}
+    }
+    if (needsFull(agent,model) && access!=='full') return {error:names[agent]+' requires Full tools because it can read files.'}
     const command = locate(agent, access, model, turn)
     if (!command) return { error: names[agent] + ' is unavailable. Check the CLI installation.' }
     if (agent === 'codex' || agent === 'claude') command.accountHome = homes[agent]

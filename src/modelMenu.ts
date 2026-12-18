@@ -1,4 +1,4 @@
-import { names, providerNames, providerOrder, modelDefaults, validModel, type Agent, type Catalog, type Models, type Preferences, type Tuning } from './protocol.ts'
+import { freeDeepSeek, names, providerNames, providerOrder, modelDefaults, validModel, type Agent, type Catalog, type Models, type Preferences, type Tuning } from './protocol.ts'
 
 type Commit = (agent:Agent, model:string|null, settings:Tuning)=>void
 
@@ -97,6 +97,9 @@ export function modelMenu(icon:(id:string)=>SVGSVGElement) {
         const data = cache.get(id)
         const rows = data?.models ?? []
         const current = id===agent ? model : models[id]
+        if (!query && id==='opencode' && current===freeDeepSeek) {
+          hint('DeepSeek Free uses your OpenCode seat. Shared text only. Free usage limits apply. No paid fallback.')
+        }
         const defaultId = rows.find(row=>row.isDefault)?.id
         const options = rows.map(row=>({id:row.id,label:row.label}))
         if (current && !rows.some(row=>row.id===current)) options.unshift({id:current,label:current})
@@ -136,7 +139,8 @@ export function modelMenu(icon:(id:string)=>SVGSVGElement) {
         results.append(b)
       } else if (!matches) hint('No matches. Try another name or model ID.')
       button('removeAgent').hidden = !invited.includes(agent)
-      button('commitModel').textContent = (invited.includes(agent)?'Save':'Invite')+' '+names[agent]
+      const label = agent==='opencode' && model===freeDeepSeek ? 'DeepSeek' : names[agent]
+      button('commitModel').textContent = (invited.includes(agent)?'Save':'Invite')+' '+label
       tools()
     }
     rail.replaceChildren()

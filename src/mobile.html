@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Roundtable · Mobile</title>
+<style nonce="__NONCE__">
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+:root { color-scheme:light dark; --bg:#fafafd; --card:white; --ink:#242434; --sub:#626476; --line:#dedfea; --accent:#5844c4; --green:#13785b }
+@media(prefers-color-scheme:dark) {
+  :root { --bg:#131419; --card:#1e2028; --ink:#f1f1f8; --sub:#adafbe; --line:#31333e; --accent:#bbb0ff; --green:#69dcb2 }
+}
+body { margin:0 auto; max-width:1120px; height:100dvh; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background:var(--bg); color:var(--ink); font:15px/1.55 system-ui,sans-serif; display:flex; flex-direction:column; overflow-wrap:anywhere }
+header { background:var(--card); padding:16px 18px 0; border-bottom:1px solid var(--line) }
+.brand, .by { display:flex; align-items:center; gap:8px; font-size:14px; font-weight:650 }
+.brand { color:var(--accent) }
+svg { width:21px; height:21px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round }
+#live { font-size:12px; color:var(--green); margin-left:auto }
+h1 { margin:12px 0 2px; line-height:1.28; letter-spacing:-.45px; font-size:19px }
+#status, small, time, .hint { color:var(--sub); font-weight:450; font-size:12px }
+nav { display:flex; gap:20px; margin-top:6px }
+button { color:var(--sub); background:none; border:0; border-bottom:3px solid transparent; font:600 14px system-ui; min-height:44px; min-width:46px; cursor:pointer; padding:0 4px }
+button[aria-pressed=true] { border-color:var(--accent); color:var(--accent) }
+main { min-height:0; flex:1; display:flex }
+#discussion { flex:1; position:relative; min-width:0 }
+#chat,aside { overflow:auto; overscroll-behavior:contain; overflow-anchor:none; padding:0 16px 24px; height:100% }
+aside { flex:1; min-width:0 }
+#chatLabel { display:none }
+@media (max-height:440px) {
+  header { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:0 10px; padding:6px 14px 0 }
+  .brand { grid-column:1/-1 }
+  h1 { font-size:15px; margin:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+  nav { margin:0; gap:10px; grid-column:2; grid-row:2/4 }
+  #status { margin-bottom:4px }
+}
+@media (max-height:440px) and (max-width:459px) {
+  header { display:block }
+  h1 { margin-top:4px }
+  #status { margin:0 }
+}
+/* Orca streams the browser pane, so size to the pane even in a split window. */
+@media (min-width:600px) and (min-height:441px) {
+  header { display:grid; grid-template-columns:1fr 1fr; padding:12px 0 0 }
+  .brand,h1 { grid-column:1/-1; margin-inline:18px }
+  h1 { margin-top:6px; margin-bottom:6px }
+  #status,nav { display:flex; gap:12px; align-items:center; padding:0 18px; margin:0 }
+  #chatLabel { display:block; color:var(--ink); font-size:14px; font-weight:650 }
+  #chatTab { display:none }
+  #discussion { flex:0 0 50% }
+  aside { border-left:1px solid var(--line); background:var(--card); padding-inline:18px }
+  .decision,.notes { background:var(--bg) }
+}
+article { padding:16px 2px; border-bottom:1px solid var(--line) }
+.by { margin-bottom:6px; color:var(--accent); flex-wrap:wrap; gap:5px 8px }
+time { margin-left:auto }
+.host,.chair,.decision,.notes { background:var(--card); padding:14px; margin-top:15px; border:1px solid var(--line); border-radius:14px }
+.host { margin-left:6%; background:color-mix(in srgb,var(--accent) 8%,var(--card)) }
+.host .by { color:var(--ink) }
+.chair,.decision { border-color:color-mix(in srgb,var(--accent) 45%,var(--line)); border-left:4px solid var(--accent) }
+h2 { font-size:14px; margin:22px 0 6px }
+h3 { color:var(--accent); margin:14px 0 2px; font-size:13px }
+p { margin:0; white-space:pre-wrap }
+.hint { margin-top:18px; font-size:14px }
+#latest { position:absolute; right:16px; bottom:18px; color:var(--card); background:var(--ink); border-radius:26px; padding:0 18px; border:none }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h.1M12 12h.1M16 12h.1"/></svg>Roundtable<span id="live" role="status">Connecting…</span></div>
+  <h1 id="title">Meeting</h1>
+  <div id="status"><span id="chatLabel">Chat</span><span id="outcome"></span></div>
+  <nav aria-label="Meeting"><button id="chatTab" aria-pressed="true">Chat</button><button aria-pressed="false">Notes</button><button aria-pressed="false">Plan</button></nav>
+</header>
+<main>
+  <section id="discussion" aria-label="Discussion">
+    <div id="chat" tabindex="0"></div>
+    <button id="latest" hidden>Latest ↓</button>
+  </section>
+  <aside aria-label="Meeting details" tabindex="0" hidden></aside>
+</main>
+<script nonce="__NONCE__">
+const byId=id=>document.getElementById(id)
+const chat=byId('chat')
+const details=document.querySelector('aside')
+const split=matchMedia('(min-width:600px) and (min-height:441px)')
+const tabs=[...document.querySelectorAll('nav button')]
+let data, tab=0, companion=2, ended=false
+const positions=[null,null,null]
+function add(parent,tag,text,cls='') {
+  const node=document.createElement(tag)
+  node.className=cls
+  node.textContent=text
+  parent.append(node)
+  return node
+}
+function message(parent,m) {
+  const card=add(parent,'article','',m.role)
+  const by=add(card,'div',m.name,'by')
+  if(m.label) add(by,'small',m.label)
+  if(m.pinned) add(by,'small','Pinned')
+  if(m.at) add(by,'time',new Date(m.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))
+  add(card,'p',m.text)
+}
+function nearBottom(){return chat.scrollHeight-chat.scrollTop-chat.clientHeight<64}
+function latest(){byId('latest').hidden=nearBottom()}
+// Remember the visible message and progress through it as line lengths change.
+function remember(pane,index){
+  if(!pane.clientHeight) return
+  if(index===0 && nearBottom()) { positions[index]=null; return }
+  const top=pane.getBoundingClientRect().top
+  for(const [i,node] of Array.from(pane.children).entries()){
+    const rect=node.getBoundingClientRect()
+    if(rect.bottom>top){
+      positions[index]={i,offset:(top-rect.top)/rect.height}
+      return
+    }
+  }
+}
+function restore(pane,index){
+  if(!pane.clientHeight) return
+  const pos=positions[index]
+  const node=pos && pane.children[pos.i]
+  if(!node) {pane.scrollTop=index===0?pane.scrollHeight:0; return}
+  const rect=node.getBoundingClientRect()
+  pane.scrollTop+=rect.top-pane.getBoundingClientRect().top+pos.offset*rect.height
+}
+chat.onscroll=()=>{remember(chat,0);latest()}
+details.onscroll=()=>remember(details,companion)
+byId('latest').onclick=()=>{positions[0]=null;restore(chat,0);latest()}
+function resize(){
+  if(!data) return
+  restore(chat,0)
+  restore(details,companion)
+  latest()
+}
+const observer=new ResizeObserver(resize)
+observer.observe(chat)
+observer.observe(details)
+function render(){
+  if(!data) return
+  byId('title').textContent=data.title
+  byId('outcome').textContent=data.status
+  const active=split.matches?companion:tab
+  tabs.forEach((t,i)=>t.setAttribute('aria-pressed',String(i===active)))
+  byId('discussion').hidden=!split.matches && tab!==0
+  details.hidden=active===0
+  details.setAttribute('aria-label',tabs[companion].textContent)
+  chat.replaceChildren()
+  details.replaceChildren()
+  if(!byId('discussion').hidden) data.messages.forEach(m=>message(chat,m))
+  if(active===1){
+    add(details,'h2','Meeting notes')
+    add(details,'p',data.notes || 'No notes yet.', 'notes')
+    const pins=data.messages.filter(m=>m.pinned)
+    add(details,'h2','Pinned messages · '+pins.length)
+    pins.forEach(m=>message(details,m))
+  }
+  if(active===2){
+    add(details,'h2','Question')
+    add(details,'p',data.question)
+    const d=data.decision
+    if(d){
+      const card=add(details,'article','','decision')
+      add(card,'div',d.name+(d.earlier?' · Earlier brief':' · Decision brief'),'by')
+      for(const section of d.sections){
+        if(section.label) add(card,'h3',section.label)
+        add(card,'p',section.text)
+      }
+    } else add(details,'p','The decision brief will appear here when it’s ready.','hint')
+    for(const [label,rows] of [['Perspectives',data.perspectives],['Challenges',data.challenges]]){
+      if(rows.length) add(details,'h2',label)
+      rows.forEach(i=>message(details,data.messages[i]))
+    }
+  }
+  resize()
+}
+split.addEventListener('change',render)
+tabs.forEach((b,i)=>b.onclick=()=>{
+  remember(chat,0)
+  remember(details,companion)
+  tab=i
+  if(i) companion=i
+  render()
+})
+function clear(){
+  ended=true
+  data=null
+  observer.disconnect()
+  const main=document.querySelector('main')
+  byId('live').textContent='Offline'
+  byId('title').textContent='Mobile view ended'
+  byId('status').textContent=''
+  byId('latest').hidden=true
+  document.querySelector('nav').hidden=true
+  main.replaceChildren()
+  add(main,'p','Open a new mobile tab from Roundtable on your desktop to reconnect.','hint')
+}
+async function start(){
+  const ticket=location.hash.slice(1)
+  history.replaceState(null,'','/')
+  if(!ticket) return
+  const response=await fetch('/live',{headers:{Authorization:'Bearer '+ticket},cache:'no-store',redirect:'error',credentials:'omit'})
+  if(!response.ok) return
+  const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()
+  let partial=''
+  while(true){
+    const {value,done}=await reader.read()
+    if(done || ended) return
+    const lines=(partial+value).split('\n')
+    partial=lines.pop()
+    for(const line of lines) if(line){
+      if(data){remember(chat,0);remember(details,companion)}
+      data=JSON.parse(line)
+      byId('live').textContent='● Live · Read only'
+      render()
+    }
+  }
+}
+window.addEventListener('pagehide',clear)
+start().catch(()=>{}).finally(clear)
+</script>
+</body>
+</html>
