@@ -1,5 +1,7 @@
 # Roundtable
 
+[MIT license](LICENSE) · [Orca directory](https://orca.dev/plugins/SOTAmachine/orca-roundtable)
+
 A shared advisory board in Orca’s right sidebar. Invite advisors, choose their models and bring a question. Use a structured debate for a decision or open chat for an informal conversation.
 
 ![Roundtable showing an example discussion and its decision plan](images/plan.png)

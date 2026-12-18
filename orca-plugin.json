@@ -3,6 +3,7 @@
   "id": "roundtable",
   "name": "Roundtable",
   "version": "0.1.0",
+  "license": "MIT",
   "description": "Ask multiple AI advisors one question. Compare independent answers, challenge assumptions and turn the discussion into a decision brief.",
   "cover": {
     "path": "images/cover.png",
