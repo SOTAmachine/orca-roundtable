@@ -13,12 +13,22 @@ A shared advisory board in Orca’s right sidebar. Invite advisors, choose their
 Use Orca 1.4.291 or later. In Settings → Plugins, search for **Roundtable** in the community catalog or install directly from the GitHub repository with the Orca CLI.
 
 ```powershell
-orca plugin install SOTAmachine/orca-roundtable@v0.1.1 --json
+orca plugin install SOTAmachine/orca-roundtable@v0.1.2 --json
 ```
 
 Review the permissions before approving. Roundtable runs a trusted Node worker with your account’s access to the machine. It can start local AI tools, contact providers, retrieve public pages, and use Orca’s desktop controls during account and chairman setup. It stores meetings and private notes locally and can save API keys in Orca’s protected secret storage. If you open the read-only mobile view, the worker shares the current discussion, notes and plan with a local Orca browser tab. Your provider usage limits and fees apply. No subscription or model access is included.
 
 Install and sign in to the AI tools you want to use. Start with two available advisors. The optional chairman uses a dedicated Orca bot. Development and UI checks were performed on Windows.
+
+## Open Roundtable
+
+Open a workspace in desktop Orca. Click **Open Roundtable** in the bottom status bar or search for **Open Roundtable** in the command palette. The panel opens in the right sidebar. If you hide the status bar, you can also use **More sidebar tabs → Roundtable**. The status bar button keeps the plugin worker available while the plugin is enabled. Opening the panel does not start a meeting or share anything with a phone.
+
+For a community install, you can also open the panel from a terminal.
+
+```powershell
+orca plugin open sotamachine.roundtable --panel roundtable
+```
 
 ## First meeting
 
@@ -78,8 +88,8 @@ Use **People → Chairman → Manage** to change automatic guidance, turn the ch
 
 ## Follow a meeting on Orca Mobile
 
-1. After the first message, select the phone icon in the Roundtable header on your desktop. Choose **Open mobile tab** in the local workspace where you want to follow the meeting.
-2. On a [paired phone](https://github.com/stablyai/orca/blob/main/docs/site/content/docs/mobile.mdx), open the same workspace and its **Roundtable · Mobile** browser tab. Choose **Mobile** for the phone layout. The desktop must stay connected.
+1. After the first message, select **Mobile → Open mobile tab** in Roundtable on your desktop.
+2. On a [paired phone](https://github.com/stablyai/orca/blob/main/docs/site/content/docs/mobile.mdx), open the same workspace. In the session sidebar, select the **Roundtable · Mobile** browser tab. Choose **Mobile** for the phone layout. The desktop must stay connected.
 3. Switch between **Chat**, **Notes** (including pinned messages) and **Plan**. The view follows saved changes. It has no message composer, tool controls, account settings or archive browser.
 4. Choose **Stop sharing** in the desktop panel or close the browser tab. Opening a new meeting or restarting the worker also ends the view. To reconnect after refreshing the tab, open a fresh mobile tab from Roundtable.
 

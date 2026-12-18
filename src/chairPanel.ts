@@ -27,7 +27,7 @@ export function chairPanel(changed:(state:ChairSetup)=>void, finished:()=>void) 
     const welcome = step === 'welcome'
     const connect = step === 'pending'
     const manage = step === 'linked'
-    el('chairHeading').textContent = welcome ? 'Would you like a chairman?'
+    el('chairHeading').textContent = welcome ? 'Welcome to Roundtable'
       : manage ? linked!.bot.name + ' · Chairman' : connect ? pending?.prepared ? 'Confirm in Orca' : 'Finish setup in Orca' : 'Name your chairman'
     el('chairIntro').hidden = !welcome
     el('chairNameStep').hidden = step !== 'name'

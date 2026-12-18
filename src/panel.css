@@ -47,15 +47,24 @@ header button,.mast .brand { flex-shrink:0 }
 #new { color:var(--accent); border:1px solid var(--edge); background:var(--wash); padding:6px 10px; font-weight:600 }
 #new:hover:enabled { background:var(--accent); color:var(--on) }
 #find { margin-left:auto }
-#phone { padding:6px }
+#phone { padding:6px; gap:4px; color:var(--ink) }
 #phone svg { width:17px; height:17px }
+#phone[aria-expanded=true] { background:var(--wash); color:var(--accent) }
 #phone.live { color:var(--good); background:color-mix(in srgb,var(--good) 12%,transparent) }
-#mobileBar { background:var(--card); padding:10px 12px; border-radius:10px; font-size:12px; color:var(--ink) }
-#mobileToggle { margin-top:8px }
-@media(max-width:406px) {
+#phone.live::after { content:''; width:6px; height:6px; border-radius:50%; background:var(--good) }
+#mobileBar { background:var(--card); padding:10px 12px; border-radius:10px; font-size:12px; color:var(--ink); max-height:40dvh; overflow:auto }
+#mobileHeading { font-size:13px }
+#hideMobile { padding:4px }
+#mobileInfo { color:var(--sub); margin-top:6px }
+#mobileToggle { margin-top:10px }
+#mobileToggle:disabled { opacity:.65 }
+@media(max-width:466px) {
   .mast { gap:3px }
   #phone,#find,#save { padding:4px }
-  #new { font-size:0; gap:0 }
+  #new .meetingLabel { display:none }
+}
+@media(max-width:365px) {
+  #phone svg,#new>span { display:none }
 }
 #find,#save { padding:7px }
 #find svg,#save svg { width:17px; height:17px }
@@ -127,6 +136,11 @@ mark.chair { color:var(--accent); background:color-mix(in srgb,var(--accent) 23%
 #chairTitle { overflow-wrap:anywhere }
 #chairSetup .brand { color:var(--accent); padding:0; font-size:12px }
 #chairSetup h2 { font-size:18px; margin:15px 0 7px }
+#chairIntro h3 { margin:16px 0 4px; font-size:14px }
+.launchTips { background:var(--wash); border:1px solid var(--edge); border-radius:12px; padding:12px; margin:14px 0; font-size:12px }
+.launchTips p { display:flex; align-items:flex-start; gap:9px }
+.launchTips p+p { margin-top:10px }
+.launchTips svg { color:var(--accent); margin-top:2px }
 #chairSetup .end { gap:8px; flex-wrap:wrap }
 #chairSetup input[type=text] { margin:6px 0 12px }
 #chairSetup label { display:flex; gap:8px; align-items:center; font-size:12px }
@@ -417,7 +431,7 @@ dialog select { padding-left:0; color:var(--good) }
 }
 @media(max-width:365px) {
   #pinCount,nav button svg,#lineup:not(:empty)+svg { display:none }
-  #new { padding:5px 7px; font-size:11px }
+  #new { padding:5px 7px }
   .brand { font-size:14px; gap:5px }
   .brand svg { width:19px; height:19px }
   #find,#save { padding:4px }

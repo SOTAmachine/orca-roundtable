@@ -11,12 +11,14 @@ import { openAccounts, openCodeModel } from './accounts.ts'
 import { local, configuredChair, consultChair, setupChair } from './chair.ts'
 import { planReply } from './planApi.ts'
 import { mobileController } from './mobile.ts'
+import { registerLauncher } from './launcher.ts'
 
 let closeMobile:(()=>void)|undefined
 export function deactivate() { closeMobile?.(); closeMobile=undefined }
 
 const secret = (agent:ApiAgent)=>agent+'-api-key'
 export default function activate(orca: OrcaWorkerApi) {
+  registerLauncher(orca)
   closeMobile = mobileController(orca)
   let setupQueue = Promise.resolve()
   orca.panels.handle('room.chairSetup', (input, {signal}) => {

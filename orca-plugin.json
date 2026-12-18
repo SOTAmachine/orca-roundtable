@@ -2,9 +2,9 @@
   "manifestVersion": 2,
   "id": "roundtable",
   "name": "Roundtable",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "license": "MIT",
-  "description": "Ask multiple AI advisors one question. Compare independent answers, challenge assumptions and turn the discussion into a decision brief.",
+  "description": "Ask multiple AI advisors one question and turn their debate into a decision brief. Click Open Roundtable in the desktop status bar to start.",
   "cover": {
     "path": "images/cover.png",
     "alt": "Roundtable, your AI advisory board in Orca"
@@ -20,6 +20,19 @@
   "pluginApi": 1,
   "main": "src/worker.ts",
   "contributes": {
+    "commands": [{
+      "id": "roundtable.open",
+      "title": "Open Roundtable",
+      "when": "workspace"
+    }],
+    "statusBarItems": [{
+      "id": "launch",
+      "text": "Open Roundtable",
+      "icon": "bot",
+      "tone": "accent",
+      "tooltip": "Open the Roundtable advisory board in the right sidebar",
+      "command": "roundtable.open"
+    }],
     "panels": [{
       "id": "roundtable",
       "title": "Roundtable",

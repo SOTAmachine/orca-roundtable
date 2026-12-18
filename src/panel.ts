@@ -659,7 +659,8 @@ function controls() {
   el('welcome').hidden = Boolean(room.messages.length)
   btn('new').disabled = busy || archiving
   btn('find').disabled = !room.messages.length
-  btn('phone').disabled = !room.messages.length && !btn('phone').classList.contains('live')
+  el('mobileEmpty').hidden = !!room.messages.length || btn('phone').classList.contains('live')
+  btn('mobileToggle').hidden = !el('mobileEmpty').hidden
   btn('save').disabled = !room.messages.length || !orca.files
   el('extras').hidden = !room.messages.length || busy || full || archived
   el('retries').replaceChildren()
@@ -1023,10 +1024,13 @@ function bindMobile() {
     phone.classList.toggle('live',live)
     phone.title = live ? 'Mobile view active' : 'Mobile view'
     phone.setAttribute('aria-label',phone.title)
+    el('mobileHeading').textContent = live ? 'Mobile view is live' : 'Follow on your phone'
+    el('mobileEmpty').hidden = !!room.messages.length || live
+    toggle.hidden = !el('mobileEmpty').hidden
     toggle.textContent = live ? 'Stop sharing' : 'Open mobile tab'
     el('mobileInfo').textContent = error || (live ?
-      'Sharing in this workspace. In paired Orca Mobile, open the Roundtable browser tab and choose Mobile. Closing the tab ends sharing.' :
-      'Show this chat, private notes, pins and plan in a read-only browser tab in the active workspace. Anyone viewing that tab can read them. Sharing ends after two hours or when you start a new meeting.')
+      'Keep your desktop connected. Close the browser tab or stop sharing here to end the view.' :
+      'Anyone viewing this read-only tab can see the conversation, private notes, pins and plan. Sharing ends after two hours or when a new meeting starts.')
   }
   function expand(show:boolean) {
     bar.hidden = !show
@@ -1043,6 +1047,7 @@ function bindMobile() {
     finally { toggle.disabled=false }
   }
   phone.disabled=false
+  btn('hideMobile').onclick=()=>{expand(false);phone.focus()}
   phone.onclick=()=>{
     expand(bar.hidden)
     if (!bar.hidden) void update('status')

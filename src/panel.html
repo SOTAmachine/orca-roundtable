@@ -55,13 +55,16 @@
       <div class="brand"><svg><use href="#roundtable"/></svg>Roundtable</div>
       <span id="title"></span>
       <button id="find" aria-label="Find in chat" title="Find in chat" aria-expanded="false" aria-controls="findBar"><svg><use href="#searchIcon"/></svg></button>
-      <button id="phone" title="Mobile view" aria-label="Mobile view" aria-expanded="false" aria-controls="mobileBar" disabled><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4"/></svg></button>
+      <button id="phone" title="Mobile view" aria-label="Mobile view" aria-expanded="false" aria-controls="mobileBar" disabled><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4"/></svg><span>Mobile</span></button>
       <button id="save" title="Export transcript" aria-label="Export transcript" disabled><svg><use href="#down"/></svg></button>
-      <button id="new" aria-label="New meeting" title="New meeting" disabled><svg><use href="#plus"/></svg>New meeting</button>
+      <button id="new" aria-label="New meeting" title="New meeting" disabled><svg><use href="#plus"/></svg><span>New<span class="meetingLabel"> meeting</span></span></button>
     </div>
     <div id="mobileBar" hidden>
+      <div class="row"><strong id="mobileHeading">Follow on your phone</strong><button id="hideMobile" aria-label="Hide mobile instructions"><svg><use href="#cross"/></svg></button></div>
+      <p id="mobileEmpty" hidden>Send the first message to enable sharing.</p>
+      <p>After opening the tab here, go to the same workspace on your paired phone. Open the session sidebar, select <strong>Roundtable · Mobile</strong> and tap <strong>Mobile</strong> in the browser.</p>
       <p id="mobileInfo" role="status"></p>
-      <button class="primary" id="mobileToggle">Open mobile tab</button>
+      <button class="primary" id="mobileToggle" disabled>Open mobile tab</button>
     </div>
     <nav aria-label="Meeting">
       <button id="chatTab" aria-pressed="true" title="Back to chat"><svg><use href="#chatIcon"/></svg>Chat</button>
@@ -187,8 +190,16 @@
         <div class="brand"><svg aria-hidden="true"><use href="#logo"/></svg>Roundtable</div>
         <button id="closeChair" type="button" aria-label="Close chairman setup"><svg><use href="#cross"/></svg></button>
       </div>
-      <h2 id="chairHeading">Would you like a chairman?</h2>
-      <p id="chairIntro">A dedicated Orca bot can keep the discussion focused, ask the board to challenge an idea and bring you a recommendation. You make the final decision.</p>
+      <h2 id="chairHeading">Welcome to Roundtable</h2>
+      <div id="chairIntro">
+        <p>Invite at least two advisors, ask a question and compare their answers.</p>
+        <div class="launchTips">
+          <p><svg><use href="#roundtable"/></svg><span>Come back anytime with <strong>Open Roundtable</strong> in the bottom bar or command palette.</span></p>
+          <p><svg><use href="#chatIcon"/></svg><span>Choose <strong>Mobile</strong> to follow a meeting on your paired phone.</span></p>
+        </div>
+        <h3>Would you like a chairman?</h3>
+        <p>A dedicated Orca bot can keep the debate focused and bring you a recommendation.</p>
+      </div>
       <div id="chairNameStep" hidden>
         <label for="chairName">Chairman’s name</label>
         <input id="chairName" type="text" maxlength="40" placeholder="For example, Atlas" autocomplete="off" spellcheck="false">
