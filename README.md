@@ -13,10 +13,10 @@ A shared advisory board in Orca’s right sidebar. Invite advisors, choose their
 Use Orca 1.4.291 or later. In Settings → Plugins, search for **Roundtable** in the community catalog or install directly from the GitHub repository with the Orca CLI.
 
 ```powershell
-orca plugin install SOTAmachine/orca-roundtable@v0.1.2 --json
+orca plugin install SOTAmachine/orca-roundtable@v0.1.3 --json
 ```
 
-Review the permissions before approving. Roundtable runs a trusted Node worker with your account’s access to the machine. It can start local AI tools, contact providers, retrieve public pages, and use Orca’s desktop controls during account and chairman setup. It stores meetings and private notes locally and can save API keys in Orca’s protected secret storage. If you open the read-only mobile view, the worker shares the current discussion, notes and plan with a local Orca browser tab. Your provider usage limits and fees apply. No subscription or model access is included.
+Review the permissions before approving. Roundtable runs a trusted Node worker with your account’s access to the machine. It can start local AI tools, contact providers, retrieve public pages, and use Orca’s desktop controls during account and chairman setup. It stores meetings and private notes locally and can save API keys in Orca’s protected secret storage. If you open the mobile view, the worker shares the current discussion, notes and plan with a local Orca browser tab. You can also allow that tab to send messages as you. Your provider usage limits and fees apply. No subscription or model access is included.
 
 Install and sign in to the AI tools you want to use. Start with two available advisors. The optional chairman uses a dedicated Orca bot. Development and UI checks were performed on Windows.
 
@@ -86,14 +86,16 @@ Use **People → Chairman → Manage** to change automatic guidance, turn the ch
 - The chair receives an excerpt of the current topic’s shared text. Roundtable excludes private notes, raw captures and error messages. The bot’s Home Chat and memory can retain meeting content. The bot retains its own permissions. Advisory instructions do not enforce a tool sandbox. Use a dedicated bot and review its permissions before sharing sensitive information.
 - The trusted worker uses the local Orca CLI. The message passed to agent send can be visible in local process arguments. Roundtable checks the exact bot and owner chat, waits for the request receipt and verifies the reply against the current request. Stopping the panel’s wait cannot recall a submitted chat message. If delivery is uncertain, check the Home Chat before sending again.
 
-## Follow a meeting on Orca Mobile
+## Join a meeting on Orca Mobile
 
-1. After the first message, select **Mobile → Open mobile tab** in Roundtable on your desktop.
-2. On a [paired phone](https://github.com/stablyai/orca/blob/main/docs/site/content/docs/mobile.mdx), open the same workspace. In the session sidebar, select the **Roundtable · Mobile** browser tab. Choose **Mobile** for the phone layout. The desktop must stay connected.
-3. Switch between **Chat**, **Notes** (including pinned messages) and **Plan**. The view follows saved changes. It has no message composer, tool controls, account settings or archive browser.
+1. After the first message, select **Mobile** in Roundtable on desktop. For a read-only view, leave the checkbox off. To participate, choose **Allow replies from this tab**. Select **Open mobile tab**.
+2. On a [paired phone](https://github.com/stablyai/orca/blob/main/docs/site/content/docs/mobile.mdx), open the same workspace. In the session sidebar, select the **Roundtable · Mobile** browser tab. Choose **Mobile** for the phone layout. Keep the desktop connected and the Roundtable panel open.
+3. In **Chat**, type a message and tap **Send**. Tap **@** or type it to choose an advisor or the chairman. Messages appear as **You** in the desktop meeting and can interrupt pending replies. They use the desktop’s **Chat only** or **Web search** setting. Switch out of **Full tools** on desktop before replying. **Notes**, pins and **Plan** are read-only.
 4. Choose **Stop sharing** in the desktop panel or close the browser tab. Opening a new meeting or restarting the worker also ends the view. To reconnect after refreshing the tab, open a fresh mobile tab from Roundtable.
 
-Sharing is off by default. Anyone who can view the paired browser tab can read this meeting, including private notes and earlier topics in the same meeting. The desktop worker serves one read-only stream on a temporary loopback address for up to two hours. The tab claims a single-use connection within 90 seconds. No public URL or LAN listener is created.
+Sharing is off by default. Anyone who can view the paired browser tab can read this meeting, including private notes and earlier topics in the same meeting. If you allow replies, anyone controlling that tab can send as you and use your provider quota. To change modes, stop sharing and open a new tab.
+
+The worker serves one tab on a temporary desktop loopback address for up to two hours. The tab claims a single-use connection within 90 seconds. Reply permission lasts only for that connection. No public URL or LAN listener is created.
 
 ### iPhone Duo and resizable windows
 

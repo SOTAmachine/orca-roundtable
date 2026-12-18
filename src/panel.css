@@ -54,6 +54,8 @@ header button,.mast .brand { flex-shrink:0 }
 #phone.live::after { content:''; width:6px; height:6px; border-radius:50%; background:var(--good) }
 #mobileBar { background:var(--card); padding:10px 12px; border-radius:10px; font-size:12px; color:var(--ink); max-height:40dvh; overflow:auto }
 #mobileHeading { font-size:13px }
+#mobileChoice { display:flex; gap:8px; align-items:center; font-weight:600; margin-top:9px; cursor:pointer }
+#mobileReply { width:15px; height:15px; margin:0; accent-color:var(--accent) }
 #hideMobile { padding:4px }
 #mobileInfo { color:var(--sub); margin-top:6px }
 #mobileToggle { margin-top:10px }

@@ -23,7 +23,18 @@ nav { display:flex; gap:20px; margin-top:6px }
 button { color:var(--sub); background:none; border:0; border-bottom:3px solid transparent; font:600 14px system-ui; min-height:44px; min-width:46px; cursor:pointer; padding:0 4px }
 button[aria-pressed=true] { border-color:var(--accent); color:var(--accent) }
 main { min-height:0; flex:1; display:flex }
-#discussion { flex:1; position:relative; min-width:0 }
+#discussion { flex:1; display:flex; flex-direction:column; min-width:0 }
+#history { position:relative; flex:1; min-height:0 }
+#composer { background:var(--card); border-top:1px solid var(--line); padding:6px 10px 9px }
+#composer small { display:block; padding:0 4px 4px; line-height:1.3 }
+#entry,#mentions { display:flex; align-items:center; gap:6px }
+#mentions { overflow-x:auto; overscroll-behavior:contain; margin-bottom:5px }
+#mentions button,#mention { color:var(--accent); white-space:nowrap; border:1px solid var(--line); border-radius:12px; padding-inline:10px }
+#mention { font-size:20px }
+#draft { background:var(--bg); color:var(--ink); font:16px/1.35 system-ui; flex:1; min-width:0; resize:none; padding:10px; border:1px solid var(--line); border-radius:13px; height:46px; max-height:20dvh }
+#send { background:var(--accent); color:var(--card); border:0; border-radius:13px; padding:0 12px }
+#composer button:disabled { opacity:.45; cursor:default }
+#feedback { color:var(--accent) }
 #chat,aside { overflow:auto; overscroll-behavior:contain; overflow-anchor:none; padding:0 16px 24px; height:100% }
 aside { flex:1; min-width:0 }
 #chatLabel { display:none }
@@ -74,8 +85,19 @@ p { margin:0; white-space:pre-wrap }
 </header>
 <main>
   <section id="discussion" aria-label="Discussion">
-    <div id="chat" tabindex="0"></div>
-    <button id="latest" hidden>Latest ↓</button>
+    <div id="history">
+      <div id="chat" tabindex="0"></div>
+      <button id="latest" hidden>Latest ↓</button>
+    </div>
+    <div id="composer" hidden>
+      <small id="feedback" role="status"></small>
+      <div id="mentions" aria-label="Mention a participant" hidden></div>
+      <div id="entry">
+        <button id="mention" aria-label="Mention a participant" aria-expanded="false" aria-controls="mentions">@</button>
+        <textarea id="draft" aria-label="Message" rows="1" maxlength="2000" autocomplete="off" placeholder="Message the room…"></textarea>
+        <button id="send" disabled>Send</button>
+      </div>
+    </div>
   </section>
   <aside aria-label="Meeting details" tabindex="0" hidden></aside>
 </main>
@@ -87,6 +109,73 @@ const split=matchMedia('(min-width:600px) and (min-height:441px)')
 const tabs=[...document.querySelectorAll('nav button')]
 let data, tab=0, companion=2, ended=false
 const positions=[null,null,null]
+const draft=byId('draft'), send=byId('send'), menu=byId('mentions'), mention=byId('mention')
+let grant='', sequence=0, sending=false, feedback='', picking=false
+function choices(){
+  const caret=draft.selectionStart
+  const before=draft.value.slice(0,caret)
+  const match=/(?:^|\s)@([\p{L}\p{M}\p{N}_-]*)$/u.exec(before)
+  const query=match?.[1].toLowerCase() || ''
+  menu.replaceChildren()
+  if(picking && !mention.disabled){
+    for(const {name,insert} of data.editor.mentions){
+      if(!name.toLowerCase().startsWith(query) && !insert.slice(1).toLowerCase().startsWith(query)) continue
+      const from=match?caret-query.length-1:caret
+      const text=(!match && before && !/\s$/.test(before)?' ':'')+insert
+      if(draft.value.length+text.length-(draft.selectionEnd-from)>draft.maxLength) continue
+      const button=add(menu,'button','@'+name)
+      button.onclick=()=>{
+        draft.setRangeText(text,from,draft.selectionEnd,'end')
+        draft.focus()
+        draft.oninput()
+      }
+    }
+  }
+  menu.hidden=!menu.childElementCount
+  mention.setAttribute('aria-expanded',String(!menu.hidden))
+}
+function editor(){
+  if(ended || !grant || !data?.editor) return
+  const {blocked,web,mentions}=data.editor
+  byId('composer').hidden=false
+  draft.readOnly=sending || !!blocked
+  mention.disabled=draft.readOnly || !mentions.length
+  send.disabled=draft.readOnly || !draft.value.trim()
+  byId('feedback').textContent=blocked || (sending?'Sending…':feedback) ||
+    (web?'Web search':'Chat only')+' · Sending interrupts pending replies'
+  choices()
+}
+mention.onclick=()=>{picking=!picking;choices()}
+draft.oninput=()=>{
+  feedback=''
+  draft.style.height='auto'
+  draft.style.height=Math.max(46,draft.scrollHeight+2)+'px'
+  picking=/(?:^|\s)@[\p{L}\p{M}\p{N}_-]*$/u.test(draft.value.slice(0,draft.selectionStart))
+  editor()
+}
+draft.onclick=()=>{picking=false;choices()}
+draft.onkeydown=e=>{
+  if(e.key==='Escape'){picking=false;choices()}
+  if(e.key==='Enter' && (e.metaKey || e.ctrlKey) && !e.isComposing){e.preventDefault();send.click()}
+}
+send.onclick=async()=>{
+  if(ended || sending || send.disabled || !grant) return
+  sending=true
+  picking=false
+  editor()
+  try{
+    const response=await fetch('/message',{method:'POST',body:draft.value.trim(),credentials:'omit',redirect:'error',
+      headers:{Authorization:'Bearer '+grant,'X-Roundtable-Sequence':String(++sequence),'Content-Type':'text/plain;charset=UTF-8'}})
+    if(ended) return
+    if(response.status===204){
+      draft.value=''
+      draft.style.height=''
+      feedback=''
+      byId('latest').click()
+    } else feedback='Check chat before retrying. Keep Roundtable open with Chat only or Web search and close desktop dialogs.'
+  } catch { feedback='Delivery uncertain. Check chat before retrying.' }
+  finally {sending=false;editor()}
+}
 function add(parent,tag,text,cls='') {
   const node=document.createElement(tag)
   node.className=cls
@@ -139,6 +228,7 @@ observer.observe(chat)
 observer.observe(details)
 function render(){
   if(!data) return
+  editor()
   byId('title').textContent=data.title
   byId('outcome').textContent=data.status
   const active=split.matches?companion:tab
@@ -184,7 +274,12 @@ tabs.forEach((b,i)=>b.onclick=()=>{
   render()
 })
 function clear(){
+  if(ended) return
   ended=true
+  grant=draft.value=''
+  menu.replaceChildren()
+  chat.replaceChildren()
+  details.replaceChildren()
   data=null
   observer.disconnect()
   const main=document.querySelector('main')
@@ -202,6 +297,7 @@ async function start(){
   if(!ticket) return
   const response=await fetch('/live',{headers:{Authorization:'Bearer '+ticket},cache:'no-store',redirect:'error',credentials:'omit'})
   if(!response.ok) return
+  grant=response.headers.get('X-Roundtable-Send') || ''
   const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()
   let partial=''
   while(true){
@@ -212,7 +308,7 @@ async function start(){
     for(const line of lines) if(line){
       if(data){remember(chat,0);remember(details,companion)}
       data=JSON.parse(line)
-      byId('live').textContent='● Live · Read only'
+      byId('live').textContent=grant?'● Live · Joined':'● Live · Read only'
       render()
     }
   }

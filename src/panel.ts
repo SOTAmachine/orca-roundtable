@@ -1,5 +1,5 @@
 import { ids, names, chatIdentity, chatName, providerNames, providerOrder, freeDeepSeek, needsFull as cliNeedsFull, apiIds, apiAgent, type ApiAgent, speaker as byline, type Models, type Preferences, selectable, textAdvisor, type Roster, type ChairSetup, type Bot, type Agent, type Message } from './protocol.ts'
-import { addressed, capacity, chairDiscussion, discuss, restore, retryTargets, startsAudit, transcript, topicMessages, website, type Room } from './meeting.ts'
+import { addressed, capacity, chairDiscussion, discuss, restore, retryTargets, startsAudit, transcript, topicMessages, website, type Job, type Room } from './meeting.ts'
 import { modelMenu } from './modelMenu.ts'
 import { mentionKey, mentionOptions, mentions, mentionsChair } from './mentions.ts'
 import { chairPanel } from './chairPanel.ts'
@@ -775,14 +775,24 @@ function updateSend() {
     (!asksChair(topic.value) && eligible(room.people,access.value).length < 2)
 }
 
-async function run(mode: 'send' | 'again' | 'summary' | 'guide', retry?: Agent) {
+type RunMode = 'send' | 'again' | 'summary' | 'guide'
+// Accept the host message synchronously. The phone can acknowledge it
+// immediately, even when the resulting discussion takes several minutes.
+function run(mode:RunMode, retry?:Agent, mobileText?:string) {
   if (syncing || archiving || meetingState(room)==='archived') return
+  const mobile = mobileText!==undefined
+  if (mobile && (mode!=='send' || access.value==='full' || document.querySelector('dialog[open]'))) return
+  const input = mobileText ?? topic.value
+  const recipient = mobile ? '' : target.value
+  const reply = mobile ? undefined : replyTo
+  const fresh = !mobile && freshTopic
   const summary = mode === 'summary'
   const chair = selectedChair()
-  const direct = mode === 'send' && mentionsChair(topic.value,chairName())
+  const direct = mode === 'send' && mentionsChair(input,chairName())
   if (direct && !chair) { notice('Your chairman is unavailable. Check Chairman in People.'); return }
   const chairOnly = mode === 'guide' || (summary && !retry && !!room.chairId)
-  const targeted = retry ? [retry] : mode==='send' ? addressed('@'+target.value+' '+topic.value,room.people,room.models) : []
+  const targeted = retry ? [retry] : mode==='send' ? addressed('@'+recipient+' '+input,room.people,room.models) : []
+  if (mobile && !direct && !targeted.length && mentions(input).length) return
   if (!chairOnly && access.value!=='full') {
     const blocked = targeted.find(needsFull)
     if (blocked) { notice(seatName(blocked)+' requires Full tools because it can read files.'); return }
@@ -790,37 +800,46 @@ async function run(mode: 'send' | 'again' | 'summary' | 'guide', retry?: Agent) 
   if (room.messages.length >= capacity || (chairOnly ? !chair : !direct && eligible(room.people,access.value).length < (summary || retry ? 1 : 2))) return
   let debate = false
   if (mode === 'send') {
-    if (topic.disabled || !topic.value.trim()) return
-    const format = freshTopic ? select('topicFormat').value : room.format ?? 'debate'
-    debate = format==='debate' && (freshTopic || !room.messages.length) && !direct && !targeted.length
+    if (topic.disabled || !input.trim()) return
+    const format = fresh ? select('topicFormat').value : room.format ?? 'debate'
+    debate = format==='debate' && (fresh || !room.messages.length) && !direct && !targeted.length
     if (debate && room.messages.length+1+eligible(room.people,access.value).length*2+Number(!!chair && room.autoChair)>capacity) {
       notice('Not enough space for a full debate. Start a new meeting or choose Open chat.')
       return
     }
-    if (freshTopic) room.format = format==='chat'?'chat':'debate'
+    if (fresh) room.format = format==='chat'?'chat':'debate'
     if (active) {
       active.abort()
       if (access.value === 'full') access.value = room.web ? 'web' : 'chat'
     }
-    const text = topic.value.trim()
-    const prefix = target.value && !addressed(text,room.people,room.models).includes(target.value as Agent)
-      ? '@' + seatName(target.value as Agent) + ' ' : ''
-    const boundary = freshTopic || (room.messages.length > 0 && replyTo === undefined && startsAudit(text))
+    const text = input.trim()
+    const prefix = recipient && !addressed(text,room.people,room.models).includes(recipient as Agent)
+      ? '@' + seatName(recipient as Agent) + ' ' : ''
+    const boundary = fresh || (room.messages.length > 0 && reply === undefined && startsAudit(text))
     delete room.state
     room.messages.push({ by: 'you', text: prefix + text,
-      at: Date.now(), ...(boundary ? { newTopic: true } : {}), ...(replyTo !== undefined ? { replyTo } : {}) })
-    setFreshTopic(false)
-    clearReply()
-    topic.value = ''
-    topic.style.height = ''
-    refresh(true)
+      at: Date.now(), ...(boundary ? { newTopic: true } : {}), ...(reply !== undefined ? { replyTo:reply } : {}) })
+    if (!mobile) {
+      setFreshTopic(false)
+      clearReply()
+      topic.value = ''
+      topic.style.height = ''
+    }
+    refresh(!mobile)
   } else if (active) return
   else if (mode==='again' && !retry && room.state) { delete room.state; save() }
+  const job:Job = { people:[...room.people], viaOpenCode:roster.viaOpenCode, summary, continuing:mode==='again', retry, chair, debate,
+    full:!mobile && access.value==='full' && !summary }
+  const reviewSite = !summary && (!direct || targeted.length>0) && (room.web || job.full)
+  void followUp(job,chairOnly,reviewSite ? website(room.messages) : undefined)
+  return true
+}
+
+async function followUp(job:Job,chairOnly:boolean,url?:string) {
+  const {summary,retry,chair} = job
   notice()
   const controller = new AbortController()
   active = controller
-  const job = { people: [...room.people], viaOpenCode:roster.viaOpenCode, summary, continuing: mode === 'again', retry, chair, debate,
-    full: access.value === 'full' && !summary }
   const before = room.messages.length
   let outcome
   let page
@@ -829,7 +848,6 @@ async function run(mode: 'send' | 'again' | 'summary' | 'guide', retry?: Agent) 
       await callChair(chair,summary,controller)
       return
     }
-    const url = !summary && (!direct || targeted.length) && (room.web || job.full) ? website(room.messages) : undefined
     if (url) {
       status.textContent = 'Capturing desktop and phone views…'
       controls()
@@ -1018,32 +1036,39 @@ function bindMobile() {
   const phone = btn('phone')
   const bar = el('mobileBar')
   const toggle = btn('mobileToggle')
+  const replies = el('mobileReply') as HTMLInputElement
   let live = false
-  function display(value:boolean,error?:string) {
+  function display(value:boolean,error?:string,participate=false) {
+    if (live || value) replies.checked = value && participate
     live = value
+    replies.disabled = live
     phone.classList.toggle('live',live)
     phone.title = live ? 'Mobile view active' : 'Mobile view'
     phone.setAttribute('aria-label',phone.title)
-    el('mobileHeading').textContent = live ? 'Mobile view is live' : 'Follow on your phone'
+    el('mobileHeading').textContent = live ? (replies.checked ? 'Mobile replies are on' : 'Sharing read-only') : 'Join on your phone'
     el('mobileEmpty').hidden = !!room.messages.length || live
     toggle.hidden = !el('mobileEmpty').hidden
     toggle.textContent = live ? 'Stop sharing' : 'Open mobile tab'
-    el('mobileInfo').textContent = error || (live ?
-      'Keep your desktop connected. Close the browser tab or stop sharing here to end the view.' :
-      'Anyone viewing this read-only tab can see the conversation, private notes, pins and plan. Sharing ends after two hours or when a new meeting starts.')
+    el('mobileInfo').textContent = error || (live
+      ? 'Keep Roundtable open on desktop. Close the tab or stop sharing here to disconnect.'
+      : 'This tab shares the chat, private notes, pins and plan for up to two hours or until a new meeting starts.') +
+      (replies.checked ? ' Anyone controlling the tab can send as you, interrupt replies and use advisor quota. Choose Chat only or Web search on desktop.' : '')
   }
+  replies.onchange=()=>display(false)
   function expand(show:boolean) {
     bar.hidden = !show
     phone.setAttribute('aria-expanded',String(show))
   }
   async function update(action:'status'|'open'|'stop') {
     toggle.disabled = true
+    replies.disabled = true
     try {
       if (action==='open') await writing
-      const result = await orca.plugin.request('room.mobile',{action,firstAt:room.messages[0]?.at},{timeoutMs:15000})
-      display(result.active,result.error)
+      const result = await orca.plugin.request('room.mobile',{action,firstAt:room.messages[0]?.at,
+        participate:action==='open' && replies.checked,chair:selectedChair()?.name,viaOpenCode:roster.viaOpenCode},{timeoutMs:15000})
+      display(result.active,result.error,result.participate)
       if (action==='stop' && !result.active) expand(false)
-    } catch { display(live,'Could not reach the worker. Close the browser tab to stop sharing.') }
+    } catch { display(live,'Could not reach the worker. Close the browser tab to stop sharing.',replies.checked) }
     finally { toggle.disabled=false }
   }
   phone.disabled=false
@@ -1053,6 +1078,15 @@ function bindMobile() {
     if (!bar.hidden) void update('status')
   }
   toggle.onclick=()=>void update(live?'stop':'open')
+  orca.plugin.on('room.mobileMessage',async ({id})=>{
+    try {
+      const claim = await orca.plugin.request('room.mobileClaim',{id},{timeoutMs:3000})
+      if (!claim) return
+      const accepted = claim.expires>Date.now() && claim.firstAt===room.messages[0]?.at &&
+        run('send',undefined,claim.text)===true
+      await orca.plugin.request('room.mobileAck',{id,accepted},{timeoutMs:3000})
+    } catch { notice('Mobile delivery was interrupted. Check the chat before sending again.') }
+  })
   orca.plugin.on('room.mobileEnded',()=>{display(false);expand(false)})
   display(false)
   void update('status')

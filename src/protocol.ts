@@ -92,8 +92,13 @@ export const maxPrompt = 24000
 export const maxReply = 4000
 
 declare module 'orca' {
+  interface PluginPanelEvents {
+    'room.mobileMessage': {id:string}
+  }
   interface PluginRequests {
-    'room.mobile': { input: {action:'status'|'open'|'stop';firstAt?:number}; output: {active:boolean;error?:string} }
+    'room.mobile': { input: {action:'status'|'open'|'stop';firstAt?:number;participate?:boolean;chair?:string;viaOpenCode?:Agent[]}; output: {active:boolean;participate?:boolean;error?:string} }
+    'room.mobileClaim': {input:{id:string};output:{text:string;firstAt:number;expires:number}|null}
+    'room.mobileAck': {input:{id:string;accepted:boolean};output:boolean}
     'room.agents': { output: Agent[] }
     'room.openAccounts': { output:boolean }
     'room.roster': { output: Roster }
