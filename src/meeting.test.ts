@@ -12,6 +12,38 @@ function fresh(text = 'Plan a park') {
 const signal = () => new AbortController().signal
 const pass = { text: '[[pass]]' }
 
+test('a known but absent advisor never redirects a question to the board',async()=>{
+  for(const debate of [true,false]){
+    const room=fresh('@Grok what would you choose?')
+    const calls:Agent[]=[]
+    await discuss(room,{...job,debate},signal(),async turn=>{calls.push(turn.agent);return pass},()=>{})
+    assert.deepEqual(calls,[])
+    assert.equal(room.messages.length,1)
+  }
+  const room=fresh('@Claude any ideas?')
+  const calls:Agent[]=[]
+  await discuss(room,job,signal(),async turn=>{
+    calls.push(turn.agent)
+    return {text:'@Grok please review.'}
+  },()=>{})
+  assert.deepEqual(calls,['claude'])
+})
+
+test('a retry that passes clears the retry button even after restore without adding chat text',async()=>{
+  const room=fresh()
+  room.messages.push({by:'claude',text:'interrupted',error:true})
+  const retry={...job,retry:'claude' as const,continuing:true}
+  let calls=0
+  const reply=async()=>{calls++;return pass}
+  assert.equal(await discuss(room,retry,signal(),reply,()=>{}),'retryPassed')
+  const saved=restore(JSON.parse(JSON.stringify(room)),people)
+  assert.deepEqual(retryTargets(saved),[])
+  await discuss(saved,retry,signal(),reply,()=>{})
+  assert.equal(calls,1)
+  assert.equal(saved.messages.length,2)
+  assert.ok(saved.messages.at(-1)?.error)
+})
+
 test('worker failures report a safe category without copying private diagnostics', () => {
   assert.match(requestFailure({ code: 'unavailable' }).error, /reload/)
   assert.match(requestFailure({ code: 'timeout' }).error, /timed out/)
@@ -184,8 +216,41 @@ test('long meetings keep topic and latest contribution within the turn budget', 
   for (const summary of [false, true]) {
     const bounded = makePrompt('gemini', history, summary, true)
     assert.ok(bounded.length <= maxPrompt)
-    assert.ok(bounded.indexOf('Stay below $100') > bounded.indexOf('idea-59'))
+    assert.ok(bounded.includes('Stay below $100') && bounded.includes('idea-59'))
+    assert.ok(bounded.indexOf('Stay below $100') < bounded.indexOf('idea-59'))
+    assert.ok(bounded.indexOf('Latest human request: #2.') > bounded.indexOf('idea-59'))
   }
+})
+
+test('a post has only one transcript entry even when it is also a topic, reply target or chair direction',()=>{
+  const messages:Message[]=[{by:'you',text:'Choose the venue.'}]
+  for(const agent of people){
+    const prompt=makePrompt(agent,messages,false)
+    assert.equal(prompt.split('Choose the venue.').length,2)
+    assert.equal(prompt.split('"speaker":"Human"').length,2)
+  }
+  messages.push({by:'claude',text:'Library first.'},{by:'you',text:'Is it accessible?',replyTo:1},
+    {by:'chair',chairName:'Atlas',text:'Check the east entrance.'})
+  for(const summary of [true,false]){
+    const prompt=makePrompt('claude',messages,summary)
+    for(const m of messages) assert.equal(prompt.split(m.text).length,2)
+    assert.match(prompt,/Latest human request: #3 in reply to #2/)
+  }
+  messages.push({by:'you',text:'Is it accessible?'})
+  assert.equal(makePrompt('claude',messages,false).split('Is it accessible?').length,3)
+})
+
+test('Continue and reactions identify the trigger without inventing host messages',async()=>{
+  const room=fresh('Describe the garden.')
+  const turns:Turn[]=[]
+  await discuss(room,{...job,continuing:true},signal(),async turn=>{
+    turns.push(turn)
+    return turns.length===1?{text:'Ask @Claude about rain.'}:pass
+  },()=>{})
+  assert.equal(turns.length,4)
+  for(const turn of turns) assert.equal(turn.prompt.split('Describe the garden.').length,2)
+  assert.match(turns[0].prompt,/selected Continue without posting/)
+  assert.match(turns[3].prompt,/No new human message/)
 })
 
 test('a factual question does not require a contrived debate or a new idea', () => {

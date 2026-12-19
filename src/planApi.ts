@@ -1,4 +1,5 @@
 import { validKey } from './deepseek.ts'
+import { meter } from './usage.ts'
 import { maxReply, modelDefaults, names, type Answer } from './protocol.ts'
 
 type Plan = 'minimax' | 'opencodego'
@@ -42,7 +43,7 @@ export async function planReply(agent:Plan, key:unknown, model:string, prompt:st
       .map((part:{text:string})=>part.text).join('\n') : data?.choices?.[0]?.message?.content
     const text = typeof content==='string' ? content.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi,'').trim() : ''
     if (!text) return {error:name+' returned no answer. Check the selected model.'}
-    return {text:text.length>maxReply ? text.slice(0,maxReply-15)+'… [shortened]' : text}
+    return {text:text.length>maxReply ? text.slice(0,maxReply-15)+'… [shortened]' : text,...meter(data?.usage)}
   } catch {
     return {error:signal.aborted?'Stopped.':'Could not reach '+name+'. Check the connection and try again.'}
   }

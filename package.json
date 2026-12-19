@@ -1,15 +1,17 @@
 {
   "name": "roundtable",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {
+    "qa": "node qa/check.mjs",
     "test": "orca plugin test . --json",
     "typecheck": "tsc -p ."
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
+    "playwright": "1.65.1",
     "typescript": "~5.9.3"
   }
 }

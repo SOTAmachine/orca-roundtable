@@ -1,6 +1,6 @@
 import { chatIdentity, speaker, type Message } from './protocol.ts'
 import { topicMessages, type Room } from './meeting.ts'
-import { decisionSections, perspectives, planResult, splitLinks } from './brief.ts'
+import { planSections, perspectives, planResult, splitLinks } from './brief.ts'
 import { meetingState, states } from './outcomes.ts'
 
 function node<K extends keyof HTMLElementTagNameMap>(tag:K, style:string, text='') {
@@ -38,16 +38,18 @@ export function renderPlan(room:Room, jump:(index:number)=>void, icon:(id:string
   card.dataset.state = outcome
   const by = node('div','decisionBy')
   if (result) {
+    const review=meetingState({messages:[result]})
     const kind = !current ? 'Earlier brief' : blocked ? (outcome==='waiting'?'Your input needed':'To verify') :
+      review==='waiting' || review==='research' ? 'Chair review' :
       result.summary || result.outcome==='decided' ? 'Recommendation' : 'Chair review'
     by.append(icon(result.by==='chair'?'logo':'sparkIcon'),speaker(result),node('span','',kind))
     card.append(by)
-    for (const section of decisionSections(result.text)) {
-      const part = node('section','finding')
+    for (const section of planSections(result)) {
+      const part = node('section',section.missing?'finding fine':'finding')
       if (section.label && !(kind==='Recommendation' && section.label.toLowerCase()==='recommendation')) {
-        const next = section.label.toLowerCase()==='next step'
+        const next = section.label==='Next action'
         const label = node('h4','',section.label)
-        label.prepend(icon(next?'planIcon':section.label.toLowerCase()==='evidence'?'searchIcon':'chatIcon'))
+        label.prepend(icon(next?'planIcon':section.label==='Supporting evidence'?'searchIcon':'chatIcon'))
         part.append(label)
         if (next) part.classList.add('nextStep')
       }

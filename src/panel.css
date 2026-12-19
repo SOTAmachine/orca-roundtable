@@ -54,6 +54,10 @@ header button,.mast .brand { flex-shrink:0 }
 #phone.live::after { content:''; width:6px; height:6px; border-radius:50%; background:var(--good) }
 #mobileBar { background:var(--card); padding:10px 12px; border-radius:10px; font-size:12px; color:var(--ink); max-height:40dvh; overflow:auto }
 #mobileHeading { font-size:13px }
+#phoneSetup { border-bottom:1px solid var(--line); padding:6px 0 12px; margin-bottom:10px }
+#phoneInfo { color:var(--sub); margin:4px 0 8px }
+#phoneWorkspace { display:block; width:100%; margin-bottom:8px; padding:7px; background:var(--bg); border:1px solid var(--line); border-radius:6px }
+#disablePhone { margin-left:5px }
 #mobileChoice { display:flex; gap:8px; align-items:center; font-weight:600; margin-top:9px; cursor:pointer }
 #mobileReply { width:15px; height:15px; margin:0; accent-color:var(--accent) }
 #hideMobile { padding:4px }
@@ -160,6 +164,10 @@ mark.chair { color:var(--accent); background:color-mix(in srgb,var(--accent) 23%
 #chairSetup button { border:1px solid var(--line) }
 #guide { color:var(--accent) }
 #manageChair,#syncPeople,#syncInvite { font-size:11px; padding:2px 6px; font-weight:400 }
+#checkChair { margin-top:7px; padding:5px 8px; border:1px solid var(--edge); color:var(--accent) }
+#chairHealth:empty { display:none }
+#chairHealth { margin-top:7px; color:var(--warm) }
+#chairHealth.ready { color:var(--good) }
 #missing,#inviteStatus { margin:5px 0 12px }
 .picker button.unavailable:disabled { opacity:.78; color:var(--sub) }
 .picker button.connected .tileName>div::after { content:''; display:inline-block; width:6px; height:6px; margin:0 0 2px 5px; border-radius:50%; background:var(--good) }
@@ -184,6 +192,16 @@ mark.chair { color:var(--accent); background:color-mix(in srgb,var(--accent) 23%
 .picker button>svg { color:var(--color); width:18px; height:18px }
 .author .quote { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:400; padding:0; max-width:48% }
 .messageActions { display:flex; gap:4px; align-items:center; margin-left:auto }
+article p, .prose, .finding, .source, .preview, textarea, input { user-select:text }
+#editMenu,#editHint {
+  position:fixed; inset:auto; margin:0; padding:5px; max-width:calc(100vw - 8px); max-height:calc(100dvh - 8px);
+  color:var(--ink); background:var(--surface,var(--card)); border:1px solid var(--line); border-radius:10px;
+  box-shadow:0 7px 28px #0003; font:inherit
+}
+#editMenu { width:174px }
+#editMenu button { width:100%; justify-content:flex-start; padding:7px 10px; border-radius:6px; font-size:13px }
+#editMenu button.current { background:var(--wash); color:var(--accent) }
+#editHint { bottom:14px; left:50%; transform:translateX(-50%); padding:6px 12px; pointer-events:none; font-size:12px }
 .author small { font-weight:400; margin-right:4px; color:var(--sub); white-space:nowrap; font-size:10.5px; font-variant-numeric:tabular-nums }
 .author button:not(.speaker) svg { width:14px; height:14px }
 .messageActions button:not([aria-pressed=true]) { opacity:.72 }
@@ -341,8 +359,61 @@ article[data-phase]::before {
 #plan .preview { grid-column:2/-1; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; color:color-mix(in srgb,var(--ink) 77%,var(--sub)); font-size:12px; font-weight:400; overflow-wrap:anywhere }
 #plan .sources p { font-size:12px; margin-bottom:7px }
 #archives { color:var(--sub) }
-#archiveList { font-size:12px; overflow-wrap:anywhere }
+#archiveList { font-size:12px; overflow-wrap:anywhere; overflow:auto; max-height:49dvh }
+#archiveList details { border-top:1px solid var(--line); padding:10px 0 }
+#archiveList summary { font-size:13px; font-weight:600; cursor:pointer }
+#archiveList time { font-size:11px; display:block; margin:4px 0 0 14px; color:var(--sub); font-weight:400 }
+#archiveList p { white-space:pre-wrap }
+#historyDialog input { display:block; width:100%; flex:1 1 175px; border-radius:9px; border:1px solid var(--line); color:var(--ink); background:var(--card); padding:9px }
+#historyDialog .row { margin-bottom:10px }
+#archiveList button,#saveName,.setupLinks button,#offerPhone { color:var(--accent); background:var(--wash); margin-block:4px }
+#historyDialog #historyInfo { margin:9px 0 }
+#historyDialog #meetingName { flex-basis:100% }
+.setupLinks { margin-bottom:10px }
+@media(max-width:390px){.mast .brand {font-size:0;gap:0}}
 #archiveList p { max-height:46vh; overflow:auto; margin-block:11px; color:var(--ink) }
+#archiveList .savedPreview { padding:12px; margin-top:10px; border-radius:10px; background:var(--card) }
+#archiveList .savedPreview strong { color:var(--accent) }
+#archiveList .savedPreview p { margin:3px 0 12px; overflow:visible; max-height:none }
+#archiveList .savedPreview p:last-child { margin-bottom:0 }
+#projectDialog label,#presets label,#usagePanel label { display:block; font-size:12px; margin:10px 0 4px; color:var(--sub) }
+#projectDialog input,#projects,#presets input,#boardChoice,#unitCost { border:1px solid var(--line); background:var(--card); padding:8px; border-radius:8px; width:100%; font-size:12px }
+#boardChoice,#presets input,#unitCost { flex:1 1 120px; max-width:100% }
+#projectDialog textarea,#handoffDraft { width:100%; line-height:1.5; background:var(--card); padding:10px; border-radius:9px; resize:vertical; max-height:56vh }
+#projectDialog p,#handoffDialog p,#usagePanel p { margin:9px 0; font-size:12px }
+#projectStatus,#draftProject,#projectHint { color:var(--good) }
+#presets { border:1px solid var(--line); border-radius:9px; margin:10px 0; padding:7px 10px }
+#presets summary { font-size:12px; cursor:pointer; color:var(--accent); font-weight:600 }
+#presets .row { margin-top:6px }
+#presets button,#editProject,.planActions button,#usagePanel button,#appendDecision { background:var(--wash); color:var(--accent); margin-top:5px }
+#usageRows { font-size:12px; overflow-wrap:anywhere }
+#usageRows div { padding:7px 0; border-bottom:1px solid var(--line) }
+#usageRows small { display:block; color:var(--sub); font-size:11px }
+#usagePanel { padding-bottom:10px }
+.mic { color:var(--sub); padding:6px; border-radius:50% }
+.dictation { font-size:12px; color:var(--sub); margin-bottom:5px; overflow-wrap:anywhere }
+.dictation button { color:var(--accent); padding:3px 5px }
+#composer:has(#topicVoice.listening) { padding:0; border:0; box-shadow:none; background:none }
+#composer:has(#topicVoice.listening)>:not(#topicVoice),
+#launch:has(#questionVoice.listening) #dictateQuestion,
+#questionVoice.listening+.questionBox { display:none }
+.dictation.listening {
+  display:flex; align-items:center; height:40px; width:100%; margin:0;
+  gap:8px; padding:0 8px; border-radius:24px; border:1px solid var(--line);
+  background:var(--surface); box-shadow:0 3px 10px #0001;
+  color:color-mix(in srgb,var(--ink) 72%,var(--surface)); font-size:13px;
+}
+#questionVoice.listening { margin:8px 0 }
+.dictation.listening button { flex:none; width:24px; height:24px; border-radius:50%; padding:0; color:var(--ink) }
+.dictation.listening .accept { background:var(--ink); color:var(--surface) }
+.dictation.listening .accept:hover:enabled { opacity:.85 }
+.dictation.listening svg { width:14px; height:14px }
+.dictation .levels { display:flex; align-items:center; gap:2px; flex:0 0 43px; height:22px; contain:strict }
+.dictation .levels i { background:currentColor; border-radius:4px; width:3px; height:3px; transition:transform 155ms ease-out; will-change:transform }
+.dictation .elapsed { margin-left:auto; min-width:4ch; text-align:right; font-variant-numeric:tabular-nums }
+.dictation .voiceState { text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
+@media(prefers-reduced-motion:reduce) { .dictation .levels i { transition:none } }
+.messageActions button[aria-pressed=true] { color:var(--accent); background:var(--wash) }
 #archiveList button { font-size:11px; margin-right:5px }
 .chairSettings h3 { margin:0; color:var(--accent); justify-content:start }
 #manageChair { margin-left:auto }
@@ -482,4 +553,6 @@ dialog select { padding-left:0; color:var(--good) }
   #composer { padding-block:7px }
   #topic { max-height:15vh }
 }
+#sharedProject { display:block; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--accent); padding:2px 4px; margin-bottom:4px }
+#sharedProject[hidden] { display:none }
 @media(prefers-reduced-motion:reduce) { button,#composer { transition:none } }

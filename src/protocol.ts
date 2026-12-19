@@ -14,15 +14,15 @@ export function needsFull(id:Agent, model='') {
   return id==='cursor' || (id==='opencode' && model!==freeDeepSeek) || id==='devin' || id==='glm'
 }
 export const modelDefaults = {deepseek:'deepseek-flash',glm:'glm-5.3',minimax:'MiniMax-M2.7',opencodego:'deepseek-v4-pro'}
-export type AgentState = 'ready' | 'local' | 'signin' | 'missing' | 'profile' | 'connect' | 'unverified'
-export type Roster = { states: Record<Agent, AgentState>; synced: boolean; deepSeekInOrca: boolean; freeDeepSeekListed?:boolean; usageOnly?:Agent[]; viaOpenCode?:ApiAgent[]; extra?:string[] }
+export type AgentState = 'ready' | 'local' | 'signin' | 'missing' | 'profile' | 'connect' | 'unverified' | 'incompatible'
+export type Roster = { states: Record<Agent, AgentState>; synced: boolean; deepSeekInOrca: boolean; codexIssue?:string; freeDeepSeekListed?:boolean; usageOnly?:Agent[]; viaOpenCode?:ApiAgent[]; extra?:string[] }
 export function selectable(state: AgentState) { return state === 'ready' || state === 'local' || state === 'unverified' }
 export function textAdvisor(id:Agent): id is Exclude<Agent,'codex'|'claude'|'gemini'|'grok'|'deepseek'> {
   return id!=='codex' && id!=='claude' && id!=='gemini' && id!=='grok' && id!=='deepseek'
 }
 export type Bot = { id:string; name:string; agent:string }
-export type ChairRequest = { botId:string; purpose:'guide'|'summary'|'moderate'|'mention'; discussion:string; remaining?:number }
-export type ChairAnswer = {text:string; name:string} | {error:string}
+export type ChairRequest = { botId:string; purpose:'guide'|'summary'|'moderate'|'mention'; discussion:string; remaining?:number; focus?:import('./focus.ts').FocusMode; project?:string }
+export type ChairAnswer = {text:string; name:string} | {error:string;conflict?:boolean;notSent?:boolean}
 export type BotList = {bots:Bot[]; error?:string}
 export function chairIdentity(name:string) {
   return 'You are ' + name + ', the advisory chair for Roundtable. Keep independent views focused on the host’s question, surface disagreements and recommend a next step. Advise only. Never execute tasks or contact others.'
@@ -40,6 +40,8 @@ export type ChairResult = ChairSetup | {error:string}
 export type Page = { url: string; text: string; capture?: string }
 export type Message = { by: Agent | 'you' | 'chair'; model?:string; qualified?:boolean; chairName?:string; text: string; at?: number; round?: number; summary?: boolean; error?: boolean; searched?: boolean; visual?: boolean; replyTo?: number; newTopic?: boolean
   phase?:'opening'|'challenge'|'synthesis'
+  retryClosed?:boolean
+  chairRetry?:Pick<ChairRequest,'botId'|'purpose'>
   outcome?:'open'|'waiting'|'research'|'decided'
 }
 
@@ -87,23 +89,43 @@ export type Turn = { agent: Agent; prompt: string; access?: Access; model?: stri
 export function validModel(value: unknown): value is string {
   return typeof value === 'string' && (value === '' || /^[a-zA-Z0-9][a-zA-Z0-9._:/@+\[\]-]{0,159}$/.test(value))
 }
-export type Answer = { text: string; searched?: boolean } | { error: string }
+export type Answer = { text: string; searched?: boolean; meter?:import('./usage.ts').Meter } | { error: string }
+export type SpeechRequest={action:'speak';text:string}|{action:'listen'|'finish'|'cancel';id:string}|{action:'microphoneSettings'}
+export type SpeechResult={text?:string;truncated?:boolean;error?:string;permissionDenied?:boolean;engine?:'parakeet'}
 export const maxPrompt = 24000
 export const maxReply = 4000
 
+export type PhoneStart = {text:string;people:Agent[];format:'chat'|'debate';web:boolean;models?:Partial<Models>;focus?:import('./focus.ts').FocusMode}
+export const phoneControls = ['pause','resume','continue','retryChair','end'] as const
+export type PhoneControl = typeof phoneControls[number]
+export type PhoneActivity = 'running'|'paused'|'idle'|'retryChair'|'archived'|'full'
+export type PhoneLineup = {people:Agent[];chair:string;viaOpenCode:Agent[]}
+export type PhoneIssue = 'busy'|'draft'|'archive'|'save'|'advisors'|'changed'|'tools'|'unavailable'|'shared'|'capacity'|'unclaimed'|'missing'|'ambiguous'
+export type PhoneStatus = {enabled:boolean;ready:boolean;error?:string;workspaces?:{name:string;id:string}[]}
+
 declare module 'orca' {
   interface PluginPanelEvents {
+    'room.speechLevel': {id:string;level:number}
     'room.mobileMessage': {id:string}
+    'room.phoneChanged': {}
   }
   interface PluginRequests {
-    'room.mobile': { input: {action:'status'|'open'|'stop';firstAt?:number;participate?:boolean;chair?:string;viaOpenCode?:Agent[]}; output: {active:boolean;participate?:boolean;error?:string} }
-    'room.mobileClaim': {input:{id:string};output:{text:string;firstAt:number;expires:number}|null}
-    'room.mobileAck': {input:{id:string;accepted:boolean};output:boolean}
+    'room.pasteText': {input:Record<string,never>;output:{text?:string}}
+    'room.commit': {input:{expected:string|null;room:import('./meeting.ts').Room};output:{revision:string}|{changed:true}}
+    'room.libraryCommit': {input:import('./project.ts').LibraryEdit;output:{changed:boolean}}
+    'room.speech': {input:SpeechRequest;output:SpeechResult}
+    'room.mobile': { input: {action:'status'|'open'|'offer'|'stop';firstAt?:number;participate?:boolean;manage?:boolean;activity?:PhoneActivity;chair?:string;viaOpenCode?:Agent[];people?:Agent[]}; output: {active:boolean;participate?:boolean;error?:string} }
+    'room.phone': {input:{action:'enable'|'disable'|'status'|'reopen';workspace?:string};output:PhoneStatus}
+    'room.mobileClaim': {input:{id:string};output:{text:string;firstAt:number;expires:number;start?:PhoneStart;control?:PhoneControl}|null}
+    'room.phoneConfirm': {input:{id:string};output:boolean}
+    'room.mobileAck': {input:{id:string;accepted:boolean;chair?:string;viaOpenCode?:Agent[];activity?:PhoneActivity;issue?:PhoneIssue};output:boolean}
+    'room.mobileActivity': {input:{firstAt:number;activity:PhoneActivity;lineup?:PhoneLineup};output:boolean}
     'room.agents': { output: Agent[] }
     'room.openAccounts': { output:boolean }
     'room.roster': { output: Roster }
     'room.models': { input: {agent:Agent}; output: Catalog }
     'room.chairSetup': { input: ChairAction; output: ChairResult }
+    'room.chairStatus': { input:{botId:string}; output:{ready:boolean;message:string} }
     'room.chair': { input: ChairRequest; output: ChairAnswer }
     'room.page': { input: { url: string }; output: Page | null }
     'room.release': { input: { capture: string }; output: boolean }

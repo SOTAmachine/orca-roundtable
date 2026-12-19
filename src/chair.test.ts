@@ -1,7 +1,7 @@
 import { assert, test, mountWorker, mockHost } from 'orca/testing'
-import { configuredChair, consultChair, listChairs, setupChair } from './chair.ts'
+import { chairStatus, configuredChair, consultChair, listChairs, setupChair } from './chair.ts'
 import * as worker from './worker.ts'
-import { restore, chairDiscussion, makePrompt, transcript, discuss } from './meeting.ts'
+import { restore, chairDiscussion, chairRetry, makePrompt, transcript, discuss } from './meeting.ts'
 import { brief, perspectives } from './brief.ts'
 import { ids, chairIdentity, type ChairRequest } from './protocol.ts'
 import { prepareNativeChair } from './nativeChair.ts'
@@ -12,12 +12,18 @@ const requestId = '33333333-3333-4333-8333-333333333333'
 const bot = {id, name:'Test Chair', agent:'codex',paused:false,chats:{home:true}, specialty:'private'}
 const signal = new AbortController().signal
 const question:ChairRequest = {botId:id, purpose:'guide',discussion:'Example meeting'}
+const place={kind:'chat',orcaSessionId:chat,hostId:'local',agent:'codex',state:'done'}
+const failedTurn=[
+  {kind:'message',role:'user',text:'Roundtable chair request '+requestId+'\nprivate content'},
+  {kind:'error',text:'Another Codex window, terminal or chat has this conversation open. private details'}
+]
 
 function simulate(options:{busy?:boolean; shared?:boolean; stale?:boolean; wrong?:boolean; closed?:boolean} = {}) {
   const commands:string[][] = []
   let prompt = ''
   async function call(args:string[]) {
     commands.push(args)
+    if(args[1]==='show') return {kind:'chat',orcaSessionId:chat,places:[place]}
     if (args[1] === 'list') return {bots:[bot,{...bot,paused:true},{...bot,server:{name:'remote'}}]}
     if (args[1] === 'chats') return {bot:bot.name,chats:[
       {id:chat,home:true,homeOf:'owner',closed:!!options.closed},
@@ -39,8 +45,168 @@ function simulate(options:{busy?:boolean; shared?:boolean; stale?:boolean; wrong
   return {commands,call}
 }
 
+test('the chairman connection check is read-only, rejects a busy chat and never exposes its messages',async()=>{
+  for(const busy of [true,false]){
+    const {call,commands}=simulate({busy})
+    const status=await chairStatus(id,signal,call)
+    assert.equal(status.ready,!busy)
+    assert.ok(!status.message.includes('private'))
+    assert.ok(commands.every(args=>['list','chats','read','show'].includes(args[1])))
+  }
+  const plugin=await mountWorker(worker)
+  try{
+    assert.equal((await plugin.request('room.chairStatus',{botId:id})).ready,false)
+  }finally{await plugin.deactivate()}
+})
+
+test('a missing wait result or late chat history can recover without another send',async()=>{
+  for(const delay of ['wait','timeout','history']){
+    const {call,commands}=simulate()
+    let waits=0,reads=0
+    const answer=await consultChair(question,signal,async args=>{
+      const result=await call(args)
+      if(args[1]==='wait' && ++waits===1){
+        if(delay==='wait') throw Error('lost receipt')
+        if(delay==='timeout') return {status:'timed_out'}
+      }
+      if(args[1]==='read' && args.at(-1)==='18' && ++reads===1 && delay==='history')
+        return {...result,state:'working'}
+      return result
+    })
+    assert.deepEqual(answer,{name:bot.name,text:'Focus on risk.'})
+    assert.equal(commands.filter(c=>c[1]==='send').length,1)
+    assert.equal(waits,delay==='history'?1:2)
+    assert.equal(reads,delay==='history'?2:1)
+    assert.ok(commands.filter(c=>c[1]==='wait').every(c=>c[2]===requestId))
+  }
+})
+
+test('only a known pre-send failure offers a chair-only retry, never an uncertain send',async()=>{
+  for(const busy of [true,false]){
+    const room=board()
+    const {commands,call}=simulate({busy})
+    let advisors=0
+    await discuss(room,{people:room.people,summary:false,chair:bot},signal,
+      async turn=>{advisors++;return {text:turn.agent}},()=>{},async request=>consultChair(request,signal,async args=>{
+        const result=await call(args)
+        if(args[1]==='send') throw Error('confirmation lost')
+        return result
+      }))
+    assert.equal(!!chairRetry(room,bot),busy)
+    if(busy) assert.equal(advisors,2)
+    assert.equal(commands.filter(c=>c[1]==='send').length,busy?0:1)
+  }
+})
+
+test('only a verified conflict on this request produces a specific chair error, with no automatic resend',async()=>{
+  for(const stale of [false,true]){
+    const {call,commands}=simulate({stale})
+    const result=await consultChair(question,signal,async args=>{
+      const data=await call(args)
+      if(args[1]==='wait') return {...data,outcome:'failed'}
+      if(args[1]==='read' && args.at(-1)==='18') return {...data,state:undefined,entries:[...data.entries!.slice(0,2),
+        {kind:'error',text:'Another Codex window, terminal or chat has this conversation open. private details'}]}
+      return data
+    })
+    assert.ok('error' in result)
+    assert.equal(JSON.stringify(result).includes('open elsewhere'),!stale)
+    assert.ok(!JSON.stringify(result).includes('private'))
+    assert.equal(commands.filter(row=>row[1]==='send').length,1)
+  }
+})
+
+test('one verified idle owner chat recovers from a Codex conflict without changing the chat',async()=>{
+  const {call,commands}=simulate()
+  const answer=await consultChair(question,signal,async args=>{
+    const data=await call(args)
+    if(args[1]==='read' && args.at(-1)==='2') return {...data,state:undefined,entries:failedTurn}
+    return data
+  })
+  assert.deepEqual(answer,{name:bot.name,text:'Focus on risk.'})
+  assert.deepEqual(commands.map(c=>c[1]),['list','chats','read','show','send','wait','read'])
+  assert.equal(commands[3][2],chat)
+  assert.ok(!commands[4][3].includes('private content'))
+})
+
+test('an active, ambiguous, missing, remote or mismatched Codex session never receives a request',async()=>{
+  for(const places of [[],[place,place],[{...place,state:'working'}],[{...place,state:undefined}],
+      [{...place,hostId:'remote'}],[{...place,orcaSessionId:id}],[{...place,kind:'terminal'}]]){
+    const {call,commands}=simulate()
+    const result=await consultChair(question,signal,async args=>{
+      const data=await call(args)
+      return args[1]==='show'?{...data,places}:data
+    })
+    assert.ok('error' in result)
+    assert.ok(!commands.some(c=>c[1]==='send'))
+  }
+})
+
+test('unknown history cannot be treated as idle based on agent status alone',async()=>{
+  for(const entries of [[],failedTurn.slice(1),[failedTurn[0],{kind:'error',text:'different failure'}],
+      [{kind:'message',role:'user',text:'Not Roundtable'},failedTurn[1]]]){
+    const {call,commands}=simulate()
+    const result=await consultChair(question,signal,async args=>{
+      const data=await call(args)
+      return args[1]==='read'?{...data,entries,state:undefined}:data
+    })
+    assert.ok('error' in result)
+    assert.ok(!commands.some(c=>c[1]==='send'))
+  }
+})
+
+test('retrying a failed synthesis rebuilds the same public debate for only the original chair',async()=>{
+  const room=board()
+  let original:ChairRequest|undefined
+  let turns=0
+  await discuss(room,{people:room.people,summary:false,chair:bot,debate:true},signal,
+    async()=>({text:'View '+ ++turns}),()=>{},async request=>{
+      original=request
+      return {error:'Conflict',conflict:true}
+    })
+  assert.ok(original)
+  assert.equal(turns,4)
+  assert.deepEqual(chairRetry(room,bot),original)
+  assert.equal(chairRetry(room,{...bot,id:chat}),undefined)
+  assert.equal(chairRetry({...room,autoChair:false},bot),undefined)
+  assert.equal(chairRetry({...room,state:'archived'},bot),undefined)
+  room.messages.push({by:'you',text:'Another question'})
+  assert.equal(chairRetry(room,bot),undefined)
+})
+
 test('only local active bots appear with minimal metadata', async () => {
   assert.deepEqual(await listChairs(signal,simulate().call),{bots:[{id,name:bot.name,agent:bot.agent}]})
+})
+
+test('a Codex conflict pauses open chat before another advisor can bury the retry',async()=>{
+  const room=board()
+  let turns=0
+  await discuss(room,{people:room.people,summary:false,chair:bot},signal,
+    async()=>({text:'Idea '+ ++turns}),()=>{},async()=>({error:'Conflict',conflict:true}))
+  assert.equal(turns,2)
+  assert.equal(chairRetry(room,bot)?.remaining,0)
+})
+
+test('a healthy non-Codex chair still uses the ordinary verified chat path',async()=>{
+  const {call,commands}=simulate()
+  const result=await consultChair(question,signal,async args=>{
+    const data=await call(args)
+    return args[1]==='list'?{bots:[{...bot,agent:'claude'}]}:data
+  })
+  assert.deepEqual(result,{name:bot.name,text:'Focus on risk.'})
+  assert.deepEqual(commands.map(c=>c[1]),['list','chats','read','send','wait','read'])
+})
+
+test('Focus Mode gives the chairman an actionable brief without changing tool permissions or tags',async()=>{
+  for(const focus of [undefined,'off','all','chair'] as const) {
+    const {call,commands}=simulate()
+    await consultChair({...question,focus,purpose:'moderate',remaining:0},signal,call)
+    const prompt=commands.find(c=>c[1]==='send')![3]
+    assert.equal(prompt.includes('Focus Mode'),focus!=='off')
+    assert.equal(prompt.includes('under two minutes'),focus!=='off')
+    assert.match(prompt,/No tools, files/)
+    assert.match(prompt,/\[\[ask-host\]\]/)
+    assert.match(prompt,/\[\[settled\]\]/)
+  }
 })
 
 function store() {
@@ -183,10 +349,10 @@ test('native form stops at an existing draft, remote host or window change witho
 test('chair sends only to the selected owner chat and matches the receipt and answer', async () => {
   const {call,commands} = simulate()
   assert.deepEqual(await consultChair(question,signal,call),{name:bot.name,text:'Focus on risk.'})
-  assert.deepEqual(commands.map(c=>c[1]),['list','chats','read','send','wait','read'])
-  assert.equal(commands[3][2],chat)
-  assert.equal(commands[4][2],requestId)
-  assert.ok(commands[3][3].includes('Example meeting') && !commands[3][3].includes('private content'))
+  assert.deepEqual(commands.map(c=>c[1]),['list','chats','read','show','send','wait','read'])
+  assert.equal(commands[4][2],chat)
+  assert.equal(commands[5][2],requestId)
+  assert.ok(commands[4][3].includes('Example meeting') && !commands[4][3].includes('private content'))
 })
 
 test('no fallback to another bot, paused or busy chat, and no shared, stale or unrelated answers', async () => {
@@ -238,7 +404,7 @@ test('direct chair mention gets a single advisory reply even with automatic guid
     },()=>{},(request,signal)=>consultChair(request,signal,call))
     assert.deepEqual(agents,[])
     assert.equal(commands.filter(c=>c[1]==='send').length,1)
-    const prompt = commands[3][3]
+    const prompt = commands[4][3]
     assert.match(prompt,/addressed you directly/)
     assert.match(prompt,/No tools/)
     assert.match(prompt,/@Test Chair, which park/)
@@ -358,6 +524,21 @@ test('a chair can stop a tangent or wait for the human without new calls', async
     assert.equal(outcome,action)
     assert.equal(room.messages.at(-1)?.text,'Focus on cost.')
   }
+})
+
+test('repeated open-chat answers go straight to a single chairman review without another round',async()=>{
+  const room=board()
+  let calls=0
+  const reviews:ChairRequest[]=[]
+  await discuss(room,{people:room.people,summary:false,chair:bot},signal,
+    async()=>({text:++calls===1?'North Park':'north  park'}),()=>{},async request=>{
+      reviews.push(request)
+      return {name:bot.name,text:'[[research]] Check accessibility.'}
+    })
+  assert.equal(calls,2)
+  assert.equal(reviews.length,1)
+  assert.equal(reviews[0].remaining,0)
+  assert.equal(room.messages.at(-1)?.outcome,'research')
 })
 
 test('automatic chair stays out of manual rooms, wrong bot selections, quiet runs, retries and summaries', async () => {

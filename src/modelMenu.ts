@@ -38,10 +38,10 @@ export function modelMenu(icon:(id:string)=>SVGSVGElement) {
         if (menu.open && session===generation && (agent===id || search.value.trim())) render()
       })
     }
-    function select(id:Agent, value=models[id]) {
+    function select(id:Agent, value=id===agent ? model : models[id]) {
+      if(id!==agent || value!==model) settings = value===models[id] ? {...preferences[id]} : {}
       agent = id
       model = value
-      settings = value===models[id] ? {...preferences[id]} : {}
       search.value = ''
       load(id)
       results.scrollTop = 0
@@ -67,7 +67,9 @@ export function modelMenu(icon:(id:string)=>SVGSVGElement) {
       effort.oninput = ()=>{
         if (!row) return
         model = row.id
-        settings.effort = steps[Number(effort.value)]
+        const value=steps[Number(effort.value)]
+        if(value===undefined) delete settings.effort
+        else settings.effort=value
         tools()
       }
       fast.hidden = !row?.fast
@@ -111,7 +113,7 @@ export function modelMenu(icon:(id:string)=>SVGSVGElement) {
           matches++
           const b = document.createElement('button')
           b.title = names[id]+' · '+(item.id || item.label)
-          const checked = id===agent && item.id===(current || defaultId || '')
+          const checked = id===agent && item.id===current
           b.setAttribute('aria-pressed',String(checked))
           if (query) b.append(icon(id))
           b.append(item.label)

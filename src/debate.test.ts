@@ -42,7 +42,9 @@ test('independent answers stay hidden until the slowest finishes and challenges 
     assert.ok(!/Opening by|old topic|private note/.test(prompt))
   }
   for (const {prompt} of prompts.slice(3)) {
-    for (const id of people) assert.ok(prompt.includes('Opening by '+id))
+    for (const id of people) assert.equal(prompt.split('Opening by '+id).length,2)
+    assert.equal(prompt.split('Where should we build the park?').length,2)
+    assert.match(prompt,/Test the opening position in #\d/)
     assert.ok(!prompt.includes('Counterpoint from'))
     assert.match(prompt,/counterexample/)
   }
@@ -67,6 +69,51 @@ test('matching opening opinions survive, one failure is isolated, and research i
   assert.equal(meetingState(room),'research')
   assert.match(brief(room),/Verify drainage/)
   assert.ok(!room.messages.at(-1)?.summary)
+})
+
+test('a late opening stays independent across failures and a restored meeting',async()=>{
+  const room=board()
+  await discuss(room,job,signal,async t=>t.agent==='gemini'?{error:'offline'}:{text:'Peer position '+t.agent},
+    ()=>{},async()=>({name:'Atlas',text:'[[settled]] Earlier decision'}))
+  const saved=restore(JSON.parse(JSON.stringify(room)),people)
+  const retry={...job,debate:false,continuing:true,retry:'gemini' as const}
+  const calls:Turn[]=[]
+  let reviews=0
+  for(const answer of [{error:'still offline'},{text:'South.'}]){
+    await discuss(saved,retry,signal,async turn=>{calls.push(turn);return answer},()=>{},
+      async()=>{reviews++;return {name:'Atlas',text:'Unexpected review'}})
+  }
+  assert.equal(reviews,0)
+  assert.deepEqual(calls.map(t=>t.agent),['gemini','gemini'])
+  for(const {prompt} of calls){
+    assert.match(prompt,/independent position/)
+    assert.equal(prompt.split('Where should we build the park?').length,2)
+    assert.ok(!/Peer position|Earlier decision|old topic|offline/.test(prompt))
+  }
+  assert.equal(saved.messages.at(-1)?.phase,'opening')
+  assert.equal(saved.messages.at(-1)?.replyTo,1)
+})
+
+test('retrying a challenge keeps its peer and excludes later challenges and the verdict',async()=>{
+  const room=board()
+  let count=0
+  await discuss(room,job,signal,async t=>{
+    if(++count<=3) return {text:'Opening by '+t.agent}
+    return t.agent==='claude'?{error:'timeout'}:{text:'Challenge by '+t.agent}
+  },()=>{},async()=>({name:'Atlas',text:'[[settled]] Earlier decision'}))
+  const parent=room.messages.find(m=>m.error)?.replyTo
+  assert.equal(room.messages[parent!].by,'gemini')
+  const calls:Turn[]=[]
+  await discuss(room,{...job,continuing:true,retry:'claude'},signal,async turn=>{
+    calls.push(turn)
+    return {text:'Check the cost.'}
+  },()=>{})
+  assert.equal(calls.length,1)
+  assert.match(calls[0].prompt,/Test the opening position in #4/)
+  assert.match(calls[0].prompt,/Opening by gemini/)
+  assert.ok(!/Earlier decision|Challenge by|timeout/.test(calls[0].prompt))
+  assert.equal(room.messages.at(-1)?.phase,'challenge')
+  assert.equal(room.messages.at(-1)?.replyTo,parent)
 })
 
 test('a stopped debate never reveals unfinished batches or starts another phase',async()=>{

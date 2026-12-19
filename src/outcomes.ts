@@ -1,5 +1,7 @@
 import type { Message } from './protocol.ts'
 
+export const briefFormat='For a decision brief use five short labeled lines in order, each label followed by a dash. Recommendation names the choice. Supporting evidence separates observed facts from assumptions and keeps supporting URLs. Disagreements gives the strongest objection and who raised it. Unresolved questions identifies what could change the decision. Next action gives one concrete step. State when evidence or dissent was not supplied. Never invent agreement. If blocked, lead with the question or research need and mark any recommendation provisional.'
+
 export const states = {
   open:'Open discussion',
   waiting:'Awaiting your input',

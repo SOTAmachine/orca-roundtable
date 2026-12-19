@@ -1,5 +1,6 @@
 import { maxReply, type Access, type Answer } from './protocol.ts'
 import type { Images } from './capture.ts'
+import { meter } from './usage.ts'
 
 export function validKey(key: unknown): key is string {
   return typeof key === 'string' && /^[!-~]{8,512}$/.test(key)
@@ -79,5 +80,5 @@ export async function deepSeek(key: unknown, prompt: string, access: Access, mod
   let text = parts.join('\n').trim()
   if (!text || data?.error) return { error: 'DeepSeek returned no answer. Try again.' }
   if (text.length > maxReply) text = text.slice(0, maxReply - 15) + '… [shortened]'
-  return data.usage?.server_tool_use?.web_search_requests > 0 ? { text, searched: true } : { text }
+  return {text,...meter(data.usage),...(data.usage?.server_tool_use?.web_search_requests > 0?{searched:true}:{})}
 }

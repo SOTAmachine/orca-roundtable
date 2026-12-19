@@ -20,7 +20,7 @@ function matchesChair(tail:string, handle:string) {
 export function mentions(text:string, chairName?:string) {
   const handle = chairName && chairHandle(chairName)
   const result:{id:Agent|'chair', start:number, end:number}[] = []
-  for (const match of text.matchAll(/(?:^|\s)@/g)) {
+  for (const match of text.matchAll(/(?:^|[\s,])@/g)) {
     const start = match.index! + match[0].length - 1
     const tail = text.slice(start+1)
     if (handle && matchesChair(tail,handle)) {
@@ -39,10 +39,10 @@ export function mentionsChair(text:string, name?:string) {
   return !!name && mentions(text,name).some(m=>m.id==='chair')
 }
 
-// Match the same start-of-message or whitespace boundary as addressed().
+// Match the same boundaries as addressed(), including adjacent @A,@B.
 export function mentionOptions(text:string, start:number, end:number, people:Agent[], models:Partial<Models>, limit:number, chairName?:string) {
   if (start !== end) return []
-  const match = /(?:^|\s)@([\p{L}\p{M}\p{N}_-]*)$/u.exec(text.slice(0,start))
+  const match = /(?:^|[\s,])@([\p{L}\p{M}\p{N}_-]*)$/u.exec(text.slice(0,start))
   if (!match) return []
   const query = match[1].toLowerCase()
   const from = start - match[1].length - 1

@@ -6,83 +6,257 @@
 <title>Roundtable · Mobile</title>
 <style nonce="__NONCE__">
 * { box-sizing:border-box }
-[hidden] { display:none !important }
-:root { color-scheme:light dark; --bg:#fafafd; --card:white; --ink:#242434; --sub:#626476; --line:#dedfea; --accent:#5844c4; --green:#13785b }
+[hidden],.defs { display:none !important }
+:root {
+  color-scheme:light dark;
+  --bg:#f9f9fb; --surface:white; --card:#f1f1f5; --ink:#202124; --sub:#63646c;
+  --accent:#6354cf; --on:#fff; --warm:#ae5421; --green:#167456;
+  --line:color-mix(in srgb,var(--ink) 13%,var(--bg));
+  --wash:color-mix(in srgb,var(--accent) 9%,var(--surface));
+  --edge:color-mix(in srgb,var(--accent) 27%,var(--line));
+  --pad:clamp(12px,3.6vw,28px);
+}
 @media(prefers-color-scheme:dark) {
-  :root { --bg:#131419; --card:#1e2028; --ink:#f1f1f8; --sub:#adafbe; --line:#31333e; --accent:#bbb0ff; --green:#69dcb2 }
+  :root { --bg:#151518; --surface:#1c1c21; --card:#24242a; --ink:#f0eff5; --sub:#adadb9;
+    --accent:#b6abff; --on:#211b40; --warm:#ffab7d; --green:#76dac0 }
 }
-body { margin:0 auto; max-width:1120px; height:100dvh; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background:var(--bg); color:var(--ink); font:15px/1.55 system-ui,sans-serif; display:flex; flex-direction:column; overflow-wrap:anywhere }
-header { background:var(--card); padding:16px 18px 0; border-bottom:1px solid var(--line) }
-.brand, .by { display:flex; align-items:center; gap:8px; font-size:14px; font-weight:650 }
-.brand { color:var(--accent) }
-svg { width:21px; height:21px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round }
-#live { font-size:12px; color:var(--green); margin-left:auto }
-h1 { margin:12px 0 2px; line-height:1.28; letter-spacing:-.45px; font-size:19px }
-#status, small, time, .hint { color:var(--sub); font-weight:450; font-size:12px }
-nav { display:flex; gap:20px; margin-top:6px }
-button { color:var(--sub); background:none; border:0; border-bottom:3px solid transparent; font:600 14px system-ui; min-height:44px; min-width:46px; cursor:pointer; padding:0 4px }
-button[aria-pressed=true] { border-color:var(--accent); color:var(--accent) }
-main { min-height:0; flex:1; display:flex }
+body {
+  --scale:1; zoom:var(--scale); container-type:size;
+  margin:0; height:calc(100dvh / var(--scale)); width:auto; overflow:hidden;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  display:flex; flex-direction:column; background:var(--bg); color:var(--ink);
+  font:15px/1.55 'Segoe UI',system-ui,sans-serif; overflow-wrap:anywhere;
+}
+p,h1,h2,h3 { margin:0 }
+svg { width:17px; height:17px; stroke:currentColor; stroke-width:1.8; fill:none; stroke-linecap:round; stroke-linejoin:round; flex:none }
+button,textarea,select,input { font:inherit; color:inherit; background:none; min-width:0; border:0 }
+button { cursor:pointer; font-size:14px; font-weight:550; min-height:44px; padding:0 10px; border-radius:9px }
+button:disabled { opacity:.5; cursor:default }
+button:enabled:hover { background:var(--card) }
+:focus-visible { outline:2px solid var(--accent); outline-offset:1px }
+small,time,.hint,#status { color:var(--sub); font-size:12px; font-weight:450 }
+header { padding:10px var(--pad) 0; border-bottom:1px solid var(--line); flex:none }
+.brand,.by,nav,#status,#actions,.bar,.controls,#startBar { display:flex; align-items:center; gap:8px }
+.brand { font-size:16px; font-weight:650; letter-spacing:-.35px }
+.brand svg { color:var(--accent); width:23px; height:23px }
+#live { margin-left:auto; color:var(--green); font-size:12px; letter-spacing:0; font-weight:500 }
+#size { color:var(--sub); font-size:15px; min-height:34px; padding:4px 7px; border:1px solid var(--line) }
+#displaySize .sizes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px }
+#displaySize .sizes button { border:1px solid var(--line); padding:3px }
+#displaySize .sizes button[aria-pressed=true] { background:var(--wash); border-color:var(--accent); color:var(--accent) }
+h1 { font-size:16px; font-weight:600; letter-spacing:-.25px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin:6px 0 0 }
+nav { gap:clamp(8px,4vw,26px) }
+nav button { border-radius:0; padding-inline:2px; min-width:42px; color:var(--sub); border-bottom:2px solid transparent }
+nav button[aria-pressed=true] { color:var(--accent); border-color:var(--accent) }
+#leave { margin-left:auto }
+#status { min-width:0; min-height:28px }
+#outcome { font-weight:550 }
+#actions { gap:6px; margin-left:auto }
+#actions button { color:var(--accent); font-size:13px; padding-inline:9px; border:1px solid var(--line); min-height:36px; margin-block:4px }
+#actions #finish { color:var(--sub) }
+#connection,#controlError { color:var(--warm); padding:6px var(--pad); font-size:13px }
+#connection button { color:var(--accent) }
+main { display:flex; flex:1; min-height:0 }
 #discussion { flex:1; display:flex; flex-direction:column; min-width:0 }
-#history { position:relative; flex:1; min-height:0 }
-#composer { background:var(--card); border-top:1px solid var(--line); padding:6px 10px 9px }
-#composer small { display:block; padding:0 4px 4px; line-height:1.3 }
-#entry,#mentions { display:flex; align-items:center; gap:6px }
-#mentions { overflow-x:auto; overscroll-behavior:contain; margin-bottom:5px }
-#mentions button,#mention { color:var(--accent); white-space:nowrap; border:1px solid var(--line); border-radius:12px; padding-inline:10px }
-#mention { font-size:20px }
-#draft { background:var(--bg); color:var(--ink); font:16px/1.35 system-ui; flex:1; min-width:0; resize:none; padding:10px; border:1px solid var(--line); border-radius:13px; height:46px; max-height:20dvh }
-#send { background:var(--accent); color:var(--card); border:0; border-radius:13px; padding:0 12px }
-#composer button:disabled { opacity:.45; cursor:default }
-#feedback { color:var(--accent) }
-#chat,aside { overflow:auto; overscroll-behavior:contain; overflow-anchor:none; padding:0 16px 24px; height:100% }
+#history { flex:1; min-height:0; position:relative }
+#chat,aside,#setup,#returnBar { overflow:auto; overscroll-behavior:contain; overflow-anchor:none; scrollbar-width:thin; scrollbar-color:var(--line) transparent }
+#chat,aside { padding:0 var(--pad) 16px; height:100% }
 aside { flex:1; min-width:0 }
-#chatLabel { display:none }
-@media (max-height:440px) {
-  header { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:0 10px; padding:6px 14px 0 }
-  .brand { grid-column:1/-1 }
-  h1 { font-size:15px; margin:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
-  nav { margin:0; gap:10px; grid-column:2; grid-row:2/4 }
-  #status { margin-bottom:4px }
+#discussion:not([hidden]) + aside { border-left:1px solid var(--line); background:var(--surface) }
+#discussion:has(+ aside:not([hidden])) { flex:0 0 56% }
+#latest { position:absolute; bottom:10px; left:50%; transform:translateX(-50%); border:1px solid var(--edge); background:var(--surface); color:var(--accent); border-radius:20px; box-shadow:0 3px 12px #0002; min-height:38px; padding-inline:15px }
+#latest { white-space:nowrap }
+.source { color:var(--accent); padding:3px 0; font-size:13px; min-height:36px; text-align:left }
+.by .source { min-height:28px; color:var(--sub); font-size:12px; font-weight:450 }
+.source:hover,.author:hover { text-decoration:underline; text-underline-offset:3px }
+.by .author { padding:0; font-weight:650; min-height:29px }
+.source,.author { overflow-wrap:anywhere }
+#chat article.highlighted { outline:2px solid var(--accent); outline-offset:4px; border-radius:10px }
+#receipt { color:var(--green); font-weight:600 }
+#receipt:not(:empty)::after { content:' · ' }
+#leave.confirm { color:var(--warm) }
+article { position:relative; margin:20px 0 }
+article p { line-height:1.6; white-space:pre-wrap }
+article.advisor { padding-left:43px }
+.by { font-size:14px; font-weight:650; flex-wrap:wrap; gap:2px 8px; margin-bottom:4px; min-height:24px }
+time { font-size:11px; margin-left:auto; font-variant-numeric:tabular-nums }
+.by .icon { position:absolute; left:0; top:0; width:33px; height:33px; padding:7px; background:color-mix(in srgb,currentColor 11%,var(--bg)); border-radius:11px }
+.codex,.copilot,.searched { color:var(--green) }
+.claude,.unavailable { color:var(--warm) }
+.gemini,.antigravity,.kimi,.deepseek { color:#6d91f7 }
+.minimax { color:#ef5475 }
+.host { max-width:86%; width:fit-content; background:var(--wash); border:1px solid var(--edge); margin-left:auto; border-radius:16px 16px 4px 16px; padding:10px 14px }
+.host .by { display:none }
+.host .by:has(.pinned,.source) { display:flex }
+.chair,.decision { background:var(--wash); border-radius:13px; border:1px solid var(--edge); padding:14px }
+article.chair { padding-left:55px; box-shadow:inset 3px 0 var(--accent) }
+.chair .by,.decision .by { color:var(--accent) }
+.chair .by .icon { left:12px; top:13px; color:var(--on); background:var(--accent) }
+.chair .badge { color:var(--accent); background:color-mix(in srgb,var(--accent) 14%,transparent); padding:2px 6px; font-size:10px; text-transform:uppercase; font-weight:650; letter-spacing:.04em; border-radius:5px }
+mark { color:var(--accent); background:var(--wash); padding:0 2px; font-weight:600; border-radius:4px }
+h2 { margin:18px 0 7px; font-size:15px; letter-spacing:-.25px }
+h3 { margin:14px 0 3px; font-size:13px; color:var(--accent) }
+.notes,aside>p { white-space:pre-wrap }
+.notes { padding:12px; border:1px solid var(--line); background:var(--bg); border-radius:10px }
+aside>small { display:block; margin-top:14px }
+.hint { margin-top:16px; font-size:14px }
+#composer { position:relative; margin:6px var(--pad) 12px; padding:10px 12px 8px; border:1px solid var(--line); border-radius:16px; background:var(--surface); box-shadow:0 3px 16px #0001 }
+#composer:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px var(--wash) }
+#draft { display:block; width:100%; padding:0; resize:none; outline:none; height:46px; max-height:20dvh; font:16px/1.4 'Segoe UI',system-ui,sans-serif }
+#draft::placeholder { color:var(--sub); font-size:14px }
+#feedback { line-height:1.25 }
+#mention { font-size:18px; color:var(--accent); padding:0 6px; flex:none; min-width:38px }
+#send { display:grid; place-items:center; flex:none; margin-left:auto; width:40px; min-height:40px; background:var(--accent); color:var(--on); border-radius:12px }
+#send:disabled { background:var(--line); color:var(--sub); opacity:1 }
+#send svg { width:21px; height:21px }
+#mentions { position:absolute; left:0; bottom:calc(100% + 6px); display:grid; min-width:min(230px,100%); max-width:100%; max-height:34dvh; overflow:auto; padding:4px; border-radius:12px; background:var(--surface); border:1px solid var(--line); box-shadow:0 6px 24px #0002 }
+#mentions button { text-align:left; color:var(--accent) }
+#mentions button[aria-selected=true] { background:var(--wash) }
+body.setting main,body.setting nav,body.setting #status,body:not(.setting) #startBar,body:not(.setting) #returnBar { display:none }
+body.setting header { padding-block:14px }
+body.setting h1 { font-size:21px; letter-spacing:-.5px; margin-top:10px }
+#setup { flex:1; min-height:0; padding:18px var(--pad) 24px; width:100%; display:grid; gap:16px; grid-template-columns:minmax(0,1fr); align-content:start }
+#setup label,#setup legend { font-size:14px; font-weight:600 }
+#setup small { display:block; margin-top:6px }
+#setup fieldset { margin:0; padding:0; border:0; min-width:0 }
+#setup textarea,#setup select,.seat,#modelSearch { border:1px solid var(--line); border-radius:10px; background:var(--surface); padding:10px; width:100% }
+#setup textarea,#setup select,#modelSearch { display:block; margin-top:6px; font-size:16px; font-weight:400 }
+#setup textarea { resize:vertical; min-height:94px; line-height:1.45 }
+#chair { display:flex; align-items:center; gap:6px; margin-top:10px; color:var(--accent); font-size:13px; font-weight:600 }
+#chair:empty { display:none }
+.modes,#seats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+#seats { grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr)); margin-top:10px }
+.seat { min-width:0; display:flex; align-items:center; gap:6px; padding:0 10px }
+.seat:has(:checked) { border-color:var(--edge); background:var(--wash) }
+#seats label { flex:1; cursor:pointer; display:flex; align-items:center; gap:8px; min-height:49px; min-width:0 }
+#seats input { accent-color:var(--accent); width:17px; height:17px; margin:0; flex:none }
+.seat button { color:var(--accent); font-size:13px; max-width:45%; text-overflow:ellipsis; white-space:nowrap; overflow:hidden; padding-inline:3px }
+#formatInfo { margin-bottom:16px }
+#startBar { padding:12px var(--pad); border-top:1px solid var(--line); flex-wrap:wrap; justify-content:space-between; background:var(--surface) }
+#startMeeting,#confirmEnd,#returnBar #rejoin { background:var(--accent); color:var(--on); border-radius:10px; font-weight:600; font-size:15px; min-height:46px; padding-inline:18px }
+#startMeeting::after { content:' →'; margin-left:5px }
+#usage,#startHint { font-size:12px; color:var(--sub) }
+#startHint { flex-basis:100%; color:var(--warm) }
+#startHint:empty { display:none }
+#returnBar { padding:18px var(--pad); width:100% }
+#returnBar button { display:block; min-height:48px; margin:12px 0; border:1px solid var(--line); width:100% }
+dialog { color:var(--ink); width:min(92cqw,430px); max-height:88cqh; border-radius:16px; background:var(--surface); padding:16px; border:1px solid var(--line); box-shadow:0 16px 54px #0004 }
+dialog::backdrop { background:#08081799 }
+dialog h2 { margin:0; font-size:17px }
+dialog p { font-size:14px; color:var(--sub); margin:8px 0 }
+.bar { justify-content:space-between }
+#models { max-height:48dvh; overflow:auto }
+#models button { display:block; width:100%; text-align:left; border-bottom:1px solid var(--line) }
+#models button[aria-pressed=true]::before { content:'✓  ' }
+@container (min-width:620px) {
+  #setup { grid-template-columns:minmax(0,1fr) minmax(0,1.08fr); gap:20px clamp(20px,4vw,46px) }
+  #setup fieldset { grid-column:2; grid-row:1/3; border-left:1px solid var(--line); padding-left:var(--pad) }
+  #setup>small { grid-column:1/-1; margin:0 }
+  #setup textarea { min-height:clamp(100px,17cqh,220px) }
+  #usage { font-size:13px }
+  #startMeeting { min-width:185px }
 }
-@media (max-height:440px) and (max-width:459px) {
-  header { display:block }
-  h1 { margin-top:4px }
-  #status { margin:0 }
+@container (width < 620px) {
+  #startMeeting { width:100% }
+  #usage { text-align:center; width:100% }
 }
-/* Orca streams the browser pane, so size to the pane even in a split window. */
-@media (min-width:600px) and (min-height:441px) {
-  header { display:grid; grid-template-columns:1fr 1fr; padding:12px 0 0 }
-  .brand,h1 { grid-column:1/-1; margin-inline:18px }
-  h1 { margin-top:6px; margin-bottom:6px }
-  #status,nav { display:flex; gap:12px; align-items:center; padding:0 18px; margin:0 }
-  #chatLabel { display:block; color:var(--ink); font-size:14px; font-weight:650 }
-  #chatTab { display:none }
-  #discussion { flex:0 0 50% }
-  aside { border-left:1px solid var(--line); background:var(--card); padding-inline:18px }
-  .decision,.notes { background:var(--bg) }
+@container (min-width:540px) {
+  body:not(.setting) header { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:14px }
+  .brand,h1 { grid-column:1/-1 }
+  #status { grid-column:1 }
+  nav { grid-column:2; gap:12px }
+  #actions { margin-left:6px }
 }
-article { padding:16px 2px; border-bottom:1px solid var(--line) }
-.by { margin-bottom:6px; color:var(--accent); flex-wrap:wrap; gap:5px 8px }
-time { margin-left:auto }
-.host,.chair,.decision,.notes { background:var(--card); padding:14px; margin-top:15px; border:1px solid var(--line); border-radius:14px }
-.host { margin-left:6%; background:color-mix(in srgb,var(--accent) 8%,var(--card)) }
-.host .by { color:var(--ink) }
-.chair,.decision { border-color:color-mix(in srgb,var(--accent) 45%,var(--line)); border-left:4px solid var(--accent) }
-h2 { font-size:14px; margin:22px 0 6px }
-h3 { color:var(--accent); margin:14px 0 2px; font-size:13px }
-p { margin:0; white-space:pre-wrap }
-.hint { margin-top:18px; font-size:14px }
-#latest { position:absolute; right:16px; bottom:18px; color:var(--card); background:var(--ink); border-radius:26px; padding:0 18px; border:none }
+@container (max-width:370px){ .modes { grid-template-columns:1fr } nav { gap:10px } }
+@container (max-height:460px) {
+  header,body.setting header { padding-block:4px }
+  .brand { font-size:14px }
+  body:not(.setting) h1 { display:none }
+  body.setting h1 { margin:0; font-size:16px }
+  #startBar { padding-block:5px; gap:4px }
+  #composer { margin-block:2px 5px; padding:6px 8px }
+  #draft { height:26px; max-height:14dvh }
+  #actions button,nav button,#mention { min-height:34px }
+  #send { min-height:34px; width:34px }
+  #actions button { padding-inline:5px }
+  #feedback { font-size:11px }
+  #setup { padding-block:10px }
+}
+@container (min-width:620px) and (max-height:600px) {
+  body.setting header { display:flex; align-items:center; gap:16px; padding-block:7px }
+  body.setting .brand { display:contents }
+  body.setting .brand svg { margin-right:-8px }
+  body.setting h1 { margin:0; font-size:16px; border-left:1px solid var(--line); padding-left:16px }
+  #live,#size { order:2 }
+  #setup { padding-block:10px; gap:10px 20px }
+  #setup textarea { min-height:76px; height:80px }
+  #setup small { line-height:1.35; margin-top:4px }
+  #seats { gap:5px }
+  #seats label,.seat button { min-height:41px }
+  #formatInfo { margin-bottom:6px }
+  #chair { margin-top:5px }
+  #startBar { padding-block:6px }
+}
 </style>
 </head>
 <body>
+<svg class="defs" aria-hidden="true">__SYMBOLS__</svg>
 <header>
-  <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h.1M12 12h.1M16 12h.1"/></svg>Roundtable<span id="live" role="status">Connecting…</span></div>
+  <div class="brand"><svg aria-hidden="true"><use href="#roundtable"/></svg>Roundtable<span id="live" role="status">Connecting…</span><button id="size" aria-label="Display size" aria-haspopup="dialog">Aa</button></div>
   <h1 id="title">Meeting</h1>
-  <div id="status"><span id="chatLabel">Chat</span><span id="outcome"></span></div>
-  <nav aria-label="Meeting"><button id="chatTab" aria-pressed="true">Chat</button><button aria-pressed="false">Notes</button><button aria-pressed="false">Plan</button></nav>
+  <div id="status"><span id="outcome" role="status"></span>
+    <div id="actions" hidden><button id="toggleRun">Pause</button><button id="finish" aria-label="End meeting">End</button></div>
+  </div>
+  <nav aria-label="Meeting"><button id="chatTab" aria-pressed="true">Chat</button><button aria-pressed="false">Notes</button><button aria-pressed="false">Plan</button><button id="leave" hidden>Leave</button></nav>
 </header>
+<div id="connection" role="status" hidden><span id="connectionHint"></span><button id="retry" hidden>Reconnect</button></div>
+<p id="controlError" role="alert" hidden></p>
+<dialog id="displaySize" aria-labelledby="sizeTitle">
+  <div class="bar"><h2 id="sizeTitle">Display size</h2><button id="closeSize">Done</button></div>
+  <p>Auto fits the available space. Choose Large for bigger text and controls in this tab.</p>
+  <div class="sizes"><button data-size="compact">Compact</button><button data-size="auto" aria-pressed="true">Auto</button><button data-size="large">Large</button></div>
+</dialog>
+<dialog id="modelPicker" aria-labelledby="modelTitle">
+  <div class="bar"><h2 id="modelTitle">Choose model</h2><button id="closePicker">Done</button></div>
+  <input type="search" id="modelSearch" placeholder="Find a model" aria-label="Find a model" autocomplete="off" hidden>
+  <p id="modelHint" role="status"></p><div id="models"></div>
+</dialog>
+<dialog id="endDialog" aria-labelledby="endTitle">
+  <h2 id="endTitle">End this meeting?</h2>
+  <p>Stop pending replies and save the chat, notes, pins and plan in the desktop archive. Requests already sent may still count toward usage.</p>
+  <div class="bar"><button id="cancelEnd" autofocus>Cancel</button><button id="confirmEnd">End and archive</button></div>
+</dialog>
+<section id="returnBar" hidden aria-label="Shared meeting">
+  <p id="returnInfo"></p>
+  <button id="rejoin">Rejoin meeting</button>
+  <button id="forget">Stop sharing and return to setup</button>
+  <small>Neither action starts a new discussion. The meeting stays on desktop.</small>
+  <p role="status" id="returnError"></p>
+</section>
+<section id="setup" hidden aria-label="New meeting">
+  <div class="question">
+  <label for="opening">What should the board discuss?</label>
+  <textarea id="opening" rows="3" maxlength="2000" autocomplete="off" placeholder="Ask a question or describe a decision…"></textarea>
+  <div id="chair"></div>
+  </div>
+  <fieldset><legend>Invite advisors</legend><small>Choose at least two. Tap the model beside a name to change it.</small><div id="seats"></div></fieldset>
+  <div class="settings">
+  <div class="modes">
+    <label>Format<select id="format"><option value="debate">Debate</option><option value="chat">Open chat</option></select></label>
+    <label>Tools<select id="tools"><option value="chat">Chat only</option><option value="web">Web search</option></select></label>
+  </div>
+  <small id="formatInfo"></small>
+  <label for="focusMode">Focus Mode</label>
+  <select id="focusMode"><option value="all" selected>Everyone</option><option value="chair">Chair &amp; briefs</option><option value="off">Off</option></select>
+  <small>Answer first, key objections and one practical next step.</small>
+  </div>
+  <small>Starting archives the previous meeting on desktop. This tab shares the new meeting for up to two hours.</small>
+</section>
+<div id="startBar">
+  <p id="startHint" role="status"></p>
+  <p id="usage"></p>
+  <button id="startMeeting" disabled>Start meeting</button>
+</div>
 <main>
   <section id="discussion" aria-label="Discussion">
     <div id="history">
@@ -90,12 +264,12 @@ p { margin:0; white-space:pre-wrap }
       <button id="latest" hidden>Latest ↓</button>
     </div>
     <div id="composer" hidden>
-      <small id="feedback" role="status"></small>
-      <div id="mentions" aria-label="Mention a participant" hidden></div>
-      <div id="entry">
+      <div id="mentions" role="listbox" aria-label="Mention a participant" hidden></div>
+      <textarea id="draft" aria-label="Message" aria-autocomplete="list" aria-controls="mentions" rows="1" maxlength="2000" autocomplete="off" placeholder="Message the room or @mention someone…"></textarea>
+      <div class="controls">
         <button id="mention" aria-label="Mention a participant" aria-expanded="false" aria-controls="mentions">@</button>
-        <textarea id="draft" aria-label="Message" rows="1" maxlength="2000" autocomplete="off" placeholder="Message the room…"></textarea>
-        <button id="send" disabled>Send</button>
+        <small role="status"><span id="receipt"></span><span id="feedback"></span></small>
+        <button id="send" aria-label="Send" disabled><svg aria-hidden="true"><use href="#arrow"/></svg></button>
       </div>
     </div>
   </section>
@@ -105,16 +279,253 @@ p { margin:0; white-space:pre-wrap }
 const byId=id=>document.getElementById(id)
 const chat=byId('chat')
 const details=document.querySelector('aside')
-const split=matchMedia('(min-width:600px) and (min-height:441px)')
-const tabs=[...document.querySelectorAll('nav button')]
+let split=false, displaySize='auto'
+let chatOnly=false
+const tabs=[...document.querySelectorAll('nav button:not(#leave)')]
 let data, tab=0, companion=2, ended=false
 const positions=[null,null,null]
 const draft=byId('draft'), send=byId('send'), menu=byId('mentions'), mention=byId('mention')
 let grant='', sequence=0, sending=false, feedback='', picking=false
+let pendingMessage,receiptTimer,leaveTimer
+let seenCount=0
+let online=false,modelBusy=false
+const picker=byId('modelPicker'), search=byId('modelSearch'), endDialog=byId('endDialog')
+const runButton=byId('toggleRun'), finish=byId('finish')
+const chosen=new Map()
+const issues={
+  uncertain:'No confirmation. Check the chat first. Edit the draft to send a new message.',
+  unclaimed:'Desktop didn’t receive this message. Tap Send to retry.',
+  busy:'The board is still working. Wait for the current discussion to finish.',
+  capacity:'There isn’t room for everyone you mentioned. Choose fewer names or start a new meeting.',
+  draft:'There’s an unsent draft or open dialog on desktop. Finish it before replacing this meeting.',
+  advisors:'Check the invited advisors and @mentions. At least two advisors must be available.',
+  ambiguous:'Several connections use DeepSeek. Use @DeepSeek (OpenCode) or @DeepSeek (OpenCode Go).',
+  missing:'A mentioned advisor is unavailable. Check the invitations or change the mention.',
+  archive:'The desktop couldn’t save the archive. Your meeting is still open.',
+  changed:'The meeting changed. Check its latest status before trying again.',
+  tools:'Switch out of Full tools on the desktop before continuing.',
+  shared:'Another mobile session is sharing a meeting. Stop sharing that meeting first.',
+  save:'Desktop couldn’t save this message. No AI requests were sent. Your draft is here to retry.',
+  unavailable:'The desktop panel didn’t confirm. Check that Orca is awake and connected before retrying.'
+}
+async function failure(response){
+  const code=await response.text()
+  return Object.hasOwn(issues,code)?issues[code]:issues.unavailable
+}
+function controlError(text=''){
+  byId('controlError').textContent=text
+  byId('controlError').hidden=!text
+}
+function meetingControls(){
+  const state=data?.activity
+  const blocked=!online || sending || state==='full'
+  byId('actions').hidden=!state || state==='archived' || !!data?.setup
+  runButton.textContent=state==='paused'?'Resume':state==='running'?'Pause':state==='retryChair'?'Retry chair':'Continue'
+  runButton.disabled=blocked || (state==='idle' && !!data?.editor?.blocked)
+  finish.disabled=blocked
+  leave.disabled=!online || sending
+  if(state==='archived' || !state) endDialog.close()
+}
+async function control(action){
+  if(!online || sending || !grant || !data?.activity) return
+  controlError()
+  sending=true
+  meetingControls()
+  editor()
+  try{
+    const res=await post('/control',action)
+    if(!res.ok) controlError(await failure(res))
+  } catch {controlError('No confirmation. Check the meeting status before retrying.')}
+  finally {sending=false;meetingControls();editor()}
+}
+runButton.onclick=()=>control(data.activity==='paused'?'resume':data.activity==='running'?'pause':data.activity==='retryChair'?'retryChair':'continue')
+finish.onclick=()=>endDialog.showModal()
+byId('cancelEnd').onclick=()=>endDialog.close()
+byId('confirmEnd').onclick=()=>{endDialog.close();void control('end')}
+byId('closePicker').onclick=()=>picker.close()
+async function chooseModel(id,name,button){
+  if(modelBusy || sending || !online || !data?.setup) return
+  modelBusy=true
+  hint()
+  const list=byId('models'), info=byId('modelHint')
+  const original=data.setup
+  byId('modelTitle').textContent=name+' model'
+  list.replaceChildren()
+  search.value=''
+  search.hidden=true
+  info.textContent='Looking up models…'
+  picker.showModal()
+  try {
+    const res=await post('/models',id)
+    if(!res.ok) throw Error()
+    const {models,suggested}=await res.json()
+    if(!picker.open || original!==data?.setup) return
+    info.textContent=suggested?'Suggested models. Availability depends on your account.':'Choose the model for this advisor.'
+    const choices=[{label:'Use desktop setting'},...models]
+    function draw(){
+      const query=search.value.toLowerCase().trim()
+      list.replaceChildren()
+      for(const row of choices){
+        if(!row.label.toLowerCase().includes(query) && !(row.id||'').toLowerCase().includes(query)) continue
+        const option=add(list,'button',row.label)
+        option.setAttribute('aria-pressed',String(row.id===chosen.get(id)))
+        option.onclick=()=>{
+          if(row.id===undefined) chosen.delete(id)
+          else chosen.set(id,row.id)
+          const label=row.id===undefined?'Desktop':row.label
+          button.textContent=label+' ›'
+          button.setAttribute('aria-label',name+' model, '+label)
+          picker.close()
+        }
+      }
+      if(!list.children.length) add(list,'p','No matching models.')
+    }
+    search.hidden=choices.length<6
+    search.oninput=draw
+    draw()
+  } catch {info.textContent='Model list unavailable. Keep the desktop setting or try again.'}
+  finally {modelBusy=false;if(data?.setup) hint()}
+}
+const opening=byId('opening'), launch=byId('startMeeting'), leave=byId('leave')
+const selected=()=>Array.from(byId('seats').querySelectorAll('input:checked'),node=>node.value)
+function hint(error=''){
+  const count=selected().length
+  byId('usage').textContent=count+' invited · '+(byId('format').value==='debate'?'Up to two replies per advisor':'Advisors may reply more than once')+' · Uses quota'
+  byId('rejoin').disabled=byId('forget').disabled=!online || sending
+  byId('startHint').classList.toggle('error',!!error)
+  byId('startHint').textContent=error || (count<2?'Select two available advisors to begin.':'')
+  byId('formatInfo').textContent=byId('format').value==='debate'?'Advisors answer independently, then challenge each other.':'Advisors respond as soon as they have something to add.'
+  launch.disabled=!online || sending || modelBusy || count<2 || !opening.value.trim()
+}
+let preparedOptions
+function setup(options){
+  picker.close()
+  endDialog.close()
+  controlError()
+  meetingControls()
+  document.title='Roundtable · Start'
+  document.body.classList.add('setting')
+  byId('setup').hidden=byId('startBar').hidden=!!data.rejoin
+  byId('returnBar').hidden=!data.rejoin
+  byId('returnError').textContent=''
+  byId('title').textContent=data.rejoin?'Shared meeting':'New meeting'
+  if(data.rejoin) byId('returnInfo').textContent=(data.canReply?'Replies allowed':'Read only')+' · Shared until '+new Date(data.deadline).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
+  byId('live').textContent='● Ready'
+  byId('outcome').textContent=feedback=draft.value=''
+  pendingMessage=undefined
+  seenCount=0
+  byId('receipt').textContent=''
+  resetLeave()
+  draft.style.height=''
+  byId('composer').hidden=leave.hidden=true
+  chat.replaceChildren()
+  details.replaceChildren()
+  menu.replaceChildren()
+  picking=false
+  tab=0
+  companion=2
+  chatOnly=false
+  positions.fill(null)
+  // A desktop invitation can arrive while the host is composing a new
+  // question. Keep that separate form in this page until it is submitted.
+  const key=JSON.stringify(options)
+  if(preparedOptions===key){hint();return}
+  preparedOptions=key
+  chosen.clear()
+  opening.value=''
+  byId('chair').textContent=options.chair?'Chairman · '+options.chair:''
+  if(options.chair) byId('chair').prepend(icon('logo'))
+  byId('format').value=options.format
+  byId('focusMode').value=options.focus
+  byId('tools').value=options.web?'web':'chat'
+  const seats=byId('seats')
+  seats.replaceChildren()
+  for(const {id,name,selected} of options.people){
+    const seat=add(seats,'div','','seat')
+    const label=add(seat,'label','')
+    const box=add(label,'input','')
+    box.type='checkbox'
+    box.checked=selected
+    box.value=id
+    label.append(icon(id==='opencode'?'deepseek':id),name)
+    const model=add(seat,'button',id==='opencode'?'DeepSeek Free':'Desktop ›')
+    model.setAttribute('aria-label',name+' model, '+model.textContent)
+    model.disabled=!selected || id==='opencode'
+    box.onchange=()=>{model.disabled=!box.checked || id==='opencode'}
+    model.onclick=()=>chooseModel(id,name,model)
+  }
+  byId('setup').scrollTop=0
+  hint()
+}
+byId('setup').oninput=()=>hint()
+for(const id of ['rejoin','forget']) byId(id).onclick=async()=>{
+  if(!online || !grant || sending || !data?.rejoin) return
+  sending=true
+  hint()
+  try{
+    const response=await post('/'+id,id)
+    if(!response.ok) byId('returnError').textContent=await failure(response)
+  } catch { byId('returnError').textContent='Connection lost. Check the desktop connection.' }
+  finally {sending=false;if(data?.setup) hint();else editor()}
+}
+function post(path,body){
+  return fetch(path,{method:'POST',body,credentials:'omit',redirect:'error',signal:AbortSignal.timeout(path==='/start'?37000:20000),
+    headers:{Authorization:'Bearer '+grant,'X-Roundtable-Sequence':String(++sequence),'Content-Type':'text/plain;charset=UTF-8',
+      ...(path==='/message'?{'X-Roundtable-Message':pendingMessage.id}:{})}})
+}
+launch.onclick=async()=>{
+  if(sending || !grant || !data?.setup || launch.disabled) return
+  sending=true
+  launch.disabled=true
+  launch.textContent='Opening Roundtable…'
+  const fields=byId('setup').querySelectorAll('input,textarea,select')
+  fields.forEach(el=>el.disabled=true)
+  let error=''
+  try{
+    const people=selected()
+    const res=await post('/start',JSON.stringify({text:opening.value.trim(),people,
+      modelChoices:Object.fromEntries([...chosen].filter(([id])=>people.includes(id))),
+      format:byId('format').value,focus:byId('focusMode').value,web:byId('tools').value==='web'}))
+    if(!res.ok) error=await failure(res)
+  } catch {error='Connection lost. Check the meeting before retrying.'}
+  finally{
+    fields.forEach(el=>el.disabled=false)
+    sending=false
+    launch.textContent='Start meeting'
+    if(data?.setup) hint(error)
+    else editor()
+  }
+}
+function resetLeave(){
+  clearTimeout(leaveTimer)
+  leave.textContent='Leave'
+  leave.classList.remove('confirm')
+}
+leave.onclick=async()=>{
+  if(!data?.canLeave || sending || !grant) return
+  if(leave.textContent==='Leave'){
+    leave.textContent=draft.value?'Discard draft?':'Leave now?'
+    leave.classList.add('confirm')
+    leaveTimer=setTimeout(resetLeave,4000)
+    return
+  }
+  resetLeave()
+  try {const res=await post('/leave','leave');if(!res.ok) controlError(await failure(res))}
+  catch {controlError('Could not leave. Try again.')}
+}
+let selectedMention=0
+function highlight(index){
+  if(!menu.children.length) return
+  selectedMention=(index+menu.children.length)%menu.children.length
+  Array.from(menu.children).forEach((b,i)=>b.setAttribute('aria-selected',String(i===selectedMention)))
+  const active=menu.children[selectedMention]
+  draft.setAttribute('aria-activedescendant',active.id)
+  active.scrollIntoView({block:'nearest'})
+}
 function choices(){
   const caret=draft.selectionStart
   const before=draft.value.slice(0,caret)
-  const match=/(?:^|\s)@([\p{L}\p{M}\p{N}_-]*)$/u.exec(before)
+  const match=/(?:^|[\s,])@([\p{L}\p{M}\p{N}_-]*)$/u.exec(before)
   const query=match?.[1].toLowerCase() || ''
   menu.replaceChildren()
   if(picking && !mention.disabled){
@@ -124,6 +535,8 @@ function choices(){
       const text=(!match && before && !/\s$/.test(before)?' ':'')+insert
       if(draft.value.length+text.length-(draft.selectionEnd-from)>draft.maxLength) continue
       const button=add(menu,'button','@'+name)
+      button.setAttribute('role','option')
+      button.id='choice-'+menu.childElementCount
       button.onclick=()=>{
         draft.setRangeText(text,from,draft.selectionEnd,'end')
         draft.focus()
@@ -132,49 +545,87 @@ function choices(){
     }
   }
   menu.hidden=!menu.childElementCount
+  if(!menu.hidden) highlight(selectedMention)
+  else draft.removeAttribute('aria-activedescendant')
   mention.setAttribute('aria-expanded',String(!menu.hidden))
 }
 function editor(){
+  meetingControls()
   if(ended || !grant || !data?.editor) return
-  const {blocked,web,mentions}=data.editor
+  const {web,mentions}=data.editor
+  const blocked=data.activity==='full'?issues.tools:data.activity==='archived'?'Archived on desktop.':data.editor.blocked
   byId('composer').hidden=false
-  draft.readOnly=sending || !!blocked
+  draft.readOnly=!online || sending || !!blocked
+  for(const author of chat.querySelectorAll('.author')) author.disabled=draft.readOnly
   mention.disabled=draft.readOnly || !mentions.length
   send.disabled=draft.readOnly || !draft.value.trim()
-  byId('feedback').textContent=blocked || (sending?'Sending…':feedback) ||
-    (web?'Web search':'Chat only')+' · Sending interrupts pending replies'
+  byId('feedback').textContent=blocked || (sending?'Working…':feedback) ||
+    (web?'Web search':'Chat only')+(data.editor.project?' · Project memory on':'')+
+    (data.activity==='paused'?' · Sending starts a new round':data.activity==='running'?' · Sending interrupts pending replies':
+      ' · Focus '+({chair:'on chair & briefs',all:'on everyone',off:'off'}[data.editor.focus]))
   choices()
 }
-mention.onclick=()=>{picking=!picking;choices()}
+mention.onclick=()=>{picking=!picking;selectedMention=0;choices()}
 draft.oninput=()=>{
+  resetLeave()
+  byId('receipt').textContent=''
+  selectedMention=0
   feedback=''
   draft.style.height='auto'
   draft.style.height=Math.max(46,draft.scrollHeight+2)+'px'
-  picking=/(?:^|\s)@[\p{L}\p{M}\p{N}_-]*$/u.test(draft.value.slice(0,draft.selectionStart))
+  picking=/(?:^|[\s,])@[\p{L}\p{M}\p{N}_-]*$/u.test(draft.value.slice(0,draft.selectionStart))
   editor()
 }
 draft.onclick=()=>{picking=false;choices()}
 draft.onkeydown=e=>{
+  if(e.isComposing) return
+  if(!menu.hidden && ['ArrowDown','ArrowUp','Enter'].includes(e.key)){
+    e.preventDefault()
+    if(e.key==='Enter') menu.children[selectedMention]?.click()
+    else highlight(selectedMention+(e.key==='ArrowDown'?1:-1))
+    return
+  }
   if(e.key==='Escape'){picking=false;choices()}
   if(e.key==='Enter' && (e.metaKey || e.ctrlKey) && !e.isComposing){e.preventDefault();send.click()}
+}
+function acknowledge(id){
+  if(!id || pendingMessage?.id!==id || ended || data?.setup) return
+  // A delayed acknowledgement may arrive after the user started a different draft.
+  const sameDraft=draft.value.trim()===pendingMessage.text
+  if(sameDraft){
+    draft.value=''
+    draft.style.height=''
+    feedback=''
+    byId('latest').click()
+  }
+  pendingMessage.confirm?.()
+  pendingMessage=undefined
+  clearTimeout(receiptTimer)
+  byId('receipt').textContent=sameDraft?'✓ Delivered':'✓ Previous message delivered'
+  receiptTimer=setTimeout(()=>{byId('receipt').textContent=''},4500)
 }
 send.onclick=async()=>{
   if(ended || sending || send.disabled || !grant) return
   sending=true
+  resetLeave()
+  byId('receipt').textContent=''
   picking=false
   editor()
   try{
-    const response=await fetch('/message',{method:'POST',body:draft.value.trim(),credentials:'omit',redirect:'error',
-      headers:{Authorization:'Bearer '+grant,'X-Roundtable-Sequence':String(++sequence),'Content-Type':'text/plain;charset=UTF-8'}})
-    if(ended) return
-    if(response.status===204){
-      draft.value=''
-      draft.style.height=''
-      feedback=''
-      byId('latest').click()
-    } else feedback='Check chat before retrying. Keep Roundtable open with Chat only or Web search and close desktop dialogs.'
-  } catch { feedback='Delivery uncertain. Check chat before retrying.' }
-  finally {sending=false;editor()}
+    const text=draft.value.trim()
+    if(pendingMessage?.text!==text) pendingMessage={id:crypto.randomUUID(),text}
+    const id=pendingMessage.id
+    // A stream receipt also unlocks the composer if the HTTP response stalls.
+    const delivered=new Promise(resolve=>{pendingMessage.confirm=()=>resolve(null)})
+    const response=await Promise.race([post('/message',text),delivered])
+    if(!response || ended || pendingMessage?.id!==id) return
+    if(response.status===204) acknowledge(id)
+    else {
+      const problem=await failure(response)
+      if(pendingMessage?.id===id) feedback=problem
+    }
+  } catch { if(pendingMessage) feedback='Delivery uncertain. Check chat before retrying.' }
+  finally {sending=false;if(data?.setup) hint();else editor()}
 }
 function add(parent,tag,text,cls='') {
   const node=document.createElement(tag)
@@ -183,16 +634,85 @@ function add(parent,tag,text,cls='') {
   parent.append(node)
   return node
 }
-function message(parent,m) {
+function icon(id){
+  const ns='http://www.w3.org/2000/svg'
+  const svg=document.createElementNS(ns,'svg')
+  const use=document.createElementNS(ns,'use')
+  svg.setAttribute('aria-hidden','true')
+  svg.setAttribute('class','icon '+id)
+  use.setAttribute('href','#'+id)
+  svg.append(use)
+  return svg
+}
+function jumpToMessage(index){
+  if(!data?.messages?.[index]) return
+  if(byId('discussion').hidden) byId('chatTab').click()
+  const target=chat.children[index]
+  if(!target) return
+  chat.querySelector('.highlighted')?.classList.remove('highlighted')
+  target.classList.add('highlighted')
+  target.tabIndex=-1
+  target.focus({preventScroll:true})
+  target.scrollIntoView({block:target.offsetHeight>chat.clientHeight?'start':'center'})
+  remember(chat,0)
+  latest()
+  clearTimeout(target.highlightTimer)
+  target.highlightTimer=setTimeout(()=>target.classList.remove('highlighted'),2200)
+}
+function source(parent,index,label='View in chat ↗'){
+  const b=add(parent,'button',label,'source')
+  b.onclick=()=>jumpToMessage(index)
+  return b
+}
+function message(parent,m,option) {
   const card=add(parent,'article','',m.role)
-  const by=add(card,'div',m.name,'by')
-  if(m.label) add(by,'small',m.label)
-  if(m.pinned) add(by,'small','Pinned')
+  const by=add(card,'div','','by')
+  if(option){
+    const author=add(by,'button',m.name,'author')
+    author.disabled=draft.readOnly
+    author.setAttribute('aria-label','Mention '+m.name)
+    author.onclick=()=>{
+      if(draft.readOnly || !online || !grant) return
+      const handle=option.insert.trim()
+      if(!draft.value.startsWith(handle+' ') && draft.value!==handle){
+        if(draft.value.length+option.insert.length>draft.maxLength){feedback='Shorten the draft to add a mention.';editor();return}
+        draft.value=option.insert+draft.value
+        draft.oninput()
+      }
+      draft.focus()
+      draft.setSelectionRange(draft.value.length,draft.value.length)
+    }
+  }else by.append(m.name)
+  if(m.role!=='host') by.prepend(icon(m.role==='chair'?'logo':m.icon))
+  if(m.label) add(by,'small',m.label,m.label==='Unavailable'?'unavailable':'badge')
+  if(m.replyTo!==undefined){
+    const name=data.messages[m.replyTo].name
+    source(by,m.replyTo,'↩ '+name).setAttribute('aria-label','Go to the message from '+name)
+  }
+  if(m.searched) add(by,'small','Searched web','searched')
+  if(m.pinned) add(by,'small','Pinned','pinned')
   if(m.at) add(by,'time',new Date(m.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))
-  add(card,'p',m.text)
+  const body=add(card,'p','')
+  function appendText(parent,text){
+    for(const part of text.split(/((?<![\p{L}\p{N}_.])@[\p{L}\p{M}\p{N}_-]+)/gu)){
+      if(part.startsWith('@')) add(parent,'mark',part)
+      else parent.append(part)
+    }
+  }
+  if(m.lead) appendText(add(body,'strong',''),m.text.slice(0,m.lead))
+  appendText(body,m.text.slice(m.lead??0))
+  if(parent===details) source(card,data.messages.indexOf(m))
+  return card
 }
 function nearBottom(){return chat.scrollHeight-chat.scrollTop-chat.clientHeight<64}
-function latest(){byId('latest').hidden=nearBottom()}
+function latest(){
+  if(ended || !data?.messages || !chat.clientHeight) return
+  const button=byId('latest')
+  button.hidden=nearBottom()
+  if(button.hidden) seenCount=data.messages.length
+  const unread=data.messages.length-seenCount
+  button.textContent=unread>0 && seenCount ? unread+' new ↓' : 'Latest ↓'
+}
 // Remember the visible message and progress through it as line lengths change.
 function remember(pane,index){
   if(!pane.clientHeight) return
@@ -212,13 +732,13 @@ function restore(pane,index){
   const node=pos && pane.children[pos.i]
   if(!node) {pane.scrollTop=index===0?pane.scrollHeight:0; return}
   const rect=node.getBoundingClientRect()
-  pane.scrollTop+=rect.top-pane.getBoundingClientRect().top+pos.offset*rect.height
+  pane.scrollTop+=(rect.top-pane.getBoundingClientRect().top+pos.offset*rect.height)/Number(document.body.style.getPropertyValue('--scale')||1)
 }
 chat.onscroll=()=>{remember(chat,0);latest()}
 details.onscroll=()=>remember(details,companion)
 byId('latest').onclick=()=>{positions[0]=null;restore(chat,0);latest()}
 function resize(){
-  if(!data) return
+  if(!data || data.setup) return
   restore(chat,0)
   restore(details,companion)
   latest()
@@ -227,18 +747,35 @@ const observer=new ResizeObserver(resize)
 observer.observe(chat)
 observer.observe(details)
 function render(){
-  if(!data) return
+  if(!data || data.setup) return
+  document.body.classList.remove('setting')
+  byId('setup').hidden=true
+  leave.hidden=!data.canLeave
   editor()
   byId('title').textContent=data.title
-  byId('outcome').textContent=data.status
-  const active=split.matches?companion:tab
+  byId('outcome').textContent=data.activity==='paused'?'Paused':data.activity==='running'?'Discussing…':data.status
+  const wide=split && !chatOnly
+  const active=wide?companion:tab
   tabs.forEach((t,i)=>t.setAttribute('aria-pressed',String(i===active)))
-  byId('discussion').hidden=!split.matches && tab!==0
+  byId('discussion').hidden=!wide && tab!==0
   details.hidden=active===0
   details.setAttribute('aria-label',tabs[companion].textContent)
-  chat.replaceChildren()
+  // Reuse unchanged messages. Status, usage and delivery updates should
+  // not disturb text selection or a reader who is catching up higher up.
+  if(!byId('discussion').hidden){
+    const length=data.messages.length
+    while(chat.childElementCount>length) chat.lastElementChild.remove()
+    data.messages.forEach((m,i)=>{
+      const option=data.editor?.mentions[data.editor.authors[i]]
+      const key=JSON.stringify([m,option])
+      const existing=chat.children[i]
+      if(existing?.messageKey===key) return
+      const card=message(chat,m,option)
+      card.messageKey=key
+      if(existing) existing.replaceWith(card)
+    })
+  }
   details.replaceChildren()
-  if(!byId('discussion').hidden) data.messages.forEach(m=>message(chat,m))
   if(active===1){
     add(details,'h2','Meeting notes')
     add(details,'p',data.notes || 'No notes yet.', 'notes')
@@ -247,6 +784,7 @@ function render(){
     pins.forEach(m=>message(details,m))
   }
   if(active===2){
+    if(data.requests) add(details,'small',data.requests+' request'+(data.requests===1?'':'s')+' in this meeting')
     add(details,'h2','Question')
     add(details,'p',data.question)
     const d=data.decision
@@ -257,6 +795,7 @@ function render(){
         if(section.label) add(card,'h3',section.label)
         add(card,'p',section.text)
       }
+      source(card,d.source)
     } else add(details,'p','The decision brief will appear here when it’s ready.','hint')
     for(const [label,rows] of [['Perspectives',data.perspectives],['Challenges',data.challenges]]){
       if(rows.length) add(details,'h2',label)
@@ -265,10 +804,34 @@ function render(){
   }
   resize()
 }
-split.addEventListener('change',render)
+// In the paired browser Orca can shrink a tall desktop viewport to the
+// sidebar's remaining space. Scale against the actual pane, not screen.width.
+function fit(){
+  const {innerWidth:w,innerHeight:h}=window
+  const roomForScale=Math.max(1,Math.min(w/308,h/340))
+  const adaptive=matchMedia('(pointer:fine)').matches?Math.max(1,Math.min(1.6,w/620,h/610)):1
+  const scale=Math.min(roomForScale,displaySize==='large'?Math.max(1.25,adaptive*1.25):displaySize==='compact'?1:adaptive)
+  document.body.style.setProperty('--scale',String(Math.floor(scale*100)/100))
+  const next=document.body.clientWidth>=620 && document.body.clientHeight>=390
+  if(next!==split){split=next;render()}
+  resize()
+}
+const display=byId('displaySize')
+byId('size').onclick=()=>display.showModal()
+byId('closeSize').onclick=()=>display.close()
+const sizes=display.querySelectorAll('[data-size]')
+for(const option of sizes) option.onclick=()=>{
+  displaySize=option.dataset.size
+  for(const item of sizes) item.setAttribute('aria-pressed',String(item===option))
+  display.close()
+  fit()
+}
+window.addEventListener('resize',fit)
+fit()
 tabs.forEach((b,i)=>b.onclick=()=>{
   remember(chat,0)
   remember(details,companion)
+  chatOnly=split && !i
   tab=i
   if(i) companion=i
   render()
@@ -276,6 +839,16 @@ tabs.forEach((b,i)=>b.onclick=()=>{
 function clear(){
   if(ended) return
   ended=true
+  picker.close()
+  endDialog.close()
+  clearTimeout(watchdog)
+  byId('connection').hidden=true
+  controlError()
+  chat.onscroll=details.onscroll=null
+  document.body.classList.remove('setting')
+  byId('setup').hidden=true
+  opening.value=''
+  byId('seats').replaceChildren()
   grant=draft.value=''
   menu.replaceChildren()
   chat.replaceChildren()
@@ -283,36 +856,105 @@ function clear(){
   data=null
   observer.disconnect()
   const main=document.querySelector('main')
+  main.hidden=false
   byId('live').textContent='Offline'
   byId('title').textContent='Mobile view ended'
   byId('status').textContent=''
   byId('latest').hidden=true
   document.querySelector('nav').hidden=true
   main.replaceChildren()
-  add(main,'p','Open a new mobile tab from Roundtable on your desktop to reconnect.','hint')
+  add(main,'p','Check that your computer is awake and connected to Orca. Reopen Roundtable · Start in the paired workspace. For a shared meeting, open a fresh mobile tab on desktop.','hint')
 }
-async function start(){
-  const ticket=location.hash.slice(1)
-  history.replaceState(null,'','/')
-  if(!ticket) return
-  const response=await fetch('/live',{headers:{Authorization:'Bearer '+ticket},cache:'no-store',redirect:'error',credentials:'omit'})
-  if(!response.ok) return
+let watchdog,reconnect='',wake
+const retry=byId('retry')
+function disconnected(){
+  online=false
+  document.querySelector('main').hidden=true
+  byId('title').textContent='Waiting for desktop'
+  byId('outcome').textContent=''
+  grant=''
+  picker.close()
+  endDialog.close()
+  byId('live').textContent='Reconnecting…'
+  byId('connection').hidden=false
+  byId('connectionHint').textContent='Desktop connection lost. Keep Orca awake and online. Messages won’t be resent.'
+  retry.hidden=false
+  editor()
+  if(data?.setup) hint()
+}
+async function stream(ticket){
+  const controller=new AbortController()
+  const watch=()=>{clearTimeout(watchdog);watchdog=setTimeout(()=>controller.abort(),40000)}
+  watch()
+  const response=await fetch('/live',{headers:{Authorization:'Bearer '+ticket},cache:'no-store',redirect:'error',credentials:'omit',signal:controller.signal})
+  if(!response.ok || ended) return
+  reconnect=response.headers.get('X-Roundtable-Reconnect') || ''
   grant=response.headers.get('X-Roundtable-Send') || ''
+  sequence=0
   const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()
   let partial=''
   while(true){
     const {value,done}=await reader.read()
     if(done || ended) return
+    watch()
     const lines=(partial+value).split('\n')
     partial=lines.pop()
     for(const line of lines) if(line){
-      if(data){remember(chat,0);remember(details,companion)}
+      const previous=data
+      if(data && !data.setup){remember(chat,0);remember(details,companion)}
       data=JSON.parse(line)
-      byId('live').textContent=grant?'● Live · Joined':'● Live · Read only'
+      if(data.ended){clear();return}
+      online=true
+      document.querySelector('main').hidden=false
+      byId('connection').hidden=true
+      if(data.setup){
+        if(previous?.setup && !previous.rejoin && !data.rejoin && JSON.stringify(previous.setup)===JSON.stringify(data.setup)){
+          byId('live').textContent='● Ready'
+          byId('title').textContent='New meeting'
+          hint()
+        } else setup(data.setup)
+        continue
+      }
+      if(previous?.setup && !previous.rejoin){
+        preparedOptions=undefined
+        opening.value=''
+        chosen.clear()
+      }
+      byId('live').textContent=grant && data.editor?'● Live · Joined':'● Live · Read only'
+      acknowledge(data.receipt)
       render()
     }
   }
 }
+async function start(){
+  let ticket=location.hash.slice(1)
+  history.replaceState(null,'','/')
+  if(!ticket){
+    disconnected()
+    retry.hidden=true
+    byId('connectionHint').textContent='Waiting for Orca to restore this tab…'
+    await new Promise(resolve=>setTimeout(resolve,14000))
+    return
+  }
+  let since=0,attempt=0
+  while(!ended && ticket){
+    try {await stream(ticket)} catch {}
+    clearTimeout(watchdog)
+    if(ended || !reconnect) break
+    if(online || !since){since=Date.now();attempt=0}
+    if(Date.now()-since>85000) break
+    ticket=reconnect
+    disconnected()
+    await new Promise(resolve=>{
+      const timer=setTimeout(resolve,Math.min(5000,500*2**attempt++))
+      wake=()=>{clearTimeout(timer);resolve()}
+    })
+    wake=null
+    retry.hidden=true
+  }
+}
+retry.onclick=()=>wake?.()
+window.addEventListener('online',()=>wake?.())
 window.addEventListener('pagehide',clear)
 start().catch(()=>{}).finally(clear)
 </script>

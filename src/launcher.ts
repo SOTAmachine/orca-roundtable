@@ -4,7 +4,10 @@ import { local } from './chair.ts'
 // Orca derives the key from the publisher. A development folder uses "local".
 // Only open the panel on a deliberate command, never on worker startup.
 export function registerLauncher(orca:OrcaWorkerApi, call=local) {
-  orca.commands.register('roundtable.open',async (_args,{signal})=>{
+  orca.commands.register('roundtable.open',(_args,{signal})=>openPanel(signal,call))
+}
+
+export async function openPanel(signal:AbortSignal,call=local) {
     try {
       const {plugins} = await call(['plugin','list'],signal)
       const matches = plugins.filter((p:any)=>
@@ -17,5 +20,4 @@ export function registerLauncher(orca:OrcaWorkerApi, call=local) {
     } catch {
       if (!signal.aborted) return 'Open a local workspace and try again, or choose Roundtable in the right sidebar under More sidebar tabs.'
     }
-  })
 }

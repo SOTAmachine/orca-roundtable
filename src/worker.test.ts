@@ -1,8 +1,23 @@
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import { mock } from 'node:test'
 import { execute, parseOutput } from './providers.ts'
-import { ids, maxPrompt, maxReply } from './protocol.ts'
+import { apiIds, ids, maxPrompt, maxReply, names } from './protocol.ts'
 import * as main from './worker.ts'
+import { pasteText } from './paste.ts'
+
+test('desktop paste reads only on request and drops cancelled, oversized or failed reads',async()=>{
+  let calls=0
+  const ac=new AbortController()
+  const read=async()=>{calls++;return 'Two lines\r\n🌀'}
+  assert.deepEqual(await pasteText('other',ac.signal,read),{})
+  assert.equal(calls,0)
+  assert.deepEqual(await pasteText('roundtable',ac.signal,read),{text:'Two lines\r\n🌀'})
+  assert.deepEqual(await pasteText('roundtable',ac.signal,async()=>'x'.repeat(16001)),{})
+  assert.deepEqual(await pasteText('roundtable',ac.signal,async()=>{throw Error('private')}),{})
+  assert.deepEqual(await pasteText('roundtable',ac.signal,async()=>{ac.abort();return 'stale'}),{})
+  assert.deepEqual(await pasteText('roundtable',ac.signal,read),{})
+  assert.equal(calls,1)
+})
 
 test('DeepSeek saves verified credentials only with OS protection and forgets them on removal', async () => {
   const host = mockHost({ results: { 'secrets.protection': { status: 'unavailable' } } })
@@ -32,6 +47,17 @@ test('DeepSeek saves verified credentials only with OS protection and forgets th
     network.mock.restore()
     await worker.deactivate()
   }
+})
+
+test('failed removal names the requested API provider', async () => {
+  const host = mockHost({results:{'secrets.delete':()=>{throw Error('storage unavailable')}}})
+  const worker = await mountWorker(main,{host})
+  try {
+    for(const agent of apiIds){
+      const result = await worker.request('room.disconnect',{agent})
+      assert.equal(result.error,'Could not remove the '+names[agent]+' key. Try again.')
+    }
+  } finally { await worker.deactivate() }
 })
 
 test('worker reports detected providers and rejects arbitrary commands or oversized input', async () => {

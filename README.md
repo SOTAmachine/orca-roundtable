@@ -13,7 +13,7 @@ A shared advisory board in Orca’s right sidebar. Invite advisors, choose their
 Use Orca 1.4.291 or later. In Settings → Plugins, search for **Roundtable** in the community catalog or install directly from the GitHub repository with the Orca CLI.
 
 ```powershell
-orca plugin install SOTAmachine/orca-roundtable@v0.1.3 --json
+orca plugin install SOTAmachine/orca-roundtable@v0.1.4 --json
 ```
 
 Review the permissions before approving. Roundtable runs a trusted Node worker with your account’s access to the machine. It can start local AI tools, contact providers, retrieve public pages, and use Orca’s desktop controls during account and chairman setup. It stores meetings and private notes locally and can save API keys in Orca’s protected secret storage. If you open the mobile view, the worker shares the current discussion, notes and plan with a local Orca browser tab. You can also allow that tab to send messages as you. Your provider usage limits and fees apply. No subscription or model access is included.
@@ -34,25 +34,63 @@ orca plugin open sotamachine.roundtable --panel roundtable
 
 1. Open **Roundtable** in the right sidebar. Select **+** for a new meeting. Invite at least two available participants. The first two detected tools are selected by default.
 2. Try “How could a neighborhood run a free repair café with three volunteers?” Type **@** in the opening question or chat to see invited advisors. Keep typing to filter, then click a name or use **↑ / ↓** and **Enter** to insert it. **Esc** dismisses the list. Mentions like “@Claude what would you cut first?” invite that advisor to respond first. Everyone can see the message.
-3. Press **Start meeting** to begin. In chat, **Enter** sends when the mention menu is closed. **Shift+Enter** inserts a line break. Send a message while the group is thinking to cancel pending replies and restart with your new direction. **Stop** ends all pending replies. Already submitted requests can still count toward usage.
+3. Press **Start meeting** to begin. In chat, **Enter** sends when the mention menu is closed. **Shift+Enter** inserts a line break. Send a message while the group is thinking to cancel pending replies and restart with your new direction. **Stop** releases the controls and discards unpublished replies. Already submitted requests can still finish and count toward usage.
 4. Choose **Continue** to invite more discussion or **Summarize** for one recap. Change the lineup when the chat is idle.
-5. Use the download icon to export the transcript. Starting a meeting replaces the active meeting, including pins and notes. Archive it first to keep a local copy. The plugin shares one active meeting across workspaces. Use one panel at a time.
+5. Use the download icon to export the transcript. Roundtable archives the previous discussion, pins and notes locally before starting a replacement meeting. Send or clear your current draft first. If saving the first message fails, the previous meeting stays open and setup keeps your new question for retry.
+
+Roundtable shares one active meeting across workspaces. Use one panel at a time. If two panels try to save the same revision, the first save wins. The other panel warns you and keeps local edits visible. Copy unsaved notes and drafts before reopening Roundtable to load the newer meeting. Transcript exports exclude private notes.
 
 ## Debate and outcomes
 
 **Structured debate** is the initial default. Each eligible advisor receives the same opening question without other answers. When all have finished or failed, Roundtable reveals the batch together. Each respondent tests a different peer’s argument if at least two responded. The automatic chairman then reviews both sets of replies. With N eligible advisors, this takes at most 2N advisor calls plus one automatic review. The panel checks there is enough room in the transcript before starting. Stopping a batch discards its unpublished replies.
 
-**Open chat** shows replies as they arrive. Direct mentions, follow-up messages, retries and **Continue** use the conversational flow. **New topic** lets you choose either format without sending earlier topics to the advisors. A new meeting starts with the last format you selected.
+**Open chat** shows replies as they arrive. Direct mentions, follow-up messages and **Continue** use the conversational flow. **New topic** lets you choose either format without sending earlier topics to the advisors. A new meeting starts with the last format you selected.
+
+Full tools applies to one discussion. An interruption returns to the previous Chat only or Web search setting. If the next message needs an advisor who requires Full tools, Roundtable keeps your draft and leaves the current discussion running. Choose **Stop**, select **Full tools** again and send when ready.
+
+If a recognized advisor is missing from a group mention, Roundtable keeps the draft and asks you to check the invitations before anyone receives it. You can separate mentions with spaces or commas.
+
+When you invite several DeepSeek connections, **@DeepSeek** goes to the DeepSeek API seat if present. If only the two OpenCode connections are present, choose **@DeepSeek (OpenCode)** or **@DeepSeek (OpenCode Go)** from the mention menu. An unavailable connection never hands its mention to another seat.
+
+**Retry** requests a response from the failed advisor only. In a debate, a retried opening stays independent. A retried challenge sees the original opening positions and addresses the same peer. If the advisor has nothing to add, the retry option clears without adding a chat message. Earlier recommendations stay in the transcript until you ask for another review.
+
+Each advisor receives a numbered discussion snapshot. The current question, quoted messages, challenges and chairman guidance refer to entries by number. Each entry appears once per snapshot. Follow-up calls can see earlier context, and **Continue** explicitly tells advisors that no new message arrived. Two posts you deliberately send with the same wording remain separate.
 
 The status menu in Chat and Plan lets you change the outcome. The chair can signal **Decision reached**, **Awaiting your input** or **Research required**. A blocking question takes precedence over a settled recommendation. Older untagged chair replies ending in a question are treated as waiting. A quiet room or failed request does not establish a decision. Replying reopens discussion.
 
-Only you can mark a meeting **Ready for execution** or **Archived**. Neither runs tools or assigns tasks. Archiving makes a separate local snapshot, including private notes, and pauses chat until you change the status. Find saved copies and their exports under **Plan → Archived meetings**. Reopening the active meeting leaves the archived snapshot intact. Private notes stay out of prompts and exports.
+Only you can mark a meeting **Ready for execution** or **Archived**. Neither runs tools or assigns tasks. Archiving makes a separate local snapshot, including private notes, and pauses chat until you change the status. Find saved copies and their exports under **Plan → Meeting history**. Reopening the active meeting leaves the archived snapshot intact. Private notes stay out of prompts and exports.
+
+## Saved boards, project memory and meeting history
+
+1. **New meeting → Saved boards & project memory** saves your lineup, models, model options, format and focus under a name. Applying a board leaves tool access and project selection alone.
+2. **Notes → Project memory** lets you attach up to 1,800 characters of background. **Plan → Remember decision** adds the latest brief to an editable draft. Review it before choosing **Save and use**. Future requests in that meeting can send this background to participating providers and the chairman, including across topic changes. A new meeting starts detached. Use the indicator above the composer to review, detach or delete a project. Detaching cannot recall earlier prompts or replies.
+3. **Meeting history** in the header, setup or Plan searches saved meetings by name, messages and notes. Rename a snapshot, reopen a copy, or place its decision in a new draft for review. Reopening preserves prior usage, detaches project memory and sends no requests.
+4. **Plan** separates recommendations, evidence, objections, unresolved questions and next actions. Blocking questions come first. In open chat the chair looks for repetition and missing evidence and can stop a circular discussion. **Project handoff** builds an editable Markdown draft from the current topic, brief and pins. Copy it or save it locally. No work is assigned or sent to another app.
+5. **Plan → Usage & cost** counts advisor and chairman attempts, including failures. It shows tokens and USD when reported. An optional local USD rate estimates the cost of each unpriced request. Totals can differ from billing or remaining subscription quota. The phone shows only the request count.
+
+If another panel edits or removes a project's background, Roundtable checks the saved text before sending it again. If it has changed, detach the project or reopen Roundtable to review the updated background. Previously sent requests cannot be recalled.
+
+On desktop, highlight part of a reply and right-click **Copy**. For a whole reply, use **Copy message** or its copy icon. Right-click in drafts and notes to cut, copy, paste or select all. Choosing **Paste** asks the local worker for plain text from your system clipboard. It leaves the draft unchanged if the text won't fit. Keyboard shortcuts still work. On phones, use the system selection menu.
+
+On Windows, click the mic in setup or chat. The bar shows the microphone level and elapsed time. You can pause between sentences. Click **✓** to append the transcript to your editable draft, or **×** or Escape to discard it. Recording stops after 90 seconds and still requires confirmation. Nothing sends automatically. Finish or cancel before playing a reply or opening a view that would cover the recording bar. If the transcript won't fit, copy the words you want from the separate text box before starting another recording or leaving the meeting. Roundtable warns you if it cuts a transcript at 4,000 characters. If Windows blocks access, use **Microphone settings** to allow desktop apps, then try again. Use the speaker on a reply to read it aloud or stop playback. On phones, use keyboard dictation.
+
+Dictation uses a local Windows speech recognizer and your default input. On Windows x64 with Node.js and Orca's local English Parakeet model already installed, Roundtable can also transcribe speech through Orca's bundled transcribe-cpp library. It uses a separate local process and passes speech samples through memory. This depends on the installed Orca version and model layout. Windows recognition is the fallback. Roundtable does not download models, store microphone audio or send audio to a cloud service.
+
+### Focus Mode
+
+**Focus Mode** defaults to **Everyone** on desktop and phone. Roundtable asks advisors and the chairman to put the answer first and separate key points with blank lines. Challenges ask for an objection, a reason and a test that could change the advisor’s view. The chat also breaks long, unformatted replies into shorter paragraphs on desktop and phone. Saved transcripts and prompts retain the original wording. Choose **Chair & briefs** to limit this style to the chairman and decision briefs, or **Off** for standard prompts. You can change the setting during a meeting in **People**.
+
+In an existing meeting, send `normal mode` by itself to turn the style off. Send `focus mode` to restore **Everyone**. Roundtable handles these commands locally without adding messages or using advisor quota. The layout changes immediately. New prompt instructions apply to the next round. New meetings start with **Everyone** unless you select a different setting or load a board with a saved preference. The built-in guidance works without installing a skill or granting new permissions.
 
 ## Match participants to Orca
 
 Opening the panel or choosing **Refresh from Orca** in People or New meeting checks the local `agent installed` and `account list` results. A green dot indicates a detected account. An installed CLI with unknown sign-in status can still be invited. Click a signed-out provider to check again. **Open Orca accounts** navigates to **Settings → AI Provider Accounts** using Orca’s local accessibility controls. It stops at the account list. If navigation is unavailable, use the same path manually. Sign in there or in the provider’s CLI for usage-only entries. On return, choose **Check again** if the model picker has not opened. A new connection joins only after you invite it.
 
 The worker uses local CLIs and the selected native Claude or Codex profile directory when Orca provides one. It checks the active Antigravity account against the selected account. If discovery fails, the picker reports it and falls back to local CLI detection. The panel never receives account paths, email addresses or tokens. Orca usage meters are separate from Roundtable credentials. The picker identifies other providers reported by Orca that do not yet have a chat integration.
+
+**Codex on Windows** requires a native CLI that accepts `exec --no-subagents --help` and lists the exact option. Roundtable checks native PATH and npm installations first, then the registered OpenAI Codex desktop package. The check runs in a temporary directory without a prompt. The same executable and selected account are used for replies. This check does not verify sign-in or remaining quota.
+
+If People shows **Check CLI version**, select Codex to see the problem. Update the standalone Codex CLI and choose **Check again**. To pin a particular native installation, launch Orca with `ROUNDTABLE_CODEX_EXE` set to the absolute path of its `codex.exe`. This overrides automatic discovery. An incompatible override blocks Codex until you update, change or remove it. All tool modes keep the read-only sandbox and the subagent restriction.
 
 Antigravity, GitHub Copilot, Kimi and Cursor receive shared text and public page excerpts, without screenshots or independent search. Their CLIs can retain conversations. Antigravity uses [strict per-session settings](https://antigravity.google/docs/cli/reference/) in plan mode. [Copilot](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-programmatic-reference) uses a restricted tool list. [Kimi](https://moonshotai.github.io/kimi-code/en/customization/agents) uses a tool-free profile and the prompt can appear in local process arguments. Cursor Ask can read files, so only **Full tools** includes it, in read-only mode. No provider is automatically installed or signed in.
 
@@ -79,6 +117,8 @@ Roundtable verifies the newly created local bot and its owner Home Chat before l
 
 Use **People → Chairman → Manage** to change automatic guidance, turn the chairman off or turn it back on. To start over, turn it off, reopen Manage and choose **Disconnect**. This leaves the bot and its chats in Orca.
 
+Choose **People → Check connection** to see if the configured chairman’s Home Chat is ready. This check sends no prompt. If the chat was busy before a request could start, you can retry just the chairman once it is idle. If confirmation is delayed, Roundtable checks the original request again without sending another prompt.
+
 - Type **@** and choose the chair to ask a direct question, even with automatic guidance off. For example, **@Atlas which option would you choose?** gets one public reply from Atlas. Tag advisors in the same message to hear their answers before the chair responds. If the chair shares an advisor's name, use **@Chair**. Mentions are highlighted as you type and in the chat.
 - **Ask [name]** invites the chair to identify a trade-off, ask a focused question or call out a settled decision. **Continue** lets the board respond.
 - **Summarize** and **Plan → Create decision brief** ask the chair for the recommendation, strongest objection, uncertainty and next step. Without a chair, the first selected participant summarizes.
@@ -86,20 +126,50 @@ Use **People → Chairman → Manage** to change automatic guidance, turn the ch
 - The chair receives an excerpt of the current topic’s shared text. Roundtable excludes private notes, raw captures and error messages. The bot’s Home Chat and memory can retain meeting content. The bot retains its own permissions. Advisory instructions do not enforce a tool sandbox. Use a dedicated bot and review its permissions before sharing sensitive information.
 - The trusted worker uses the local Orca CLI. The message passed to agent send can be visible in local process arguments. Roundtable checks the exact bot and owner chat, waits for the request receipt and verifies the reply against the current request. Stopping the panel’s wait cannot recall a submitted chat message. If delivery is uncertain, check the Home Chat before sending again.
 
+### Recover a chair conflict
+
+When Codex reports a conversation conflict, check whether the chairman’s Home Chat is open twice. Once it is idle, use **Retry** beside the chairman’s name on desktop or **Retry chair** on a participating phone. Roundtable checks for one idle local Codex chat and sends only the chairman a new request. An open chat retry asks for a closing recommendation. The other advisors’ replies stay in place. Each accepted retry may use quota. Roundtable never closes chats, resets conversations or automatically resends a failed request.
+
 ## Join a meeting on Orca Mobile
 
-1. After the first message, select **Mobile** in Roundtable on desktop. For a read-only view, leave the checkbox off. To participate, choose **Allow replies from this tab**. Select **Open mobile tab**.
+### Start from your phone
+
+Open **Mobile → Enable phone start** once in your desktop workspace. If Orca asks, choose the workspace and select **Enable phone start** again. Roundtable opens **Roundtable · Start** in the background and remembers that workspace. Keep the computer awake with Orca connected. You can leave the Roundtable sidebar closed.
+
+1. Open that workspace on your paired phone. In the session sidebar, choose **Roundtable · Start**. Choose **Mobile** in the browser for the phone layout.
+2. Type a question, invite at least two advisors, and select **Debate** or **Open chat**. Choose **Chat only** or **Web search**. Tap the model beside an invited advisor to search the available choices or keep the desktop setting. Phone starts exclude advisors and models that require Full tools. Model availability depends on your provider account.
+3. Tap **Start meeting**. Roundtable opens the desktop panel if necessary, archives the previous meeting locally and starts the new discussion. Reply in the same tab or tap **@** to address someone.
+4. **Pause** holds replies and waits to start new requests. **Resume** releases them. Requests already sent can still use quota. **Continue** asks for more discussion after a round finishes. Choose **End** and confirm **End and archive** to stop pending replies and save the meeting locally.
+5. Tap **Leave** and confirm to hide the meeting. The same Start tab offers **Rejoin meeting** for the rest of the original two-hour sharing window. Anyone controlling it can rejoin with its existing access. Select **Stop sharing and return to setup** to revoke access and return to the blank form. A replacement meeting or worker restart also ends the share.
+
+This setting is off by default. Anyone controlling the Start tab can start meetings, send messages as you, use your connected accounts and quota, read notes in the new meeting and end it. The form hides previous meetings. A running discussion, another shared tab, unsent desktop draft or failed archive can prevent a new start. After startup the worker tries to reopen the form in the saved workspace. Use **Mobile → Turn off** to disconnect the Start tab and forget its workspace.
+
+After a brief interruption, keep the same tab open. The Start tab can reconnect for up to 90 seconds while the worker is running. A reload can lose unsent text. An invitation from desktop preserves your pending setup draft and model choices in the same tab.
+
+Roundtable never automatically resends your message. If the phone says desktop didn’t receive it, tap **Send** to retry the unchanged draft. If delivery is uncertain, check the chat first. Late confirmations leave newer drafts intact. If the tab was closed or recovery expires, use **Mobile → Reopen Start tab** on desktop. An offline computer cannot serve a new meeting.
+
+### Share an existing desktop meeting
+
+An enabled **Roundtable · Start** tab can also receive the current meeting. Under **Mobile**, choose whether to allow replies and controls, then choose **Share in Start tab**. The tab stays read-only if you leave the checkbox off. This shares the current meeting including notes. It does not expose the meeting library. Keep the desktop panel open to participate. The separate mobile tab below also works without enabling phone start.
+
+1. After the first message, select **Mobile** in Roundtable on desktop. For a read-only view, leave the checkbox off. To participate, choose **Allow replies and meeting controls**. Select **Open mobile tab**.
 2. On a [paired phone](https://github.com/stablyai/orca/blob/main/docs/site/content/docs/mobile.mdx), open the same workspace. In the session sidebar, select the **Roundtable · Mobile** browser tab. Choose **Mobile** for the phone layout. Keep the desktop connected and the Roundtable panel open.
 3. In **Chat**, type a message and tap **Send**. Tap **@** or type it to choose an advisor or the chairman. Messages appear as **You** in the desktop meeting and can interrupt pending replies. They use the desktop’s **Chat only** or **Web search** setting. Switch out of **Full tools** on desktop before replying. **Notes**, pins and **Plan** are read-only.
 4. Choose **Stop sharing** in the desktop panel or close the browser tab. Opening a new meeting or restarting the worker also ends the view. To reconnect after refreshing the tab, open a fresh mobile tab from Roundtable.
 
-Sharing is off by default. Anyone who can view the paired browser tab can read this meeting, including private notes and earlier topics in the same meeting. If you allow replies, anyone controlling that tab can send as you and use your provider quota. To change modes, stop sharing and open a new tab.
+Sharing is off by default. Anyone who can view the paired browser tab can read this meeting, including private notes and earlier topics in the same meeting. If you allow replies, anyone controlling that tab can send as you and use your provider quota. This also allows pausing, resuming, continuing and ending the meeting. To change modes, stop sharing and open a new tab.
 
 The worker serves one tab on a temporary desktop loopback address for up to two hours. The tab claims a single-use connection within 90 seconds. Reply permission lasts only for that connection. No public URL or LAN listener is created.
 
 ### iPhone Duo and resizable windows
 
-Keep the same Orca browser tab open when folding or rotating the phone. The layout follows the space Orca gives the page. On the cover display and in narrow windows, choose **Chat**, **Notes** or **Plan**. At 600 × 441 CSS pixels or larger, the discussion stays on the left while you switch between **Notes** and **Plan** on the right. Each side scrolls independently. Tap **Latest** to follow new messages again after scrolling up.
+Keep the same Orca browser tab open when folding or rotating. The setup form fills the pane. **Aa → Auto** adapts text and controls to the streamed page. Choose **Compact** for more room or **Large** for bigger controls. These settings last until the page reloads. Orca controls the outer margins of the streamed tab.
+
+On the cover display choose **Chat**, **Notes** or **Plan**. With at least 620 × 390 layout pixels after scaling, **Notes** and **Plan** open beside the chat. Choose **Chat** to use the entire width. Each side scrolls independently. Resizing preserves your draft and reading position. Tap the new message count or **Latest** to catch up.
+
+Tap a speaker’s name in a joined chat to add an @mention to your draft. Tap a reply reference or **View in chat** in Notes or Plan to find the original message.
+
+**Delivered** means desktop confirmed your message. The phone can also receive confirmation through the live discussion if the send response stalls. If desktop reports a save failure, your draft stays available for retry. Retrying an unchanged draft reuses its send ID while this share remains open. Check the chat before editing an uncertain message or sending it again after reloading.
 
 ## Grok and DeepSeek
 
@@ -126,7 +196,7 @@ Roundtable starts an installed Edge or Chrome browser with a fresh temporary pro
 
 The worker releases its image cache after discussion, with an expiry for abandoned requests. Codex gets temporary JPEG files, Grok gets a temporary JSON file, Claude and Gemini get inline images and [DeepSeek Flash](https://api-docs.deepseek.com/guides/vision/) uses image inputs on the chat completions endpoint. Gemini requires plan mode and an image-capable ACP session. Roundtable removes temporary inputs after use and keeps the images out of meeting storage and exports. As with ordinary messages, provider logs and usage policies apply.
 
-Click **New topic** above the composer, then send a message. You can also start with “New topic” or “/topic”. Prior messages stay visible in the transcript. The new subject gets its own model context, plan, and brief. All pins remain in Notes. A fresh audit or review request containing an HTTPS URL starts a topic automatically unless it looks like a comparison or follow-up. Use Reply to preserve context.
+Click **New topic** above the composer, then send a message. You can also start with “New topic” or “/topic”, including after mentions like `@Codex @Claude /topic Plan a book swap`. Prior messages stay visible in the transcript. The new subject gets its own model context, plan, and brief. All pins remain in Notes. A fresh audit or review request containing an HTTPS URL starts a topic automatically unless it looks like a comparison or follow-up. Use Reply to preserve context.
 
 ## Working with a meeting
 
@@ -157,7 +227,8 @@ orca plugin dev unload . --json
 - The Node worker runs with the OS user's permissions. The plugin requests `storage:own` for the current meeting, notes and preferences. This storage is not a secret vault. The selected CLIs use their own credentials, providers, usage allowances and data policies. Their own logs and history can persist after a meeting is cleared.
 - Selecting a new participant shares the original topic and recent discussion with it on its next request. Use content suitable for all participants. In Web search and Chat only, Codex disables shell and apps and ignores user settings, Claude uses restricted mode with an explicit tool list, Gemini loads a per-process policy in plan mode and Grok limits built-in tools. These settings do not guarantee complete isolation.
 - Each message or **Continue** starts a discussion. Advisors can respond concurrently and pass when they have nothing new. New replies that arrive while an advisor is busy are combined for its next request. Without an automatic chairman, the discussion stops when resolved or quiet. Use **Stop** to interrupt. Requests, including passes and failures, can count toward usage.
-- In open chat a safeguard limits runaway discussions to twice the number of eligible advisors plus two for an automatic chairman, with a minimum ceiling of six and a usual maximum of twelve requests, including chair reviews. Larger boards allow enough requests for each eligible opening plus three for chair reviews and a follow-up when automatic guidance is active. Discussion can finish much earlier. Near the 60-message storage limit there may be insufficient space for follow-ups or a chairman review.
+- In open chat a safeguard limits runaway discussions to twice the number of eligible advisors plus two for an automatic chairman, with a minimum ceiling of six and a usual maximum of twelve requests, including chair reviews. Larger boards allow enough requests for each invited opening plus three for chair reviews and a follow-up when automatic guidance is active. Discussion can finish much earlier.
+- Near the 60-message storage limit there may be insufficient space for follow-ups or a chairman review. If the room cannot fit a reply from everyone you tagged, Roundtable keeps your draft and asks you to choose fewer names or start a new meeting.
 - There are up to 60 messages per meeting. Host messages are limited to 2,000 characters, replies to 4,000, and each prompt to 24,000. Earlier messages may fall out of context. Export keeps the entire displayed discussion.
 - Each request times out after 105 seconds. A failing speaker is skipped for the remainder of that run. After the discussion pauses, **Retry Gemini** (or the relevant name) sends just one request to that participant with the current discussion. Other participants are not called. An interrupted request might already have counted toward usage, so retries are manual.
 - Saving files in a loaded development folder can interrupt a meeting. Make edits while the panel is idle. After a reload, completed messages remain and requests do not resume automatically.
@@ -170,7 +241,11 @@ orca plugin test . --json
 orca plugin check . --json
 ```
 
-The offline tests use scripted replies and local Node stand-ins. They never call a model. With the development dependencies in package.json available, run `npm run typecheck` as well. Orca's check command does not render HTML panels. To verify a loaded panel without sending a prompt, run the following.
+Run **`npm run qa`** before releasing. It checks the manifest, plugin, TypeScript, every Orca test file, the scenario matrix and a complete desktop and phone meeting in headless Chromium. All groups run even if one fails. Missing checks, skipped tests and failures return a nonzero exit code. The tests use simulated replies and local fixtures without sending model prompts.
+
+The full run needs the Orca CLI, generated Orca types, Node with built-in TypeScript stripping (tested on Node 26), the development dependencies in package.json and Playwright Chromium. Set `ROUNDTABLE_CHROMIUM` to an existing Chromium executable to use that browser instead. Playwright is only used during development.
+
+To verify a loaded panel without sending a prompt, run the following.
 
 ```powershell
 orca plugin dev request . room.roster --json

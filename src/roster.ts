@@ -3,9 +3,10 @@ import { local } from './chair.ts'
 import { apiIds, ids, cliIds, freeDeepSeek, type ApiAgent, type Agent, type CliAgent, type Roster } from './protocol.ts'
 import { applyLogins, openCodeAccounts } from './accounts.ts'
 import { locate } from './providers.ts'
+import { resolveCodex, type Selection } from './windowsCodex.ts'
 
 // Account identifiers, paths and usage details must never cross the panel bridge.
-export type Directory = { roster:Roster; homes:Partial<Record<'codex'|'claude',string>> }
+export type Directory = { roster:Roster; homes:Partial<Record<'codex'|'claude',string>>; codex?:Extract<Selection,{file:string}> }
 type Connected = boolean | readonly ApiAgent[]
 export function directory(installed:any, accounts:any, connected:Connected,
   present:(id:CliAgent)=>boolean = id=>!!locate(id)): Directory {
@@ -77,13 +78,22 @@ export function directory(installed:any, accounts:any, connected:Connected,
 }
 
 export async function discover(connected:Connected, signal:AbortSignal, call = local, list=openCodeAccounts,
-  present?: (id:CliAgent)=>boolean) {
-  const [agents,accounts] = await Promise.all([
+  present?: (id:CliAgent)=>boolean,
+  resolve:((signal:AbortSignal)=>Promise<Selection>)|undefined=process.platform==='win32' && !present ? resolveCodex : undefined) {
+  const [agents,accounts,choice] = await Promise.all([
     call(['agent','installed'],signal).catch(()=>null),
-    call(['account','list'],signal).catch(()=>null)
+    call(['account','list'],signal).catch(()=>null),
+    resolve?.(signal)
   ])
-  const result = directory(agents,accounts,connected,present)
+  const result = directory(agents,accounts,connected,id=>id==='codex' && resolve ? !!choice : present?present(id):!!locate(id))
   const {roster} = result
+  if(choice && roster.states.codex!=='missing'){
+    if('file' in choice) result.codex=choice
+    else if(roster.states.codex!=='profile'){
+      roster.states.codex='incompatible'
+      roster.codexIssue=choice.issue
+    }
+  }
   if (roster.synced && ['ready','local'].includes(roster.states.opencode)) {
     const [logins, catalog] = await Promise.all([
       apiIds.some(id=>roster.states[id]==='connect') ? list(signal).catch(()=>[]) : [],

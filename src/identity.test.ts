@@ -1,7 +1,7 @@
 import { assert, test } from 'orca/testing'
 import { chatIdentity, chatName, speaker, needsFull, freeDeepSeek, type Agent, type Turn } from './protocol.ts'
 import { freeLimit, restrictedAdvisor } from './providers.ts'
-import { addressed, chairDiscussion, discuss, restore, transcript } from './meeting.ts'
+import { addressed, chairDiscussion, discuss, resolveTargets, restore, transcript } from './meeting.ts'
 import { brief } from './brief.ts'
 
 const model = 'opencode/deepseek-v4.1-flash-free'
@@ -44,6 +44,41 @@ test('chat labels distinguish two DeepSeek connections and preserve original han
   assert.equal(chatIdentity('opencode','opencode/not-deepseek'),'opencode')
   assert.equal(chatIdentity('opencodego','deepseek-v4-pro'),'deepseek')
   assert.equal(chatIdentity('codex',model),'codex')
+})
+
+test('a bare DeepSeek mention cannot spend quota on two connections or follow a replaced model',()=>{
+  const seats:Agent[]=['opencode','opencodego','claude']
+  const models={opencode:model,opencodego:''}
+  assert.equal(resolveTargets('@DeepSeek thoughts?',seats,models).issue,'ambiguous')
+  assert.deepEqual(addressed('@DeepSeek (OpenCode)',seats,models),['opencode'])
+  assert.deepEqual(addressed('@DeepSeek (OpenCode Go)',seats,models),['opencodego'])
+  assert.deepEqual(addressed('@DeepSeek (OpenCode),@DeepSeek (OpenCode Go)',seats,models),seats.slice(0,2))
+  assert.deepEqual(addressed('@DeepSeek',[...seats,'deepseek'],models),['deepseek'])
+  assert.equal(resolveTargets('@DeepSeek (OpenCode Go)',seats,{...models,opencodego:'glm-5.3'}).issue,'missing')
+})
+
+test('a missing or restricted co-mention keeps the entire request out of advisor and chair calls',async()=>{
+  const seats:Agent[]=['codex','claude','opencode']
+  const chair={id:'chair',name:'Atlas',agent:'codex'}
+  for(const text of ['@Claude,@Grok help','@Atlas @Gemini review','@Codex @OpenCode review']){
+    const room=restore({people:seats,chairId:chair.id,autoChair:true,messages:[{by:'you',text}]},seats)
+    let calls=0
+    await discuss(room,{people:seats,chair,summary:false},new AbortController().signal,
+      async()=>{calls++;return {text:'[[pass]]'}},()=>{},async()=>{calls++;return {name:'Atlas',text:'Done'}})
+    assert.equal(calls,0)
+    assert.equal(room.messages.length,1)
+  }
+})
+
+test('a failed direct connection does not redirect peer mentions to a different DeepSeek seat',async()=>{
+  const seats:Agent[]=['deepseek','codex','opencode']
+  const room=restore({people:seats,models:{opencode:model},messages:[{by:'you',text:'@DeepSeek @Codex advise'}]},seats)
+  const calls:Agent[]=[]
+  await discuss(room,{people:seats,summary:false},new AbortController().signal,async turn=>{
+    calls.push(turn.agent)
+    return turn.agent==='deepseek'?{error:'Unavailable'}:{text:'@DeepSeek is there another option?'}
+  },()=>{})
+  assert.deepEqual(calls,['deepseek','codex'])
 })
 
 test('other OpenCode models keep their Full tools requirement and DeepSeek byline',async()=>{

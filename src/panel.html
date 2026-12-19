@@ -8,6 +8,9 @@
 </head>
 <body>
   <svg width="0" height="0" class="defs" aria-hidden="true">
+    <symbol id="copyIcon" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></symbol>
+    <symbol id="voiceIcon" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></symbol>
+    <symbol id="audioIcon" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></symbol>
     <defs>
       <symbol id="codex" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16"/></symbol>
       <symbol id="claude" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M7 3.34l10 17.32M3.34 7l17.32 10M3.34 17 20.66 7M7 20.66 17 3.34"/></symbol>
@@ -54,6 +57,7 @@
     <div class="mast">
       <div class="brand"><svg><use href="#roundtable"/></svg>Roundtable</div>
       <span id="title"></span>
+      <button id="history" aria-label="Meeting history" title="Meeting history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/></svg></button>
       <button id="find" aria-label="Find in chat" title="Find in chat" aria-expanded="false" aria-controls="findBar"><svg><use href="#searchIcon"/></svg></button>
       <button id="phone" title="Mobile view" aria-label="Mobile view" aria-expanded="false" aria-controls="mobileBar" disabled><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4"/></svg><span>Mobile</span></button>
       <button id="save" title="Export transcript" aria-label="Export transcript" disabled><svg><use href="#down"/></svg></button>
@@ -61,11 +65,20 @@
     </div>
     <div id="mobileBar" hidden>
       <div class="row"><strong id="mobileHeading">Follow on your phone</strong><button id="hideMobile" aria-label="Hide mobile instructions"><svg><use href="#cross"/></svg></button></div>
+      <section id="phoneSetup">
+        <strong>Start meetings from your phone</strong>
+        <p id="phoneInfo" role="status"></p>
+        <select id="phoneWorkspace" aria-label="Start tab workspace" hidden></select>
+        <button id="enablePhone" class="primary" disabled>Enable phone start</button>
+        <button id="disablePhone" hidden>Turn off</button>
+      </section>
+      <strong>Share the current meeting</strong>
       <p id="mobileEmpty" hidden>Send the first message to enable sharing.</p>
-      <p>After opening the tab here, go to the same workspace on your paired phone. Open the session sidebar, select <strong>Roundtable · Mobile</strong> and tap <strong>Mobile</strong> in the browser.</p>
-      <label id="mobileChoice"><input type="checkbox" id="mobileReply" autocomplete="off">Allow replies from this tab</label>
+      <p>On your paired phone, open this workspace’s session sidebar. Choose <strong>Roundtable · Start</strong> to rejoin a shared meeting or <strong>Roundtable · Mobile</strong> for a separate view.</p>
+      <label id="mobileChoice"><input type="checkbox" id="mobileReply" autocomplete="off">Allow replies and meeting controls</label>
       <p id="mobileInfo" role="status"></p>
       <button class="primary" id="mobileToggle" disabled>Open mobile tab</button>
+      <button id="offerPhone" hidden>Share in Start tab</button>
     </div>
     <nav aria-label="Meeting">
       <button id="chatTab" aria-pressed="true" title="Back to chat"><svg><use href="#chatIcon"/></svg>Chat</button>
@@ -104,14 +117,17 @@
             <button id="recap"><svg><use href="#sparkIcon"/></svg>Summarize</button>
             <button id="newTopic" aria-pressed="false" title="Start the next message without previous context"><svg><use href="#plus"/></svg>New topic</button>
           </div>
+          <button id="resume" hidden>Resume</button>
           <button id="stop" hidden>■ Stop</button>
         </div>
         <form id="composer">
+          <button type="button" class="fine" id="sharedProject" hidden></button>
           <div class="row" id="topicBar" hidden>Start fresh
             <select id="topicFormat" aria-label="New topic format"><option value="debate">Structured debate</option><option value="chat">Open chat</option></select>
             <button type="button" id="cancelTopic" aria-label="Cancel new topic">×</button>
           </div>
           <div id="replyBar" hidden><span id="replyLabel"></span><button type="button" id="cancelReply" aria-label="Cancel reply">×</button></div>
+          <div id="topicVoice" class="dictation" role="status" hidden></div>
           <div id="topicMentions" class="mentions" role="listbox" aria-label="Mention an advisor" hidden></div>
           <div class="mentionField">
             <div class="highlights" aria-hidden="true"></div>
@@ -123,9 +139,11 @@
               <option value="chat">Chat only</option><option value="web" selected>Web search</option><option value="full">Full tools</option>
             </select></label>
             <span class="shared" title="Messages and mentions are shared with the room"><svg><use href="#peopleIcon"/></svg>Visible to the room</span>
+            <button type="button" id="dictate" class="mic" aria-label="Dictate a message" title="Dictate a message" aria-pressed="false"><svg><use href="#voiceIcon"/></svg></button>
             <button class="primary" id="send" aria-label="Send to room" title="Send to room" disabled><svg><use href="#arrow"/></svg></button>
           </div>
         </form>
+        <p id="recipientWarning" class="fine" role="alert" hidden>Advisor unavailable. Choose a recipient or invite them again in People.</p>
         <p id="privacy"></p>
       </footer>
     </section>
@@ -134,7 +152,10 @@
       <section id="notesPane" hidden>
         <label for="notes"><svg><use href="#lockIcon"/></svg>Private notes</label>
         <textarea id="notes" rows="7" maxlength="10000" placeholder="Jot down decisions or open questions…"></textarea>
-        <p class="fine">Saved locally. Only you see these notes.</p>
+        <p class="fine">Kept out of advisor prompts. Visible in shared mobile views.</p>
+        <h3>Project memory</h3>
+        <button id="editProject">Choose or create a project</button>
+        <p class="fine" id="projectHint"></p>
         <h3><svg><use href="#pin"/></svg>Pinned messages</h3><div id="pins"></div>
       </section>
       <section id="planPane" hidden>
@@ -143,16 +164,30 @@
           <button id="brief" title="Export brief as Markdown"><svg><use href="#down"/></svg>Export brief</button>
         </div>
         <div id="planLead"></div>
+        <div class="row planActions"><button id="handoff">Project handoff</button><button id="remember">Remember decision</button></div>
         <button class="primary" id="createPlan"><svg><use href="#sparkIcon"/></svg><span id="planAction">Get recommendation</span></button>
+        <details class="planGroup" id="usagePanel"><summary>Usage &amp; cost</summary>
+          <div id="usageRows"></div>
+          <label for="unitCost">Estimated USD per unpriced request</label>
+          <div class="row"><input id="unitCost" type="number" min="0" step="any" placeholder="Optional"><button id="saveRate">Apply</button></div>
+          <p class="fine">Per meeting, including retries and passes. Failed requests may still count. Costs and tokens appear when reported. Estimates use your local rate and may differ from your bill.</p>
+        </details>
         <div id="plan"></div>
-        <details id="archives"><summary>Archived meetings</summary><div id="archiveList"></div></details>
+        <button id="archives">Meeting history</button>
         <p class="fine">Saved locally. Changing status never assigns work or runs tools.</p>
       </section>
       <section id="peoplePane" hidden>
         <div class="chairSettings">
           <h3 class="row"><svg><use href="#logo"/></svg><span id="chairTitle">Chairman</span><button id="manageChair">Set up</button></h3>
           <p class="fine" id="chairHint"></p>
+          <button id="checkChair" hidden title="Verify the Home Chat without sending a prompt">Check connection</button>
+          <p class="fine" id="chairHealth" role="status"></p>
         </div>
+        <div class="row formatRow">
+          <label for="meetingFocus">Focus Mode</label>
+          <select id="meetingFocus" aria-describedby="focusHint"></select>
+        </div>
+        <p class="fine" id="focusHint">Lead with the answer, keep key objections and give one practical next step.</p>
         <h3 class="row"><span id="peopleLabel">Advisors</span><button id="syncPeople">Refresh from Orca</button></h3>
         <p class="fine pickerHint">Choose an advisor to change their model or invitation.</p>
         <div id="people" class="picker"></div>
@@ -196,7 +231,8 @@
         <p>Invite at least two advisors, ask a question and compare their answers.</p>
         <div class="launchTips">
           <p><svg><use href="#roundtable"/></svg><span>Come back anytime with <strong>Open Roundtable</strong> in the bottom bar or command palette.</span></p>
-          <p><svg><use href="#chatIcon"/></svg><span>Choose <strong>Mobile</strong> to follow or join a meeting on your paired phone.</span></p>
+          <p><svg><use href="#chatIcon"/></svg><span>Choose <strong>Set up mobile</strong> on the next screen to start and rejoin meetings from a paired phone.</span></p>
+          <p><svg><use href="#notesIcon"/></svg><span>Find saved decisions or reopen a discussion in <strong>Meeting history</strong>.</span></p>
         </div>
         <h3>Would you like a chairman?</h3>
         <p>A dedicated Orca bot can keep the debate focused and bring you a recommendation.</p>
@@ -232,21 +268,69 @@
       </div>
     </form>
   </dialog>
+  <dialog id="projectDialog" aria-labelledby="projectHeading">
+    <div class="row"><h2 id="projectHeading">Project memory</h2><button id="closeProject" aria-label="Close project"><svg><use href="#cross"/></svg></button></div>
+    <label for="projects">Local project</label><select id="projects"></select>
+    <label for="projectName">Name</label><input id="projectName" maxlength="60" placeholder="Project name">
+    <label for="context">Shared background</label><textarea rows="7" id="context" maxlength="1800" placeholder="Decisions, constraints and open questions to carry forward…"></textarea>
+    <button id="appendDecision">Add latest brief to draft</button>
+    <p class="fine">Save and use shares this background with advisors and the chair on future requests in this meeting. New meetings start detached. Private notes are never added automatically.</p>
+    <p role="status" id="projectStatus"></p>
+    <div class="row"><button id="forgetProject">Delete project</button><button id="detach">Detach</button><button class="primary" id="useProject">Save and use</button></div>
+  </dialog>
+  <dialog id="handoffDialog" aria-labelledby="handoffHeading">
+    <div class="row"><h2 id="handoffHeading">Project handoff</h2><button id="closeHandoff" aria-label="Close handoff"><svg><use href="#cross"/></svg></button></div>
+    <textarea id="handoffDraft" rows="15" aria-label="Editable Markdown handoff"></textarea>
+    <p class="fine" id="handoffStatus" role="status">Review the decision, pins and checklist. Export saves a local Markdown file. No task is assigned or sent.</p>
+    <div class="end"><button id="copyHandoff">Copy</button><button class="primary" id="exportHandoff">Save Markdown</button></div>
+  </dialog>
+  <dialog id="historyDialog" aria-labelledby="historyTitle">
+    <div class="row"><h2 id="historyTitle">Meeting history</h2><button id="closeHistory" aria-label="Close history"><svg><use href="#cross"/></svg></button></div>
+    <div id="currentTitle" class="row"><label for="meetingName">Current meeting</label><button id="saveName">Rename</button>
+      <input id="meetingName" maxlength="90" autocomplete="off">
+    </div>
+    <input type="search" id="historySearch" aria-label="Search history" placeholder="Search names, chat and private notes…" autocomplete="off">
+    <p id="historyInfo" class="fine" role="status"></p>
+    <div id="archiveList"></div>
+  </dialog>
+  <template id="recorder">
+    <button class="discard" type="button" aria-label="Cancel dictation" title="Discard (Esc)"><svg aria-hidden="true"><use href="#cross"/></svg></button>
+    <span class="levels" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+    <span class="voiceState">Starting…</span>
+    <span class="elapsed" aria-live="off">0:00</span>
+    <button class="accept" type="button" aria-label="Finish dictation" title="Add to draft"><svg aria-hidden="true"><use href="#check"/></svg></button>
+  </template>
   <dialog id="setup" aria-labelledby="setupHeading">
     <form id="launch">
       <div class="row"><h2 id="setupHeading"><svg><use href="#roundtable"/></svg>New meeting</h2><button type="button" id="back" aria-label="Cancel new meeting"><svg><use href="#cross"/></svg></button></div>
-      <label for="question">What should the room decide?</label>
+      <div class="row setupLinks"><button type="button" id="setupHistory">Meeting history</button><button type="button" id="setupPhone">Set up mobile</button></div>
+      <div class="row"><label for="question">What should the room decide?</label><button type="button" id="dictateQuestion" class="mic" title="Dictate a question" aria-label="Dictate a question" aria-pressed="false"><svg><use href="#voiceIcon"/></svg></button></div>
+      <div id="questionVoice" class="dictation" role="status" hidden></div>
       <div class="questionBox mentionField">
         <div class="highlights" aria-hidden="true"></div>
         <textarea id="question" rows="3" maxlength="2000" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="questionMentions" required placeholder="Bring a question or ask the room to research a topic…"></textarea>
         <div id="questionMentions" class="mentions" role="listbox" aria-label="Mention an advisor" hidden></div>
       </div>
       <p class="fine" id="newChairHint" hidden></p>
+      <details id="presets" class="planGroup">
+        <summary>Saved boards &amp; project memory</summary>
+        <label for="boardChoice">Advisory board</label>
+        <div class="row"><select id="boardChoice"></select><button type="button" id="applyBoard">Load</button><button type="button" id="forgetBoard">Delete</button></div>
+        <div class="row"><input id="boardName" aria-label="Board name" maxlength="60" placeholder="Name this lineup"><button id="saveBoard" type="button">Save board</button></div>
+        <p class="fine" id="boardStatus" role="status">Saves advisors, models, format and focus. Tool access stays separate.</p>
+        <button type="button" id="newProject">Choose or create a project</button>
+      </details>
+      <p class="fine" id="draftProject" hidden></p>
       <div class="row formatRow">
         <label for="newFormat">Meeting format</label>
         <select id="newFormat"><option value="debate">Structured debate</option><option value="chat">Open chat</option></select>
       </div>
       <p class="fine" id="formatHint"></p>
+      <div class="row formatRow">
+        <label for="newFocus">Focus Mode</label>
+        <select id="newFocus" aria-describedby="newFocusHint"></select>
+      </div>
+      <p class="fine" id="newFocusHint">Answer first, key objections and one practical next step.</p>
       <h3 class="row"><span id="inviteLabel">Advisors</span><button type="button" id="syncInvite">Refresh from Orca</button></h3>
       <p class="fine pickerHint">Select an advisor to choose a model.</p>
       <div class="picker" id="invite"></div>
@@ -259,7 +343,7 @@
         </select>
       </div>
       <p class="fine" id="startHint"></p>
-      <p id="replace" class="fine" hidden>Starting replaces your current chat, pins and notes. <button type="button" id="saveOld">Export chat first</button></p>
+      <p id="replace" class="fine" hidden>Starting archives the current chat, pins and notes on this computer. <button type="button" id="saveOld">Export chat first</button></p>
       <div class="end"><button id="start" class="primary" disabled>Start meeting →</button></div>
     </form>
   </dialog>

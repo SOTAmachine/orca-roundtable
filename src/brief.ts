@@ -1,8 +1,9 @@
-import { speaker } from './protocol.ts'
+import { speaker, type Message } from './protocol.ts'
 import { topicMessages, type Room } from './meeting.ts'
 import { meetingState, states } from './outcomes.ts'
 
 export function title(room: Room) {
+  if(room.name) return room.name
   const first = topicMessages(room.messages)[0]?.text.replace(/\s+/g, ' ').trim()
   return !first ? 'New meeting' : first.length > 58 ? first.slice(0, 57) + '…' : first
 }
@@ -15,7 +16,7 @@ export function recommendation(room: Room) {
 export function decisionSections(text:string) {
   const sections:{label:string;text:string}[] = []
   for (const line of text.split('\n')) {
-    const match = /^\s*(?:[-*#]+\s*)?(recommendation|evidence|disagreement|next step|uncertainty|research required|open question)\**\s*[:–—]\**\s*(.*)$/i.exec(line)
+    const match = /^\s*(?:[-*#]+\s*)?(recommendation|(?:supporting )?evidence|disagreements?|next (?:step|action)s?|uncertainty|research required|(?:open|unresolved) questions?)\**\s*[:–—-]\**\s*(.*)$/i.exec(line)
     if (match) sections.push({label:match[1],text:match[2]})
     else if (!sections.length) sections.push({label:'',text:line})
     else sections[sections.length-1].text += '\n'+line
@@ -25,7 +26,45 @@ export function decisionSections(text:string) {
 
 export function planResult(room:Room) {
   const latest = room.messages.at(-1)
-  return latest?.by==='chair' && meetingState(room)==='waiting' && !latest.error ? latest : recommendation(room)
+  // A legacy chair question can lack an outcome tag. Archiving the meeting
+  // changes its status, but should not hide or reclassify that question.
+  if(latest?.by==='chair' && !latest.error &&
+    (room.state==='waiting' || meetingState({messages:room.messages})==='waiting')) return latest
+  return recommendation(room)
+}
+
+export function planSections(result:Message) {
+  const sections=decisionSections(result.text)
+  const outcome=meetingState({messages:[result]})
+  const blocked=outcome==='waiting' || outcome==='research'
+  const labels=['Recommendation','Supporting evidence','Disagreements','Unresolved questions','Next action']
+  const fields=labels.map(()=>[] as string[])
+  for(const part of sections){
+    const key=part.label.toLowerCase()
+    const index=key.includes('evidence')?1:key.startsWith('disagreement')?2:key.startsWith('next')?4:
+      key==='recommendation'?0:(key || blocked)?3:0
+    fields[index].push(part.text)
+  }
+  const missing=[blocked?'Pending input or research.':'No explicit recommendation recorded.',
+    'No separate evidence supplied.','No separate objection recorded.','No open question recorded.',
+    'No next action recorded.']
+  return (blocked?[3,0,1,2,4]:[0,1,2,3,4]).map(i=>({label:labels[i],text:fields[i].join('\n')||missing[i],missing:!fields[i].length}))
+}
+
+export function handoff(room:Room,project?:string) {
+  const result=planResult(room)
+  const state=meetingState(room)
+  const topic=topicMessages(room.messages)
+  const outdated=result && topic.at(-1)!==result
+  const parts=['# '+title(room)+' · Project handoff',project?'Project · '+project:'',
+    'Status · '+states[state],outdated?'Earlier brief. Review newer messages before acting.':'',
+    '## Goal',topic[0]?.text??'Define the goal.']
+  if(result) for(const section of planSections(result)) parts.push('## '+section.label,section.text)
+  else parts.push('## Decision pending','Record the recommendation, unresolved questions and next action before assigning work.')
+  const pinned=topic.filter(m=>room.pins.includes(room.messages.indexOf(m)) && !m.error && m!==result)
+  if(pinned.length) parts.push('## Pinned context',...pinned.map(m=>speaker(m)+' — '+m.text))
+  parts.push('## Delivery checklist','- [ ] Confirm scope and resolve outstanding questions.\n- [ ] Owner — Unassigned\n- [ ] Due date — To agree\n- [ ] Acceptance criteria — Define the check for success.')
+  return parts.filter(Boolean).join('\n\n')
 }
 
 export function matchingMessages(messages:Room['messages'], query:string) {
@@ -48,8 +87,14 @@ export function brief(room: Room) {
   const result = planResult(room)
   const state = meetingState(room)
   const parts = ['# ' + title(room), states[state], topicMessages(room.messages)[0]?.text ?? '']
-  if (result) parts.push('## '+(room.messages.at(-1)!==result ? 'Earlier brief' :
-    state==='waiting' || state==='research' ? states[state] : 'Recommendation')+' · ' + speaker(result), result.text)
+  if (result) {
+    const outcome=meetingState({messages:[result]})
+    const label=room.messages.at(-1)!==result ? 'Earlier brief' :
+      state==='waiting' || state==='research' ? states[state] :
+      outcome==='waiting' || outcome==='research' ? 'Chair review' : 'Recommendation'
+    parts.push('## '+label+' · ' + speaker(result),
+      ...planSections(result).map(section=>'### '+section.label+'\n\n'+section.text))
+  }
   parts.push('## Perspectives', ...perspectives(room).map(m => '**' + speaker(m) + '** — ' + m.text))
   const challenges = topicMessages(room.messages).filter(m=>m.phase==='challenge' && !m.error)
   if (challenges.length) parts.push('## Challenges',...challenges.map(m=>'**'+speaker(m)+'** — '+m.text))

@@ -1,5 +1,6 @@
 import { execFile, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { meter } from './usage.ts'
 import { promisify } from 'node:util'
 import { accessSync, constants, lstatSync, mkdtempSync, readdirSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { geminiConversation, visualInput } from './vision.ts'
@@ -101,8 +102,12 @@ export function openCodeExecutable(dir:string, platform:string, exists=executabl
 }
 
 // Resolve known binaries without feeding prompt text to a shell or npm's .cmd shims.
-export function locate(id: Agent, access: Access = 'chat', model = '', settings?:Tuning): Command | undefined {
+export function locate(id: Agent, access: Access = 'chat', model = '', settings?:Tuning, verifiedCodex?:string): Command | undefined {
   const args = flags(id, access, model, settings)
+  if(id==='codex'){
+    if(verifiedCodex) return {file:verifiedCodex,args,events:true}
+    if(windows) return // Windows requires the worker's checked native executable.
+  }
   if (id === 'cursor' || id === 'kimi') {
     const managed = managedRuntime(id,args)
     if (managed) return managed
@@ -120,7 +125,6 @@ export function locate(id: Agent, access: Access = 'chat', model = '', settings?
     dirs.push('/opt/homebrew/bin', '/usr/local/bin')
   }
   const platform = process.arch === 'arm64' ? 'arm64' : 'x64'
-  const triple = platform === 'arm64' ? 'aarch64-pc-windows-msvc' : 'x86_64-pc-windows-msvc'
   for (const dir of new Set(dirs)) {
     const binary = id==='glm' ? 'opencode' : id === 'antigravity' ? 'agy' : id === 'cursor' ? 'cursor-agent' : id
     const file = join(dir, binary + (windows ? '.exe' : ''))
@@ -134,14 +138,11 @@ export function locate(id: Agent, access: Access = 'chat', model = '', settings?
     }
     if (id==='devin') continue
     if (id === 'antigravity' || id === 'kimi' || id === 'copilot' || id === 'cursor') continue
-    if (!windows || id === 'grok') continue
+    if (!windows || id === 'grok' || id === 'codex') continue
     const modules = join(dir, 'node_modules')
-    const native = id === 'claude'
-      ? join(modules, '@anthropic-ai/claude-code/bin/claude.exe')
-      : join(modules, '@openai/codex/node_modules/@openai/codex-win32-' + platform, 'vendor', triple, 'bin/codex.exe')
-    if (id !== 'gemini' && executable(native)) return { file: native, args, events: true }
+    const native = join(modules, '@anthropic-ai/claude-code/bin/claude.exe')
+    if (id === 'claude' && executable(native)) return { file: native, args, events: true }
     const scripts = {
-      codex: ['@openai/codex/bin/codex.js'],
       claude: ['@anthropic-ai/claude-code/cli.js'],
       gemini: ['@google/gemini-cli/bundle/gemini.js', '@google/gemini-cli/dist/index.js']
     }
@@ -189,7 +190,9 @@ export function freeLimit(stdout:string) {
   }
 }
 
+
 export function parseOutput(id: Agent, stdout: string, events = false): Answer {
+  let usage:ReturnType<typeof meter>={}
   let text = stdout.trim()
   let searched = false
   if (id==='opencode' || id==='glm') {
@@ -230,6 +233,7 @@ export function parseOutput(id: Agent, stdout: string, events = false): Answer {
       let row
       try { row = JSON.parse(line) } catch { continue }
       if (id === 'codex') {
+        if(row?.type==='turn.completed') usage=meter(row.usage)
         if (row?.type !== 'item.completed') continue
         if (row.item?.type === 'web_search') searched = true
         if (row.item?.type === 'agent_message' && typeof row.item.text === 'string') text = row.item.text.trim()
@@ -245,6 +249,7 @@ export function parseOutput(id: Agent, stdout: string, events = false): Answer {
           }
         }
         if (row?.type === 'result' && !row.is_error && typeof row.result === 'string') {
+          usage=meter(row.usage,row.total_cost_usd)
           text = row.result.trim()
           // Grok can concatenate a pre-search progress update with the final answer.
           if (id === 'grok') text = text.slice(Math.max(0, text.lastIndexOf('[[resolved]]'), text.lastIndexOf('[[pass]]')))
@@ -254,7 +259,7 @@ export function parseOutput(id: Agent, stdout: string, events = false): Answer {
   }
   if (!text) return { error: names[id] + ' returned no answer. Check its CLI sign-in and try again.' }
   if (text.length > maxReply) text = text.slice(0, maxReply - 15) + '… [shortened]'
-  return searched ? { text, searched: true } : { text }
+  return {text,...usage,...(searched?{searched:true}:{})}
 }
 
 export async function execute(id: Agent, command: Command, prompt: string, signal: AbortSignal,

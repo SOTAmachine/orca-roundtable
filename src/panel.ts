@@ -1,16 +1,28 @@
 import { ids, names, chatIdentity, chatName, providerNames, providerOrder, freeDeepSeek, needsFull as cliNeedsFull, apiIds, apiAgent, type ApiAgent, speaker as byline, type Models, type Preferences, selectable, textAdvisor, type Roster, type ChairSetup, type Bot, type Agent, type Message } from './protocol.ts'
-import { addressed, capacity, chairDiscussion, discuss, restore, retryTargets, startsAudit, transcript, topicMessages, website, type Job, type Room } from './meeting.ts'
+import { capacity, chairDiscussion, chairFailure, chairRetry, discuss, requestFailure, resolveTargets, restore, retryTargets, startsAudit, startsTopic, transcript, topicMessages, website, type Job, type Room } from './meeting.ts'
 import { modelMenu } from './modelMenu.ts'
 import { mentionKey, mentionOptions, mentions, mentionsChair } from './mentions.ts'
 import { chairPanel } from './chairPanel.ts'
 import { brief, matchingMessages, planResult, splitLinks, title } from './brief.ts'
 import { chairResult, meetingState, states, validState } from './outcomes.ts'
 import { renderPlan } from './planView.ts'
-import { archive, listArchives } from './archives.ts'
+import { archive, openHistory, HistoryError, sessionId } from './archives.ts'
+import type { PhoneStart, PhoneControl, PhoneActivity, PhoneIssue, ChairRequest } from './protocol.ts'
+import { Discussion } from './discussion.ts'
+import { defaultFocus, focusCommand, focusLayout, isFocusMode, type FocusMode } from './focus.ts'
+import { toolsPanel } from './library.ts'
+import { record, type Meter } from './usage.ts'
+import { voicePanel } from './voicePanel.ts'
+import { bindEditMenu } from './editMenu.ts'
 
 const el = (id: string) => document.getElementById(id)!
 const btn = (id: string) => el(id) as HTMLButtonElement
 const select = (id: string) => el(id) as HTMLSelectElement
+const focusLabels={all:'Everyone',chair:'Chair & briefs',off:'Off'}
+for(const field of ['meetingFocus','newFocus']){
+  for(const [value,label] of Object.entries(focusLabels)) select(field).add(new Option(label,value))
+  select(field).value=defaultFocus
+}
 const area = (id: string) => el(id) as HTMLTextAreaElement
 const picker = modelMenu(icon)
 const dialog = el('setup') as HTMLDialogElement
@@ -31,12 +43,42 @@ let available: Agent[]
 let roster: Roster
 let syncing = false
 let archiving = false
+let deferredSave:Room|undefined
 let chairman:ChairSetup = {step:'welcome'}
 const selectedChair = () => chairman.step === 'linked' && chairman.enabled && chairman.available ? chairman.bot : undefined
 const chairName = () => chairman.step === 'linked' ? chairman.bot.name : undefined
 const asksChair = (text:string) => mentionsChair(text,selectedChair()?.name)
-let active: AbortController | undefined
-let writing = Promise.resolve()
+let active: Discussion | undefined
+let lastActivity=''
+function phoneActivity():PhoneActivity {
+  if(meetingState(room)==='archived') return 'archived'
+  if(access.value==='full') return 'full'
+  return active?.paused?'paused':active?'running':chairRetry(room,selectedChair())?'retryChair':'idle'
+}
+function notifyActivity(){
+  const firstAt=room.messages[0]?.at
+  if(firstAt===undefined) return
+  const activity=phoneActivity()
+  // Account refreshes and chairman changes can leave the meeting idle.
+  // Refresh the phone's handles even when nothing has been written to disk.
+  const lineup={people:room.people,chair:selectedChair()?.name??'',viaOpenCode:roster.viaOpenCode??[]}
+  const signature=JSON.stringify([firstAt,activity,lineup])
+  if(lastActivity===signature) return
+  lastActivity=signature
+  void orca.plugin.request('room.mobileActivity',{firstAt,activity,lineup}).catch(()=>{lastActivity=''})
+}
+let writing = Promise.resolve(true)
+let revision:string|null=null
+let changedElsewhere=false
+const conflictMessage='Another panel saved a newer meeting. Copy any unsaved notes or draft, then reopen Roundtable.'
+const projectConflict='Could not verify project memory. Detach the project or reopen Roundtable to review it.'
+const mentionError={
+  ambiguous:'Multiple DeepSeek connections are invited. Choose one from the @ menu.',
+  missing:'A mentioned advisor is unavailable in this meeting. Check the invitations or change the mention.'
+}
+let savingPost = false
+let saveAfterPost = false
+let startingMeeting=false
 let replyTo: number | undefined
 let freshTopic = false
 let draft: Agent[] = []
@@ -45,16 +87,61 @@ let draftPreferences:Preferences
 let focused: Agent = 'codex'
 type Pane = 'notes' | 'plan' | 'people' | 'thread'
 let pane: Pane | undefined
+const voice=voicePanel(notice,field=>field==='topic'?updateSend():setupState())
+const copy=bindEditMenu()
+const library=toolsPanel({
+  room:()=>room, save,notice,guardRecording:voice.guardRecording,
+  board:()=>({name:'',people:draft,models:draftModels,preferences:draftPreferences,
+    format:select('newFormat').value==='chat'?'chat':'debate',focus:select('newFocus').value as FocusMode}),
+  useBoard(board){
+    const missing=board.people.filter(id=>!available.includes(id))
+    draft=board.people.filter(id=>available.includes(id))
+    draftModels={...room.models,...board.models}
+    draftPreferences={...room.preferences,...board.preferences}
+    select('newFormat').value=board.format
+    select('newFocus').value=board.focus
+    drawPicker(true)
+    setupState()
+    return missing.length?'Unavailable · '+missing.map(id=>names[id]).join(', '):'Loaded '+board.name+'. Check tool access before starting.'
+  }
+})
 
 function notice(text = '') {
+  if(changedElsewhere) text=conflictMessage
   el('notice').textContent = text
   el('notice').hidden = !text
 }
 
+async function commit(snapshot:Room) {
+  if(!changedElsewhere){
+    const result=await orca.plugin.request('room.commit',{expected:revision,room:snapshot})
+    if('revision' in result){
+      revision=result.revision
+      return
+    }
+    changedElsewhere=true
+    active?.abort()
+    notice()
+  }
+  throw new HistoryError(conflictMessage)
+}
+
 function save() {
+  // Notes and late usage updates must not persist a rejected host message.
+  if(savingPost){saveAfterPost=true;return}
+  // A late usage report must not race a direct archive or rename commit.
+  // Snapshot only after the new state and revision are both installed.
+  if(archiving){deferredSave=room;return}
   const snapshot = structuredClone(room)
-  writing = writing.then(() => orca.storage.set(key, snapshot))
-    .catch(() => notice('Could not save locally. Export before closing.'))
+  writing = writing.then(async()=>{await commit(snapshot);return true})
+    .catch(() => {notice('Could not save locally. Export before closing.');return false})
+}
+
+function finishArchive(){
+  archiving=false
+  const pending=deferredSave
+  deferredSave=undefined
+  if(pending===room && !changedElsewhere) save()
 }
 
 function icon(id: string) {
@@ -136,6 +223,7 @@ function respond(id: Agent, i?: number) {
   show()
   setFreshTopic(false)
   target.value = id
+  updateSend()
   replyTo = i
   el('replyBar').hidden = i === undefined
   if (i !== undefined) el('replyLabel').textContent = '↩ ' + byline(room.messages[i]) + ' · ' + room.messages[i].text
@@ -146,6 +234,7 @@ function clearReply() {
   replyTo = undefined
   el('replyBar').hidden = true
   target.value = ''
+  updateSend()
 }
 
 function setFreshTopic(enabled: boolean) {
@@ -157,6 +246,18 @@ function setFreshTopic(enabled: boolean) {
   el('topicBar').hidden = !enabled
   btn('newTopic').setAttribute('aria-pressed', String(enabled))
   btn('again').disabled = enabled || room.people.length < 2
+}
+
+function messageBody(m:Message){
+  if(m.error && m.text.startsWith('The worker did not answer.')) return paragraph('Orca did not return a reply for this request.')
+  const {text,lead}=focusLayout(m,room.focus)
+  const body=paragraph(text.slice(lead??0),m.by!=='you' && !m.error)
+  if(lead){
+    const first=document.createElement('strong')
+    first.append(...Array.from(paragraph(text.slice(0,lead),true).childNodes))
+    body.prepend(first)
+  }
+  return body
 }
 
 function bubble(m: Message, i: number) {
@@ -214,6 +315,7 @@ function bubble(m: Message, i: number) {
   head.append(actions)
   if (id !== 'you' && !m.error) {
     const pin = action('Pin message', () => {
+      if(archiving) return
       room.pins = room.pins.includes(i) ? room.pins.filter(n => n !== i) : [...room.pins, i]
       pin.setAttribute('aria-pressed', String(room.pins.includes(i)))
       pinCount()
@@ -222,15 +324,17 @@ function bubble(m: Message, i: number) {
     }, 'pin')
     pin.setAttribute('aria-pressed', String(room.pins.includes(i)))
     if (id !== 'chair') actions.append(action('Reply to ' + byline(m), () => respond(id, i), 'reply'))
+    const play=action('Read aloud',()=>void voice.read(play,m.text),'audioIcon')
+    actions.append(play)
     actions.append(pin)
   }
-  const body = paragraph(m.error && m.text.startsWith('The worker did not answer.') ?
-    'Orca did not return a reply for this request.' : m.text, id !== 'you' && !m.error)
-  article.append(head, body)
+  actions.append(action('Copy message',()=>void copy(article.querySelector('p')!.innerText),'copyIcon'))
+  article.append(head, messageBody(m))
   return article
 }
 
 function show(next?: Pane) {
+  if(next && narrow.matches && voice.guardRecording()) return
   const follow = feed.scrollHeight - feed.clientHeight - feed.scrollTop < 80
   pane = next
   el('room').inert = !!pane && narrow.matches
@@ -308,14 +412,14 @@ function connectProvider(id:ApiAgent) {
   apiKey.focus()
 }
 
-const unavailable = {signin:'Sign in via Orca',missing:'CLI not installed',profile:'Check account'}
+const unavailable = {signin:'Sign in via Orca',missing:'CLI not installed',profile:'Check account',incompatible:'Check CLI version'}
 const linked = (id:Agent)=>apiAgent(id) && !!roster.viaOpenCode?.includes(id)
 const requiresFull = (id:Agent,models:Models)=>cliNeedsFull(id,models[id]) || linked(id)
 const needsFull = (id:Agent)=>requiresFull(id,room.models)
 
 let accountGeneration = 0
 function accountSetup(id:Agent, newMeeting:boolean) {
-  if (syncing || active) return
+  if (syncing || active || voice.guardRecording()) return
   const generation = ++accountGeneration
   const current = ()=>accountHelp.open && generation===accountGeneration
   const heading = el('accountHeading')
@@ -331,7 +435,9 @@ function accountSetup(id:Agent, newMeeting:boolean) {
   let busy = false
   function explain() {
     const state = roster.states[id]
-    instructions.textContent = state==='profile' ? path+' Check the selected local account. Roundtable could not match this profile.'
+    open.hidden=state==='incompatible'
+    instructions.textContent = state==='incompatible' ? roster.codexIssue ?? 'Update Codex CLI and check again.'
+      : state==='profile' ? path+' Check the selected local account. Roundtable could not match this profile.'
       : state==='missing' ? (id==='glm' ? 'GLM Coding Plan uses OpenCode. Install OpenCode and connect Z.AI Coding Plan there.' :
         'Install the '+names[id]+' CLI on this computer, then check again.')
       : apiAgent(id) ? (roster.usageOnly?.includes(id) ?
@@ -358,7 +464,8 @@ function accountSetup(id:Agent, newMeeting:boolean) {
       return
     }
     explain()
-    status.textContent = !roster.synced ? 'Orca could not confirm your accounts. Try again when Orca is available.'
+    status.textContent = roster.states[id]==='incompatible' ? 'After updating, choose Check again.'
+      : !roster.synced ? 'Orca could not confirm your accounts. Try again when Orca is available.'
       : apiAgent(id) ? 'No reusable chat login found. You can connect a separate key for Roundtable.'
       : 'After signing in, return here and choose Check again.'
     key.hidden = !apiAgent(id) || !roster.synced
@@ -393,7 +500,7 @@ function accountSetup(id:Agent, newMeeting:boolean) {
   key.hidden = true
   working(false)
   explain()
-  status.textContent = 'After signing in, return here and choose Check again.'
+  status.textContent = roster.states[id]==='incompatible' ? '' : 'After signing in, return here and choose Check again.'
   accountHelp.showModal()
   void recheck()
 }
@@ -431,6 +538,7 @@ function eligible(people:Agent[], mode:string, models=room.models) {
 }
 
 function chooseModel(id:Agent, newMeeting:boolean, preset?:string) {
+  if(voice.guardRecording()) return
   const list = newMeeting ? draft : room.people
   const models = newMeeting ? draftModels : room.models
   const preferences = newMeeting ? draftPreferences : room.preferences
@@ -503,7 +611,7 @@ function drawPicker(newMeeting = false) {
     const sub = document.createElement('small')
     label.append(name,sub)
     tile.append(label)
-    if (state==='signin' || state==='missing' || state==='profile') {
+    if (state==='signin' || state==='missing' || state==='profile' || state==='incompatible') {
       sub.textContent = state==='missing' && id==='glm' ? 'Needs OpenCode' : unavailable[state]
       tile.classList.add('unavailable')
       tile.setAttribute('aria-label',title+' · '+sub.textContent)
@@ -531,10 +639,17 @@ function drawPicker(newMeeting = false) {
 
 function recipients() {
   const previous = target.value
+  const label = target.selectedOptions[0]?.textContent
   target.replaceChildren(new Option('Everyone', ''))
   for (const id of room.people) target.add(new Option(seatName(id),id))
-  if (room.people.some(id => id === previous)) target.value = previous
-  else clearReply()
+  if (!previous) return
+  if (!room.people.some(id => id === previous)) {
+    // Preserve the intended audience until the host explicitly changes it.
+    const unavailable = new Option(label || previous,previous)
+    unavailable.disabled = true
+    target.add(unavailable)
+  }
+  target.value = previous
 }
 
 const fullWarning = 'Full tools for one discussion. Files and connected services may be accessible under CLI permissions.'
@@ -553,16 +668,42 @@ function setupState() {
   el('newChairHint').hidden = !room.chairId
   el('newChairHint').textContent = chair ? chair.name + (room.autoChair ? ' will chair this meeting.' : ' is available on request.') : 'Chairman unavailable'
   const ready = asksChair(area('question').value) || count >= 2
-  btn('start').disabled = syncing || !ready || !area('question').value.trim()
+  btn('setupPhone').disabled=!!area('question').value || voice.listening==='question'
+  btn('setupHistory').disabled=voice.listening==='question'
+  btn('start').disabled = voice.listening==='question' || syncing || !ready || !area('question').value.trim()
   el('startHint').textContent = !ready ? 'Choose at least two available participants for this mode.'
     : select('newAccess').value === 'full' ? fullWarning
     : 'Each participant uses its own account and usage limits.'
 }
 
 function applyChair(state:ChairSetup) {
+  el('chairHealth').textContent=''
   chairman = state
   room.chairId = state.step === 'linked' && state.enabled ? state.bot.id : ''
   room.autoChair = state.step === 'linked' && state.enabled && state.automatic
+}
+
+let checkingChair=false
+async function verifyChair(){
+  if(checkingChair || active || chairman.step!=='linked' || !chairman.enabled) return
+  const selection=chairman
+  const result=el('chairHealth')
+  checkingChair=true
+  chairControls()
+  result.classList.remove('ready')
+  result.textContent='Checking the Home Chat…'
+  try{
+    const status=await orca.plugin.request('room.chairStatus',{botId:selection.bot.id},{timeoutMs:35000})
+    if(chairman!==selection || active) return
+    if(status.ready) chairman={...selection,available:true}
+    result.classList.toggle('ready',status.ready)
+    result.textContent=status.message+' No prompt sent.'
+  }catch{
+    if(chairman===selection) result.textContent='Connection check failed. No prompt sent.'
+  }finally{
+    checkingChair=false
+    controls()
+  }
 }
 
 function chairControls() {
@@ -571,19 +712,29 @@ function chairControls() {
   el('chairTitle').textContent = linked ? 'Chairman · ' + linked.bot.name : 'Chairman'
   btn('manageChair').textContent = linked ? 'Manage' : pending ? 'Finish setup' : 'Set up'
   btn('manageChair').disabled = !!active || syncing
+  btn('checkChair').hidden=!linked?.enabled
+  btn('checkChair').disabled=!!active || syncing || checkingChair
+  if(active) el('chairHealth').textContent=''
   el('chairHint').textContent = !linked ? pending ? 'Waiting for your new Orca bot.' : 'Optional · Set up a dedicated Orca bot once for all meetings.'
     : !linked.enabled ? 'Off' : !linked.available ? 'Unavailable · Check the bot in Orca, then retry in Manage.'
     : linked.automatic ? 'Automatic · Guides discussion and closes with a recommendation or a question for you.' : 'On request · Ask for guidance or a recommendation.'
 }
 
 function newMeeting() {
-  if (active || archiving) return
+  if (active || archiving || voice.guardRecording()) return
+  if(topic.value.trim()){
+    notice('Send or clear your unsent draft before starting a new meeting.')
+    topic.focus()
+    return
+  }
   draft = [...room.people]
   draftModels = {...room.models}
   draftPreferences = {...room.preferences}
   area('question').value = ''
   select('newAccess').value = room.web ? 'web' : 'chat'
   select('newFormat').value = room.format ?? 'debate'
+  select('newFocus').value = defaultFocus
+  library.reset()
   el('replace').hidden = !room.messages.length && !room.notes
   drawPicker(true)
   setupState()
@@ -616,30 +767,34 @@ function lineup() {
 async function changeStatus(value:string) {
   if (!validState(value) || active || archiving) return
   if (value==='archived') {
+    if(voice.guardRecording()){controls();return}
     archiving = true
     controls()
     try {
-      await archive(room)
-      if ((el('archives') as HTMLDetailsElement).open) void listArchives()
+      if(!await preserveMeeting()) throw new HistoryError(conflictMessage)
+      await commit({...room,state:'archived'})
+      room.state='archived'
     } catch {
-      archiving = false
-      controls()
       notice('Could not save the archive. Your meeting is still open.')
       return
-    }
-    archiving = false
+    } finally {finishArchive();controls()}
+  } else {
+    room.state = value
+    save()
   }
-  room.state = value
   status.textContent = ''
-  save()
-  controls()
+  if(value!=='archived') controls()
   details()
 }
 
 function controls() {
+  notifyActivity()
+  library.sync()
   const busy = Boolean(active)
   const state = meetingState(room)
   const archived = state==='archived' || archiving
+  select('meetingFocus').value=room.focus??defaultFocus
+  select('meetingFocus').disabled=archived
   for (const id of ['meetingStatus','planStatus']) {
     const field = select(id)
     field.value = state
@@ -647,7 +802,7 @@ function controls() {
     field.parentElement!.dataset.state = state
     field.parentElement!.hidden = id==='meetingStatus' && (!room.messages.length || busy)
   }
-  area('notes').readOnly = archived
+  area('notes').readOnly = archived || startingMeeting
   const full = room.messages.length >= capacity
   const ready = !syncing && eligible(room.people,access.value).length >= 2
   for (const id of ['syncPeople','syncInvite']) btn(id).disabled = busy || syncing
@@ -671,7 +826,9 @@ function controls() {
   const chair = selectedChair()
   chairControls()
   btn('guide').hidden = !chair
-  el('guideLabel').textContent = chair ? 'Ask ' + chair.name : 'Ask chair'
+  const retry=chairRetry(room,chair)
+  el('guideLabel').textContent = chair ? (retry?'Retry ':'Ask ') + chair.name : 'Ask chair'
+  btn('guide').onclick=()=>run(retry?'retryChair':'guide')
   btn('recap').title = chair ? 'Summarize with ' + chair.name : 'Summarize'
   btn('createPlan').disabled = btn('recap').disabled = archived || busy || full || (room.chairId ? !chair : !room.people.length) ||
     !topicMessages(room.messages).some(m => m.by !== 'you' && !m.error)
@@ -689,14 +846,15 @@ function controls() {
   }
   connected.hidden = !connected.childElementCount
   btn('stop').hidden = !busy
-  topic.disabled = archived || room.messages.length + 2 > capacity
-  topic.placeholder = archived ? 'Change the status to reopen this meeting.' : topic.disabled ? 'Export and start a new meeting.' :
+  btn('resume').hidden = !active?.paused
+  const noSpace=room.messages.length+2>capacity
+  topic.placeholder = archived ? 'Change the status to reopen this meeting.' : noSpace ? 'Export and start a new meeting.' :
     !busy && state==='waiting' ? 'Answer the open question…' :
     busy ? 'Jump in or @mention someone…' : 'Message the room or @mention someone…'
   updateSend()
   access.disabled = busy || full || archived
   el('privacy').textContent = archived ? 'Archived locally · View saved copies in Plan.'
-    : topic.disabled ? 'Meeting full. Export before starting fresh.'
+    : noSpace ? 'Meeting full. Copy or clear your draft before starting fresh.'
     : syncing ? 'Checking Orca…'
     : !ready ? 'Choose two participants in People'+(chair ? ' or mention @'+chair.name : '')+'.'
     : access.value === 'full' ? fullWarning
@@ -754,35 +912,90 @@ function refresh(force = false) {
   checkScroll()
 }
 
-async function callChair(bot:Bot, summary:boolean, controller:AbortController) {
+async function measured<T extends {error:string}|{text:string;meter?:Meter}>(name:string,model:string,invoke:()=>Promise<T>):Promise<T>{
+  const targetRoom=room
+  const done=record(room.usage??=[],name,model)
+  library.usage()
+  save()
+  try{
+    const response=await invoke()
+    done('error' in response,'meter' in response?response.meter:undefined)
+    return response
+  } catch(error){done(true);throw error}
+  finally{
+    if(targetRoom===room){
+      library.usage()
+      save()
+    }
+  }
+}
+function requestChair(bot:Bot,request:ChairRequest,signal:AbortSignal) {
+  // Legacy meetings can predate focus settings. Keep the bridge payload JSON-safe.
+  const payload={...request,focus:request.focus??defaultFocus}
+  return measured(bot.name+' · Chair',bot.agent,()=>orca.plugin.request('room.chair',payload,{signal,timeoutMs:115000}))
+    .catch(cause=>({error:requestFailure(cause).error+' Check the chair’s Home Chat before retrying.'}))
+}
+
+async function callChair(bot:Bot, request:ChairRequest, controller:Discussion) {
+  const summary=request.purpose==='summary'
+  const synthesis=request.purpose==='moderate' && room.messages.at(-1)?.phase==='synthesis'
   status.textContent = bot.name + (summary ? ' is preparing a recommendation…' : ' is reviewing the discussion…')
   controls()
-  const request = {botId:bot.id,purpose:summary ? 'summary' as const : 'guide' as const,discussion:chairDiscussion(room.messages)}
-  const answer = await orca.plugin.request('room.chair',request,{signal:controller.signal,timeoutMs:115000})
+  const answer = await controller.request(()=>requestChair(bot,request,controller.signal))
     .catch(()=>({error:'The chair did not respond. Check its Home Chat before trying again.'}))
   if (controller.signal.aborted || active !== controller) return
-  if ('error' in answer) room.messages.push({by:'chair',chairName:bot.name,text:answer.error,error:true,at:Date.now()})
+  if ('error' in answer) room.messages.push({...chairFailure(bot,request.purpose,answer),...(synthesis?{phase:'synthesis'}:{})})
   else {
-    const {text,outcome} = chairResult(answer.text)
-    if (text) room.messages.push({by:'chair',chairName:answer.name,text,outcome,
+    const {text,outcome,action} = chairResult(answer.text)
+    if (text && !(request.purpose==='moderate' && action==='redirect')) room.messages.push({by:'chair',chairName:answer.name,text,outcome,
+      ...(synthesis?{phase:'synthesis'}:{}),
+      ...(request.purpose==='mention'?{replyTo:room.messages.map(m=>m.by).lastIndexOf('you')}:{}),
       summary:outcome==='decided' || (summary && outcome==='open'),at:Date.now()})
   }
   refresh()
 }
 
-function updateSend() {
-  btn('send').disabled = syncing || topic.disabled || !topic.value.trim() ||
-    (!asksChair(topic.value) && eligible(room.people,access.value).length < 2)
+function changeFocus(mode:FocusMode) {
+  const follow=feed.scrollHeight-feed.clientHeight-feed.scrollTop<80
+  room.focus=mode
+  room.messages.forEach((m,i)=>log.children[i]?.querySelector('p')?.replaceWith(messageBody(m)))
+  if(follow) feed.scrollTop=feed.scrollHeight
+  save()
+  controls()
+  notice('Focus Mode · '+focusLabels[mode]+(active?' · Applies next round':''))
 }
 
-type RunMode = 'send' | 'again' | 'summary' | 'guide'
-// Accept the host message synchronously. The phone can acknowledge it
-// immediately, even when the resulting discussion takes several minutes.
-function run(mode:RunMode, retry?:Agent, mobileText?:string) {
-  if (syncing || archiving || meetingState(room)==='archived') return
+function missingRecipient() {
+  return !!target.value && !room.people.some(id=>id===target.value)
+}
+function updateSend() {
+  // A reply can fill the room mid-draft. Keep the recording accessible and
+  // the text selectable, but prevent a new recording or send once full.
+  const blocked=meetingState(room)==='archived' || room.messages.length+2>capacity
+  const locked=archiving || (blocked && voice.listening!=='topic')
+  topic.disabled=archiving || (locked && !topic.value)
+  btn('dictate').disabled=locked
+  const missing=missingRecipient()
+  el('recipientWarning').hidden=!missing
+  btn('send').disabled = voice.listening==='topic' || missing || savingPost || syncing || topic.disabled || blocked || !topic.value.trim() ||
+    (!focusCommand(topic.value) && !asksChair(topic.value) && eligible(room.people,access.value).length < 2)
+}
+
+type RunMode = 'send' | 'again' | 'summary' | 'guide' | 'retryChair'
+// The phone waits only for the local save, independent of provider latency.
+function run(mode:RunMode, retry?:Agent, mobileText?:string, firstAt?:number) {
+  if(changedElsewhere){notice();return}
+  if (savingPost || syncing || archiving || meetingState(room)==='archived') return
   const mobile = mobileText!==undefined
+  if(!mobile && mode==='send' && (voice.listening || missingRecipient())) return
   if (mobile && (mode!=='send' || access.value==='full' || document.querySelector('dialog[open]'))) return
   const input = mobileText ?? topic.value
+  const modeChange=mode==='send' && room.messages.length ? focusCommand(input) : undefined
+  if(modeChange){
+    if(!mobile){topic.value='';topic.style.height=''}
+    changeFocus(modeChange)
+    return true
+  }
   const recipient = mobile ? '' : target.value
   const reply = mobile ? undefined : replyTo
   const fresh = !mobile && freshTopic
@@ -790,74 +1003,158 @@ function run(mode:RunMode, retry?:Agent, mobileText?:string) {
   const chair = selectedChair()
   const direct = mode === 'send' && mentionsChair(input,chairName())
   if (direct && !chair) { notice('Your chairman is unavailable. Check Chairman in People.'); return }
-  const chairOnly = mode === 'guide' || (summary && !retry && !!room.chairId)
-  const targeted = retry ? [retry] : mode==='send' ? addressed('@'+recipient+' '+input,room.people,room.models) : []
-  if (mobile && !direct && !targeted.length && mentions(input).length) return
-  if (!chairOnly && access.value!=='full') {
-    const blocked = targeted.find(needsFull)
-    if (blocked) { notice(seatName(blocked)+' requires Full tools because it can read files.'); return }
+  const chairOnly:ChairRequest|undefined = mode==='retryChair' ? chairRetry(room,chair)
+    : mode==='guide' || (summary && !retry && !!room.chairId)
+      ? {botId:room.chairId,purpose:summary?'summary':'guide',focus:room.focus,discussion:chairDiscussion(room.messages)} : undefined
+  if(mode==='retryChair' && !chairOnly) return
+  const request=resolveTargets(mode==='send'?input:'',room.people,room.models)
+  if(request.issue){
+    if(!mobile) notice(mentionError[request.issue])
+    return request.issue
   }
-  if (room.messages.length >= capacity || (chairOnly ? !chair : !direct && eligible(room.people,access.value).length < (summary || retry ? 1 : 2))) return
+  const addRecipient=mode==='send' && recipient && !request.targets.includes(recipient as Agent)
+  const targeted=retry?[retry]:addRecipient?[recipient as Agent,...request.targets]:request.targets
+  // Full tools belongs to one discussion. Validate against the access that
+  // will remain after interrupting it, before aborting or committing a draft.
+  const interruptFull=mode==='send' && !!active && access.value==='full'
+  const nextAccess=summary?'chat':interruptFull?(room.web?'web':'chat'):access.value
+  if (!chairOnly && nextAccess!=='full') {
+    const blocked = targeted.find(needsFull)
+    if (blocked) {
+      notice(seatName(blocked)+' requires Full tools because it can read files.'+
+        (interruptFull?' Stop this discussion and select Full tools again to send your draft.':''))
+      return
+    }
+  }
+  if (room.messages.length >= capacity || (chairOnly && !chair)) return
+  const ready=eligible(room.people,nextAccess).length
+  if(!chairOnly && !direct && ready<(summary || retry ? 1 : 2)){
+    if(interruptFull) notice('Full tools ends with this discussion. Stop and choose Full tools again, or invite two chat advisors.')
+    else if(summary) notice('Invite a chat advisor or enable the chairman to summarize this discussion.')
+    return
+  }
   let debate = false
   if (mode === 'send') {
+    if(room.messages.length+1+Math.max(1,targeted.length+Number(direct))>capacity){
+      if(!mobile) notice('There isn’t room for everyone you mentioned. Choose fewer names or start a new meeting.')
+      return 'capacity'
+    }
     if (topic.disabled || !input.trim()) return
     const format = fresh ? select('topicFormat').value : room.format ?? 'debate'
     debate = format==='debate' && (fresh || !room.messages.length) && !direct && !targeted.length
-    if (debate && room.messages.length+1+eligible(room.people,access.value).length*2+Number(!!chair && room.autoChair)>capacity) {
+    if (debate && room.messages.length+1+ready*2+Number(!!chair && room.autoChair)>capacity) {
       notice('Not enough space for a full debate. Start a new meeting or choose Open chat.')
       return
     }
+    const priorState=room.state, priorFormat=room.format, priorWrite=writing
     if (fresh) room.format = format==='chat'?'chat':'debate'
     if (active) {
       active.abort()
-      if (access.value === 'full') access.value = room.web ? 'web' : 'chat'
+      access.value=nextAccess
     }
     const text = input.trim()
-    const prefix = recipient && !addressed(text,room.people,room.models).includes(recipient as Agent)
-      ? '@' + seatName(recipient as Agent) + ' ' : ''
-    const boundary = fresh || (room.messages.length > 0 && reply === undefined && startsAudit(text))
+    const prefix = addRecipient ? '@' + seatName(recipient as Agent) + ' ' : ''
+    const boundary = fresh || startsTopic(text,chairName()) || (room.messages.length > 0 && reply === undefined && startsAudit(text))
     delete room.state
     room.messages.push({ by: 'you', text: prefix + text,
-      at: Date.now(), ...(boundary ? { newTopic: true } : {}), ...(reply !== undefined ? { replyTo:reply } : {}) })
-    if (!mobile) {
-      setFreshTopic(false)
-      clearReply()
-      topic.value = ''
-      topic.style.height = ''
-    }
+      at: firstAt ?? Date.now(), ...(boundary ? { newTopic: true } : {}), ...(reply !== undefined ? { replyTo:reply } : {}) })
     refresh(!mobile)
+    savingPost=true
+    // A phone save owns its own text. Locking the desktop draft cancels its recorder.
+    if(!mobile) topic.readOnly=true
+    updateSend()
+    writing=writing.then(ok=>{
+      savingPost=false
+      if(!mobile) topic.readOnly=false
+      if(!ok){
+        // Keep the draft for a deliberate retry. Otherwise the next save
+        // could include both the failed post and its replacement.
+        writing=priorWrite
+        room.messages.pop()
+        room.pins=room.pins.filter(i=>i<room.messages.length)
+        if(priorState) room.state=priorState
+        else delete room.state
+        if(priorFormat) room.format=priorFormat
+        else delete room.format
+        log.lastElementChild?.remove()
+        if(replyTo!==undefined && replyTo>=room.messages.length) clearReply()
+        if(findText.value) searchChat(0,false)
+        details()
+      } else if(!mobile && topic.value===input){
+        setFreshTopic(false)
+        clearReply()
+        topic.value=''
+        topic.style.height=''
+      }
+      if(saveAfterPost){
+        saveAfterPost=false
+        if(ok || !startingMeeting) save()
+      }
+      updateSend()
+      return ok
+    })
   } else if (active) return
   else if (mode==='again' && !retry && room.state) { delete room.state; save() }
   const job:Job = { people:[...room.people], viaOpenCode:roster.viaOpenCode, summary, continuing:mode==='again', retry, chair, debate,
     full:!mobile && access.value==='full' && !summary }
   const reviewSite = !summary && (!direct || targeted.length>0) && (room.web || job.full)
-  void followUp(job,chairOnly,reviewSite ? website(room.messages) : undefined)
+  const project=library.context()
+  if(project){
+    job.project=project
+    if(chairOnly) chairOnly.project=project
+  }
+  void followUp(job,chairOnly,reviewSite ? website(room.messages) : undefined,mode==='send'?writing:undefined)
   return true
 }
 
-async function followUp(job:Job,chairOnly:boolean,url?:string) {
+async function followUp(job:Job,chairOnly?:ChairRequest,url?:string,committed?:Promise<boolean>) {
   const {summary,retry,chair} = job
   notice()
-  const controller = new AbortController()
+  const projectId=room.projectId
+  const controller:Discussion = new Discussion(projectId && job.project ? async()=>{
+    const current=await library.currentContext(projectId,job.project)
+    if(current && room.projectId===projectId) return true
+    if(active===controller && !controller.signal.aborted) notice(projectConflict)
+    return false
+  }:undefined)
   active = controller
+  notifyActivity()
   const before = room.messages.length
+  let saveFailed=false
   let outcome
   let page
   try {
+    if(!committed){
+      if(!await currentSaved().catch(()=>false)){
+        saveFailed=true
+        notice('Could not confirm the saved meeting. Reopen Roundtable before retrying.')
+        return
+      }
+      if(active!==controller || controller.signal.aborted) return
+    } else {
+      controls()
+      if(!await committed){
+        saveFailed=true
+        if(active===controller) notice('Message could not be saved. No requests sent. Export the discussion before closing.')
+        return
+      }
+      if(active!==controller || controller.signal.aborted) return
+    }
     if (chairOnly && chair) {
-      await callChair(chair,summary,controller)
+      await callChair(chair,chairOnly,controller)
       return
     }
     if (url) {
       status.textContent = 'Capturing desktop and phone views…'
       controls()
-      page = await orca.plugin.request('room.page', { url }, { signal: controller.signal, timeoutMs: 36000 }).catch(() => null)
+      page = await controller.request(()=>orca.plugin.request('room.page', { url }, { signal: controller.signal, timeoutMs: 36000 })).catch(() => null)
       if (controller.signal.aborted) return
       notice(page ? new URL(page.url).hostname + (page.capture ? ' · Desktop and phone views captured' : ' · Text only. Could not capture the layout.')
         : 'Could not read this page directly. Participants can still use web search.')
     }
     outcome = await discuss(room, { ...job, page }, controller.signal,
-      (turn, signal) => orca.plugin.request('room.reply', turn, { signal, timeoutMs: 115000 }),
+      (turn, signal) => controller.request(()=>measured(seatName(turn.agent),turn.model??'',
+        ()=>orca.plugin.request('room.reply', turn, { signal, timeoutMs: 115000 }))),
       s => {
         if (active !== controller) return
         const speakers = s.thinking.map(seatName).join(', ')
@@ -867,22 +1164,33 @@ async function followUp(job:Job,chairOnly:boolean,url?:string) {
           : !speakers ? '' : summary ? speakers + ' is summarizing…'
           : speakers + (s.thinking.length === 1 ? ' is thinking…' : ' are thinking…')
         refresh()
-      }, (request,signal) => orca.plugin.request('room.chair',request,{signal,timeoutMs:115000}))
+      }, (request,signal) => controller.request(()=>requestChair(chair!,request,signal)))
   } finally {
     if (page?.capture) void orca.plugin.request('room.release',{capture:page.capture}).catch(() => {})
     if (active === controller) {
-      active = undefined
+      if(outcome==='retryPassed') save()
       if (job.full) access.value = room.web ? 'web' : 'chat'
-      status.textContent = controller.signal.aborted ? 'Paused · Reply to continue'
-        : room.messages.length === before ? (retry ? seatName(retry) + ' had nothing to add.' : 'Nobody had anything to add.')
-        : outcome === 'paused' ? 'Paused · Choose Continue for more discussion' : ''
       const last = room.messages.at(-1)
       if (room.messages.length>before && last?.by==='chair' && last.outcome && last.outcome!=='open' && room.state) {
         delete room.state
         save()
         details()
       }
-      refresh()
+      // Show the reply immediately, but keep Retry and the phone's idle state
+      // behind the final write so a reload at completion sees the same turn.
+      if(!saveFailed && !controller.signal.aborted){
+        refresh()
+        const timer=setTimeout(()=>{if(active===controller) status.textContent='Saving meeting…'},300)
+        await writing
+        clearTimeout(timer)
+      }
+      if(active===controller){
+        active=undefined
+        status.textContent = saveFailed ? 'Not sent · Save failed' : controller.signal.aborted ? 'Stopped · Reply to continue'
+          : room.messages.length === before ? (retry ? seatName(retry) + ' had nothing to add.' : 'Nobody had anything to add.')
+          : outcome === 'paused' ? 'Paused · Choose Continue for more discussion' : ''
+        refresh()
+      }
     }
   }
 }
@@ -1032,15 +1340,240 @@ function bindMentions(input:HTMLTextAreaElement, menu:HTMLElement, current:()=>{
   },true)
 }
 
+function beginMeeting(people:Agent[],models:Models,preferences:Preferences,mode:string,format:string,focus:string=defaultFocus,projectId?:string) {
+  voice.reset()
+  room = { ...room, messages: [], notes: '', pins: [], people:[...people], models, preferences, web:mode!=='chat',
+    format:format==='chat'?'chat':'debate',focus:isFocusMode(focus)?focus:defaultFocus }
+  delete room.state
+  delete room.name
+  delete room.usage
+  if(projectId) room.projectId=projectId
+  else delete room.projectId
+  room.sessionId=sessionId()
+  status.textContent = ''
+  setFreshTopic(false)
+  access.value = mode
+  area('notes').value = ''
+  if(dialog.open) dialog.close()
+  toggleSearch(false)
+  log.replaceChildren()
+  show()
+  clearReply()
+  recipients()
+  controls()
+}
+
+// Keep the previous panel intact if the first post of a replacement fails.
+// The desktop setup dialog still owns the proposed question and settings.
+async function sendOpening(previous:Room, mobileText?:string, firstAt?:number){
+  startingMeeting=true
+  try{
+    const accepted=run('send',undefined,mobileText,firstAt)===true
+    if(accepted && await writing) return
+    room=previous
+    log.replaceChildren(...room.messages.map(bubble))
+    area('notes').value=room.notes
+    topic.value=''
+    access.value=room.web?'web':'chat'
+    recipients()
+    details()
+    refresh(true)
+    return changedElsewhere?'changed':accepted?'save':'unavailable'
+  } finally {
+    startingMeeting=false
+    controls()
+  }
+}
+
+async function currentSaved(){
+  if(!await writing) throw Error('Unsaved meeting')
+  const saved=await orca.storage.get(key) as (Room & {revision?:string})|null
+  if(changedElsewhere || (saved?.revision ?? saved?.sessionId ?? null)!==revision){
+    changedElsewhere=true
+    notice()
+    return false
+  }
+  return !saved || (saved.sessionId===room.sessionId && saved.name===room.name && JSON.stringify(saved.messages??[])===JSON.stringify(room.messages) &&
+      (saved.notes ?? '')===room.notes && JSON.stringify(saved.pins ?? [])===JSON.stringify(room.pins))
+}
+
+async function preserveMeeting(){
+  if(!await currentSaved()) return false
+  if((room.messages.length || room.notes) && meetingState(room)!=='archived') await archive(room)
+  return true
+}
+
+function historyDialog(){
+  if(voice.guardRecording()) return
+  const current=room
+  function check(){
+    if(active || syncing || archiving || room!==current) throw new HistoryError('Wait for the current discussion to finish, then try again.')
+    if(topic.value || freshTopic || replyTo!==undefined || (dialog.open && area('question').value))
+      throw new HistoryError('Keep or clear your unsent draft before changing meetings.')
+  }
+  void openHistory(current,{
+    async rename(name){
+      if(current!==room || archiving || active) throw new HistoryError('Wait for the current meeting to finish.')
+      archiving=true
+      try{
+        if(!await currentSaved()) throw new HistoryError('Meeting changed in another panel. Reopen Roundtable first.')
+        await commit({...room,name})
+        room.name=name
+      }finally{finishArchive();controls()}
+    },
+    async reopen(snapshot){
+      check()
+      const restored=restore(structuredClone(snapshot),available)
+      restored.sessionId=sessionId()
+      delete restored.projectId
+      if(restored.state==='archived') delete restored.state
+      restored.chairId=room.chairId
+      restored.autoChair=room.autoChair
+      archiving=true
+      controls()
+      try{
+        if(!await preserveMeeting()) throw new HistoryError('Meeting changed in another panel. Reopen Roundtable first.')
+        await commit(restored)
+        voice.reset()
+        room=restored
+        status.textContent=''
+        dialog.close()
+        toggleSearch(false)
+        log.replaceChildren()
+        area('notes').value=room.notes
+        access.value=room.web?'web':'chat'
+        setFreshTopic(false)
+        show()
+        clearReply()
+        recipients()
+        views()
+        room.messages.forEach((m,i)=>log.append(bubble(m,i)))
+        notice('Reopened a copy. No requests sent. Review People before continuing.')
+      } finally {finishArchive();refresh(true)}
+    },
+    insert(reference){
+      check()
+      if(!dialog.open) newMeeting()
+      const question=area('question')
+      question.value=reference+'\n\n'
+      question.dispatchEvent(new Event('input',{bubbles:true}))
+      question.focus()
+      question.setSelectionRange(question.value.length,question.value.length)
+      setupState()
+    }
+  })
+}
+
+async function startFromPhone(id:string,input:PhoneStart,firstAt:number,expires:number):Promise<PhoneIssue|undefined> {
+  const {text,people,format,web}=input
+  const busy=()=>active || syncing || voice.listening || topic.value || replyTo!==undefined || freshTopic ||
+    document.querySelector('dialog[open]:not(#setup)') || (dialog.open && (room.messages.length || area('question').value))
+  if(active || archiving || syncing) return 'busy'
+  if(busy()) return 'draft'
+  const models={...room.models,...input.models}
+  const preferences={...room.preferences}
+  for(const person of people) if(models[person]!==room.models[person]) delete preferences[person]
+  if (people.length<2 || people.some(person=>!available.includes(person) || requiresFull(person,models))) return 'advisors'
+  if (mentionsChair(text,chairName()) && !selectedChair()) return 'advisors'
+  const {issue}=resolveTargets(text,people,models)
+  if(issue) return issue
+  const previous=room
+  archiving=true
+  controls()
+  try {
+    if(!await preserveMeeting()) return 'changed'
+    if(!await orca.plugin.request('room.phoneConfirm',{id},{timeoutMs:3000})) return 'unavailable'
+  } catch {
+    notice('Could not save the current meeting. Phone start cancelled.')
+    return 'archive'
+  } finally {finishArchive();controls()}
+  if (busy() || previous!==room || Date.now()>=expires) return 'changed'
+  beginMeeting(people,models,preferences,web?'web':'chat',format,input.focus)
+  return sendOpening(previous,text,firstAt)
+}
+
+async function controlMeeting(action:PhoneControl):Promise<PhoneIssue|undefined>{
+  if(archiving || syncing || active?.signal.aborted) return 'busy'
+  if(meetingState(room)==='archived') return 'changed'
+  if(access.value==='full') return 'tools'
+  if(action==='pause' || action==='resume'){
+    if(!active || active.paused===(action==='pause')) return 'changed'
+    if(action==='pause') active.pause()
+    else active.resume()
+    status.textContent=active.paused?'Paused · Replies on hold':'Discussion resumed…'
+    controls()
+    return
+  }
+  if(action==='retryChair'){
+    if(active || freshTopic || document.querySelector('dialog[open]')) return 'busy'
+    return run('retryChair')?undefined:'changed'
+  }
+  if(action==='continue'){
+    if(active || freshTopic || document.querySelector('dialog[open]')) return 'busy'
+    return run('again')?undefined:'advisors'
+  }
+  if(action!=='end') return 'changed'
+  if(voice.listening || topic.value || freshTopic || replyTo!==undefined || document.querySelector('dialog[open]')) return 'draft'
+  const previous=active
+  const paused=previous?.paused
+  previous?.pause()
+  archiving=true
+  controls()
+  try {
+    if(!await preserveMeeting()) return 'changed'
+    await commit({...room,state:'archived'})
+    active=undefined
+    previous?.abort()
+    room.state='archived'
+    status.textContent=''
+    details()
+  } catch {return 'archive'}
+  finally {
+    if(active===previous && !paused) previous?.resume()
+    finishArchive()
+    controls()
+  }
+}
+
 function bindMobile() {
   const phone = btn('phone')
   const bar = el('mobileBar')
   const toggle = btn('mobileToggle')
+  const offer=btn('offerPhone')
+  let ready=false
+  const showOffer=()=>{offer.hidden=!ready || live || !room.messages.length || meetingState(room)==='archived'}
   const replies = el('mobileReply') as HTMLInputElement
+  const enable=btn('enablePhone'), disable=btn('disablePhone')
+  const workspace=select('phoneWorkspace')
+  let enabled=false
+  async function phoneSetting(action:'enable'|'disable'|'status'|'reopen') {
+    enable.disabled=disable.disabled=true
+    try {
+      const result=await orca.plugin.request('room.phone',{action,...(action==='enable' && workspace.value?{workspace:workspace.value}:{})},{timeoutMs:45000})
+      const selected=workspace.value
+      workspace.hidden=!result.workspaces?.length
+      workspace.replaceChildren(...(result.workspaces ?? []).map(item=>new Option(item.name,item.id,false,item.id===selected)))
+      enabled=result.enabled
+      ready=enabled && result.ready
+      showOffer()
+      disable.hidden=!enabled
+      enable.hidden=enabled && result.ready
+      enable.textContent=enabled?'Reopen Start tab':'Enable phone start'
+      el('phoneInfo').textContent=result.error || (enabled
+        ? (result.ready?'Ready. Open this workspace → session sidebar → Roundtable · Start on your paired phone. Keep the computer awake.':'Waiting for the Start tab. Reopen it if it was closed.')+' Orca reopens it on startup. Anyone controlling it can start meetings and use advisor quota.'
+        : 'Keep a Start tab in this workspace, including after Orca restarts. Anyone controlling the tab can start a meeting and use advisor quota. Previous meetings stay private and are archived before replacement.')
+    } catch {el('phoneInfo').textContent='Unable to check the Start tab. Try again.'}
+    finally {enable.disabled=disable.disabled=false}
+  }
+  enable.onclick=()=>void phoneSetting(enabled?'reopen':'enable')
+  disable.onclick=()=>void phoneSetting('disable')
+  orca.plugin.on('room.phoneChanged',()=>{void phoneSetting('status');void update('status')})
+  void phoneSetting('status')
   let live = false
   function display(value:boolean,error?:string,participate=false) {
     if (live || value) replies.checked = value && participate
     live = value
+    showOffer()
     replies.disabled = live
     phone.classList.toggle('live',live)
     phone.title = live ? 'Mobile view active' : 'Mobile view'
@@ -1050,41 +1583,67 @@ function bindMobile() {
     toggle.hidden = !el('mobileEmpty').hidden
     toggle.textContent = live ? 'Stop sharing' : 'Open mobile tab'
     el('mobileInfo').textContent = error || (live
-      ? 'Keep Roundtable open on desktop. Close the tab or stop sharing here to disconnect.'
+      ? 'Keep Roundtable open on desktop. Leaving the Start tab keeps rejoining available until sharing expires. Stop sharing here to revoke access.'
       : 'This tab shares the chat, private notes, pins and plan for up to two hours or until a new meeting starts.') +
-      (replies.checked ? ' Anyone controlling the tab can send as you, interrupt replies and use advisor quota. Choose Chat only or Web search on desktop.' : '')
+      (replies.checked ? ' Anyone controlling this tab can send as you, use advisor quota, pause, resume or end and archive the meeting.' : '')
   }
   replies.onchange=()=>display(false)
   function expand(show:boolean) {
     bar.hidden = !show
     phone.setAttribute('aria-expanded',String(show))
   }
-  async function update(action:'status'|'open'|'stop') {
-    toggle.disabled = true
+  async function update(action:'status'|'open'|'offer'|'stop') {
+    toggle.disabled = offer.disabled = true
     replies.disabled = true
     try {
-      if (action==='open') await writing
-      const result = await orca.plugin.request('room.mobile',{action,firstAt:room.messages[0]?.at,
-        participate:action==='open' && replies.checked,chair:selectedChair()?.name,viaOpenCode:roster.viaOpenCode},{timeoutMs:15000})
+      if ((action==='open' || action==='offer') && !await writing) {
+        display(live,'Save failed. Sharing cancelled.',replies.checked)
+        return
+      }
+      const firstAt=room.messages[0]?.at
+      const chair=selectedChair()?.name
+      const result = await orca.plugin.request('room.mobile',{action,...(firstAt!==undefined?{firstAt}:{}),
+        participate:(action==='open' || action==='offer') && replies.checked,manage:replies.checked,activity:phoneActivity(),people:room.people,
+        ...(chair?{chair}:{}),viaOpenCode:roster.viaOpenCode??[]},{timeoutMs:15000})
       display(result.active,result.error,result.participate)
       if (action==='stop' && !result.active) expand(false)
     } catch { display(live,'Could not reach the worker. Close the browser tab to stop sharing.',replies.checked) }
-    finally { toggle.disabled=false }
+    finally { toggle.disabled=offer.disabled=false }
   }
   phone.disabled=false
   btn('hideMobile').onclick=()=>{expand(false);phone.focus()}
   phone.onclick=()=>{
     expand(bar.hidden)
-    if (!bar.hidden) void update('status')
+    if (!bar.hidden) {void update('status');void phoneSetting('status')}
   }
   toggle.onclick=()=>void update(live?'stop':'open')
+  offer.onclick=()=>void update('offer')
+  btn('setupPhone').onclick=()=>{
+    dialog.close()
+    expand(true)
+    void update('status')
+    void phoneSetting('status')
+  }
+  async function acceptReply(text:string):Promise<PhoneIssue|undefined>{
+    const result=run('send',undefined,text)
+    if(typeof result==='string') return result
+    if(!result) return changedElsewhere?'changed':'advisors'
+    return await writing ? undefined : changedElsewhere ? 'changed' : 'save'
+  }
   orca.plugin.on('room.mobileMessage',async ({id})=>{
     try {
       const claim = await orca.plugin.request('room.mobileClaim',{id},{timeoutMs:3000})
       if (!claim) return
-      const accepted = claim.expires>Date.now() && claim.firstAt===room.messages[0]?.at &&
-        run('send',undefined,claim.text)===true
-      await orca.plugin.request('room.mobileAck',{id,accepted},{timeoutMs:3000})
+      const issue:PhoneIssue|undefined = claim.expires<=Date.now() ? 'unavailable'
+        : savingPost ? 'busy'
+        : claim.start ? await startFromPhone(id,claim.start,claim.firstAt,claim.expires)
+        : claim.firstAt!==room.messages[0]?.at ? 'changed'
+        : claim.control ? await controlMeeting(claim.control)
+        : access.value==='full' ? 'tools'
+        : await acceptReply(claim.text)
+      const chair=selectedChair()?.name
+      await orca.plugin.request('room.mobileAck',{id,accepted:!issue,...(issue?{issue}:{}),activity:phoneActivity(),
+        ...(chair?{chair}:{}),viaOpenCode:roster.viaOpenCode??[]},{timeoutMs:3000})
     } catch { notice('Mobile delivery was interrupted. Check the chat before sending again.') }
   })
   orca.plugin.on('room.mobileEnded',()=>{display(false);expand(false)})
@@ -1094,13 +1653,17 @@ function bindMobile() {
 
 function bind() {
   bindMobile()
+  btn('checkChair').onclick=()=>void verifyChair()
   for (const id of ['meetingStatus','planStatus']) {
     const field = select(id)
     for (const [value,label] of Object.entries(states)) field.add(new Option(label,value))
     field.onchange = ()=>void changeStatus(field.value)
   }
-  el('archives').ontoggle = ()=>{ if ((el('archives') as HTMLDetailsElement).open) void listArchives() }
-  narrow.onchange = ()=>{ el('room').inert = !!pane && narrow.matches }
+  for(const id of ['archives','history','setupHistory']) btn(id).onclick=historyDialog
+  narrow.onchange = ()=>{
+    if(narrow.matches && pane && voice.listening==='topic') show()
+    else el('room').inert = !!pane && narrow.matches
+  }
   btn('find').onclick = ()=>toggleSearch(el('findBar').hidden)
   btn('closeFind').onclick = ()=>{ toggleSearch(false); btn('find').focus() }
   btn('previous').onclick = ()=>searchChat(-1)
@@ -1120,7 +1683,7 @@ function bind() {
   btn('cancelReply').onclick = clearReply
   btn('newTopic').onclick = () => { setFreshTopic(!freshTopic); topic.focus() }
   btn('cancelTopic').onclick = () => { setFreshTopic(false); topic.focus() }
-  target.onchange = () => { replyTo = undefined; el('replyBar').hidden = true }
+  target.onchange = () => { replyTo = undefined; el('replyBar').hidden = true; updateSend() }
   area('notes').value = room.notes
   area('notes').oninput = () => { room.notes = area('notes').value; save() }
   btn('brief').onclick = () => download('Brief')
@@ -1132,7 +1695,6 @@ function bind() {
   }
   bindConnection()
   btn('syncPeople').onclick = btn('syncInvite').onclick = syncRoster
-  btn('guide').onclick = () => run('guide')
   views()
   bindMentions(topic,el('topicMentions'),()=>({people:room.people,models:room.models,mode:access.value}))
   bindMentions(area('question'),el('questionMentions'),()=>({people:draft,models:draftModels,mode:select('newAccess').value}))
@@ -1154,40 +1716,61 @@ function bind() {
     void run('summary')
   }
   btn('stop').onclick = () => active?.abort()
+  btn('resume').onclick = () => void controlMeeting('resume')
   btn('new').onclick = btn('openNew').onclick = newMeeting
   btn('back').onclick = () => dialog.close()
   select('newAccess').onchange = setupState
   select('newFormat').onchange = setupState
+  select('meetingFocus').onchange=()=>{
+    const mode=select('meetingFocus').value
+    if(isFocusMode(mode) && !archiving && meetingState(room)!=='archived') changeFocus(mode)
+  }
   area('question').oninput = setupState
-  el('launch').onsubmit = event => {
+  el('launch').onsubmit = async event => {
     event.preventDefault()
-    if (active || btn('start').disabled) return
+    if (!dialog.open || active || archiving || btn('start').disabled) return
     const mode = select('newAccess').value
     if (mentionsChair(area('question').value,chairName()) && !selectedChair()) {
       el('startHint').textContent = 'Your chairman is unavailable. Check Chairman in People.'
       return
     }
-    const blocked = addressed(area('question').value,draft,draftModels).find(id=>requiresFull(id,draftModels))
+    const selection=resolveTargets(area('question').value,draft,draftModels)
+    if(selection.issue){
+      el('startHint').textContent=mentionError[selection.issue]
+      return
+    }
+    const blocked = selection.targets.find(id=>requiresFull(id,draftModels))
     if (mode!=='full' && blocked) {
       el('startHint').textContent = chatName(blocked,draftModels,draft)+' requires Full tools. Change the tool setting or remove the mention.'
       return
     }
-    room = { ...room, messages: [], notes: '', pins: [], people: [...draft], models:draftModels, preferences:draftPreferences, web: mode !== 'chat',
-      format:select('newFormat').value==='chat'?'chat':'debate' }
-    delete room.state
-    status.textContent = ''
-    setFreshTopic(false)
-    access.value = mode
-    area('notes').value = ''
-    dialog.close()
-    toggleSearch(false)
-    log.replaceChildren()
-    show()
-    clearReply()
-    recipients()
+    archiving=true
+    dialog.inert=true
+    try {
+      const projectId=library.pending()
+      if(projectId && !await library.currentContext(projectId)){
+        el('startHint').textContent=projectConflict
+        return
+      }
+      if(!await preserveMeeting()){
+        el('startHint').textContent='This meeting changed in another panel. Reopen Roundtable before starting.'
+        return
+      }
+    } catch {
+      el('startHint').textContent='Could not archive the current meeting. It is still open.'
+      return
+    } finally {finishArchive();dialog.inert=false}
+    if(!dialog.open) return
+    const previous=room
+    beginMeeting(draft,draftModels,draftPreferences,mode,select('newFormat').value,select('newFocus').value,library.pending())
     topic.value = area('question').value
     controls()
-    void run('send')
+    const issue=await sendOpening(previous)
+    if(issue){
+      dialog.showModal()
+      el('startHint').textContent=changedElsewhere ? conflictMessage : 'Could not start this meeting. Your question is here to retry.'
+      area('question').focus()
+    }
   }
 }
 
@@ -1195,6 +1778,9 @@ async function start() {
   const [result, data] = await Promise.all([orca.plugin.request('room.roster',undefined,{timeoutMs:12000}), orca.storage.get(key)])
   useRoster(result)
   room = restore(data, available)
+  revision=(data as {revision?:string}|null)?.revision ?? room.sessionId ?? null
+  await library.init()
+  voice.bind()
   const setup = chairPanel(state=>{
     applyChair(state)
     if (state.step !== 'welcome') {
@@ -1204,7 +1790,7 @@ async function start() {
     }
   },()=>{ if (!room.messages.length) newMeeting() })
   const initial = await setup.load()
-  btn('manageChair').onclick = ()=>{ if (!active && !syncing) setup.open() }
+  btn('manageChair').onclick = ()=>{ if (!active && !syncing && !voice.guardRecording()) setup.open() }
   recipients()
   bind()
   room.messages.forEach((m, i) => log.append(bubble(m, i)))
