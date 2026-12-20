@@ -407,10 +407,10 @@ async function run(recoveryOnly=false) {
       return
     }
     await desktop.waitForSelector('#updateNotice')
-    assert.equal(await desktop.title(),'Parallax')
-    assert.equal(await desktop.textContent('.mast .brand'),'Parallax')
+    assert.equal(await desktop.title(),'Nexus')
+    assert.equal(await desktop.textContent('.mast .brand'),'Nexus')
     assert.equal(await desktop.textContent('#updateTitle'),'Update available · v0.1.10')
-    assert.equal(await desktop.textContent('#installedVersion'),'Parallax v'+installed)
+    assert.equal(await desktop.textContent('#installedVersion'),'Nexus v'+installed)
     for(const width of [320,366,390,391,401,451,467,480,541,738,465]){
       await desktop.setViewportSize({width,height:820})
       assert(await desktop.locator('.mast').evaluate(n=>n.scrollWidth<=n.clientWidth+1),'Toolbar overflow at '+width)
@@ -429,8 +429,8 @@ async function run(recoveryOnly=false) {
     await desktop.click('#phone')
     await desktop.click('#enablePhone')
     await phone.waitForSelector('#opening')
-    assert.equal(await phone.title(),'Parallax · Start')
-    assert((await phone.textContent('.brand')).includes('Parallax'))
+    assert.equal(await phone.title(),'Nexus · Start')
+    assert((await phone.textContent('.brand')).includes('Nexus'))
     // Both pages use the same palette even though the phone has a standalone CSP.
     const theme=page=>page.evaluate(()=>{
       const paint=el=>getComputedStyle(el)

@@ -90,7 +90,7 @@ function flushNotes(){
   // currentSaved runs under the archive lock, before a replacement starts.
   queueSave()
 }
-const projectConflict='Could not verify project memory. Detach the project or reopen Parallax to review it.'
+const projectConflict='Could not verify project memory. Detach the project or reopen Nexus to review it.'
 const mentionError={
   ambiguous:'Multiple DeepSeek connections are invited. Choose one from the @ menu.',
   missing:'A mentioned advisor is unavailable in this meeting. Check the invitations or change the mention.'
@@ -509,13 +509,13 @@ function accountSetup(id:Agent, newMeeting:boolean) {
     open.hidden=state==='incompatible'
     instructions.textContent = state==='unknown' ? 'Could not verify the Z.AI login in OpenCode. Check the connection and refresh People.'
       : state==='incompatible' ? roster.codexIssue ?? 'Update Codex CLI and check again.'
-      : state==='profile' ? path+' Check the selected local account. Parallax could not match this profile.'
+      : state==='profile' ? path+' Check the selected local account. Nexus could not match this profile.'
       : state==='missing' ? (id==='glm' ? 'GLM Coding Plan uses OpenCode. Install OpenCode and connect Z.AI Coding Plan there.' :
         'Install the '+names[id]+' CLI on this computer, then check again.')
       : id==='glm' ? 'OpenCode is installed. Connect Z.AI Coding Plan in OpenCode, then check again.'
       : apiAgent(id) ? (roster.usageOnly?.includes(id) ?
         'Orca tracks usage for '+names[id]+'. That connection only provides usage information. ' : '')+
-        'If you already use '+names[id]+' in OpenCode, Parallax can use that login with Full tools.'
+        'If you already use '+names[id]+' in OpenCode, Nexus can use that login with Full tools.'
       : path+' Sign in to '+names[id]+'. If Orca shows usage only, sign in through the provider’s CLI.'
   }
   function working(value:boolean) {
@@ -540,7 +540,7 @@ function accountSetup(id:Agent, newMeeting:boolean) {
     status.textContent = roster.states[id]==='incompatible' ? 'After updating, choose Check again.'
       : !roster.synced ? 'Orca could not confirm your accounts. Try again when Orca is available.'
       : roster.states[id]==='unknown' ? 'Login check unavailable. Try again in a moment.'
-      : apiAgent(id) ? 'No reusable chat login found. You can connect a separate key for Parallax.'
+      : apiAgent(id) ? 'No reusable chat login found. You can connect a separate key for Nexus.'
       : 'After signing in, return here and choose Check again.'
     key.hidden = !apiAgent(id) || !roster.synced
   }
@@ -1582,7 +1582,7 @@ function historyDialog(){
       if(current!==room || archiving || active) throw new HistoryError('Wait for the current meeting to finish.')
       archiving=true
       try{
-        if(!await currentSaved()) throw new HistoryError('Meeting changed in another panel. Reopen Parallax first.')
+        if(!await currentSaved()) throw new HistoryError('Meeting changed in another panel. Reopen Nexus first.')
         await commit({...room,name})
         room.name=name
       }finally{finishArchive();controls()}
@@ -1598,7 +1598,7 @@ function historyDialog(){
       archiving=true
       controls()
       try{
-        if(!await preserveMeeting()) throw new HistoryError('Meeting changed in another panel. Reopen Parallax first.')
+        if(!await preserveMeeting()) throw new HistoryError('Meeting changed in another panel. Reopen Nexus first.')
         await commit(restored)
         voice.reset()
         room=restored
@@ -1753,7 +1753,7 @@ function bindMobile() {
       enable.hidden=enabled && result.ready
       enable.textContent=enabled?'Reopen Start tab':'Enable phone start'
       el('phoneInfo').textContent=result.error || (enabled
-        ? (result.ready?'Ready. Open this workspace → session sidebar → Parallax · Start on your paired phone. Keep the computer awake.':'Waiting for the Start tab. Reopen it if it was closed.')+' Orca reopens it on startup. Anyone controlling it can start meetings and use advisor quota.'
+        ? (result.ready?'Ready. Open this workspace → session sidebar → Nexus · Start on your paired phone. Keep the computer awake.':'Waiting for the Start tab. Reopen it if it was closed.')+' Orca reopens it on startup. Anyone controlling it can start meetings and use advisor quota.'
         : 'Keep a Start tab in this workspace, including after Orca restarts. Anyone controlling the tab can start a meeting and use advisor quota. Previous meetings stay private and are archived before replacement.')
     } catch {el('phoneInfo').textContent='Unable to check the Start tab. Try again.'}
     finally {enable.disabled=disable.disabled=false}
@@ -1777,7 +1777,7 @@ function bindMobile() {
     toggle.hidden = !el('mobileEmpty').hidden
     toggle.textContent = live ? 'Stop sharing' : 'Open mobile tab'
     el('mobileInfo').textContent = error || (live
-      ? 'Keep Parallax open on desktop. Leaving the Start tab keeps rejoining available until sharing expires. Stop sharing here to revoke access.'
+      ? 'Keep Nexus open on desktop. Leaving the Start tab keeps rejoining available until sharing expires. Stop sharing here to revoke access.'
       : 'This tab shares the chat, private notes, pins and plan for up to two hours or until a new meeting starts.') +
       (replies.checked ? ' Anyone controlling this tab can send as you, use advisor quota, pause, resume or end and archive the meeting.' : '')
   }
@@ -1901,7 +1901,7 @@ function bind() {
   btn('exportLocal').onclick=async()=>{
     try{
       const data=transcript(room.messages)+'\n## Private notes\n\n'+room.notes+'\n\n## Unsent draft\n\n'+topic.value
-      await orca.files?.saveAs({suggestedName:'Parallax private recovery.md',mimeType:'text/markdown',data})
+      await orca.files?.saveAs({suggestedName:'Nexus private recovery.md',mimeType:'text/markdown',data})
     }catch{notice('Export failed. Keep this panel open and try again.')}
   }
   btn('brief').onclick = () => download('Brief')
@@ -1975,7 +1975,7 @@ function bind() {
         return
       }
       if(!await preserveMeeting()){
-        el('startHint').textContent='This meeting changed in another panel. Reopen Parallax before starting.'
+        el('startHint').textContent='This meeting changed in another panel. Reopen Nexus before starting.'
         return
       }
     } catch {
@@ -2045,5 +2045,5 @@ async function start() {
 }
 start().catch(e => {
   document.body.inert=false
-  notice('Parallax could not open. ' + (e instanceof Error ? e.message : 'Check the plugin logs.'))
+  notice('Nexus could not open. ' + (e instanceof Error ? e.message : 'Check the plugin logs.'))
 })

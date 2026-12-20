@@ -84,7 +84,7 @@ async function ownerChat(bot:Bot, signal:AbortSignal, call:Call) {
 const setupKey = 'chairman-v1'
 const fingerprint = (id:string)=>createHash('sha256').update(id).digest('hex')
 type Store = Pick<StorageApi,'get'|'set'>
-type Setting = {step:'off'} | {step:'pending'; name:string; automatic:boolean; existing:string[]; prepared?:boolean; identityVersion?:2|3} |
+type Setting = {step:'off'} | {step:'pending'; name:string; automatic:boolean; existing:string[]; prepared?:boolean; identityVersion?:2|3|4} |
   {step:'linked'; bot:Bot; enabled:boolean; automatic:boolean}
 
 export async function configuredChair(storage:Store) {
@@ -124,9 +124,9 @@ export async function setupChair(storage:Store, input:ChairAction, signal:AbortS
         // Explicit opt-in only. A name, meter or partial specialty is never proof.
         const candidate=matches.length===1 ? matches[0] : undefined
         const bot=candidate && activeBot(candidate)
-        if(!bot || bot.name!==name || candidate.specialty!==chairIdentity(name) ||
+        if(!bot || bot.name!==name || !(['Nexus','Parallax','Roundtable'] as const).some(product=>candidate.specialty===chairIdentity(name,product)) ||
           !Array.isArray(candidate.linked) || candidate.linked.length || !await ownerChat(bot,signal,call))
-          return {error:'No unique active dedicated Parallax chair with that exact name, identity, no projects and an owner Home Chat was verified.'}
+          return {error:'No unique active dedicated Nexus chair with that exact name, identity, no projects and an owner Home Chat was verified.'}
         const linked={step:'linked' as const,bot,enabled:true,automatic:input.automatic}
         await storage.set(setupKey,linked)
         return {...linked,available:true}
@@ -138,7 +138,7 @@ export async function setupChair(storage:Store, input:ChairAction, signal:AbortS
         await storage.set(setupKey,{...pending,existing})
         if (input.action === 'prepare') {
           const prepared = await prepareNativeChair(name,signal,call)
-          if (prepared) await storage.set(setupKey,{...pending,existing,prepared,identityVersion:3})
+          if (prepared) await storage.set(setupKey,{...pending,existing,prepared,identityVersion:4})
           return {...pending,prepared}
         }
         return pending
@@ -151,7 +151,8 @@ export async function setupChair(storage:Store, input:ChairAction, signal:AbortS
       const bot = activeBot(matches[0])
       if (checking && (!bot || !matches[0].specialty)) return waiting
       // A form prepared before the rename still has the original identity.
-      const identity=saved.identityVersion===3 ? chairIdentity(name).split('.')[0]+'.'
+      const identity=saved.identityVersion===4 ? chairIdentity(name).split('.')[0]+'.'
+        : saved.identityVersion===3 ? 'You are '+name+', the advisory chair for Parallax.'
         : saved.identityVersion===2 ? 'You are '+name+', the advisory chair for Ariadne’s Wake.'
         : 'You are '+name+', the advisory chair for Roundtable.'
       if (checking && (matches[0].name !== name || !matches[0].specialty.startsWith(identity) ||
@@ -179,11 +180,20 @@ export async function setupChair(storage:Store, input:ChairAction, signal:AbortS
     }
     return result
   } catch {
-    return {error:'Parallax couldn’t verify or save the chairman. Check that Orca is running and try again.'}
+    return {error:'Nexus couldn’t verify or save the chairman. Check that Orca is running and try again.'}
   }
 }
 
-const chairHeader='Parallax chair request '
+const chairHeader='Nexus chair request '
+// Saved checks carry the UUID only. Accept exact first lines from older versions.
+const chairHeaders=[chairHeader,'Parallax chair request ','Roundtable chair request ','Ariadne’s Wake chair request ']
+function chairRequestId(text:unknown) {
+  if(typeof text!=='string') return
+  const line=text.split(/\r?\n/,1)[0]
+  const prefix=chairHeaders.find(value=>line.startsWith(value))
+  const id=prefix && line.slice(prefix.length)
+  return id && uuid.test(id) ? id : undefined
+}
 function chairPrompt(request: ChairRequest) {
   const task = request.purpose === 'summary'
     ? 'Write a short decision brief. Give a recommendation, the strongest objection, remaining uncertainty and a concrete next step. Keep useful source URLs. Under 160 words.'
@@ -226,20 +236,18 @@ function chairPrompt(request: ChairRequest) {
 }
 
 const codexConflict='Another Codex window, terminal or chat has this conversation open.'
-function conflictAfterRequest(history:any, prompt?:string) {
+function conflictAfterRequest(history:any, headerId?:string) {
   const entries=history.entries?.filter((entry:any)=>entry.kind!=='status' && entry.kind!=='notice')
   const error=entries?.at(-1)
   const previous=entries?.at(-2)
   if(error?.kind!=='error' || !error.text?.startsWith(codexConflict) ||
      previous?.kind!=='message' || previous.role!=='user' || typeof previous.text!=='string') return false
-  const header=previous.text.split(/\r?\n/,1)[0]
-  const prefix=[chairHeader,'Roundtable chair request ','Ariadne’s Wake chair request '].find(value=>header.startsWith(value))
-  return !!prefix && uuid.test(header.slice(prefix.length)) &&
-    (!prompt || header===prompt.split('\n',1)[0])
+  const id=chairRequestId(previous.text)
+  return !!id && (!headerId || id===headerId)
 }
 
 // A failed Codex turn can leave history.state absent indefinitely. Only the
-// specific Parallax conflict can recover this way. Check Orca's live view
+// specific chair conflict can recover this way. Check Orca's live view
 // separately so an unknown history alone never licenses a send.
 async function checkChair(bot:Bot,session:string,signal:AbortSignal,call:Call) {
   const unavailable={error:'The selected bot’s Home Chat is not idle. Check it in Orca first.'}
@@ -341,7 +349,7 @@ export async function consultChair(request:ChairRequest, signal:AbortSignal, cal
     if(!history) return pending || verified ? unconfirmed() : terminal()
     if (history.kind !== 'chat' || history.orcaSessionId !== session || !Array.isArray(history.entries)) return terminal()
     const tail=history.entries.findLast((e:any)=>e.kind!=='notice' && e.kind!=='status')
-    if(bot.agent==='codex' && conflictAfterRequest(history,chairHeader+headerId)){
+    if(bot.agent==='codex' && conflictAfterRequest(history,headerId)){
       return {conflict:true,error:'Codex reported that the chair’s conversation was open elsewhere. Retry the chair once it’s idle. If this repeats, check for another open copy.'}
     }
     if((!pending && !verified) || tail?.kind==='error') return terminal()
@@ -350,12 +358,11 @@ export async function consultChair(request:ChairRequest, signal:AbortSignal, cal
     const start = messages.findLastIndex((e:any) => e.role === 'user')
     const last = messages.at(-1)
     // Never import an older answer or a response to a concurrent Home Chat message.
-    const matches=start>=0 && typeof messages[start].text==='string' &&
-      messages[start].text.split(/\r?\n/,1)[0]===chairHeader+headerId
+    const matches=start>=0 && chairRequestId(messages[start].text)===headerId
     // A newer user entry supersedes even a pending receipt. A read during
     // startup can still be empty or show only the preceding conversation.
     if(!matches && ((start>=0 && history.state==='done') || messages.some((m:any)=>m.role==='user' &&
-        typeof m.text==='string' && m.text.split(/\r?\n/,1)[0]===chairHeader+headerId))) return terminal()
+        chairRequestId(m.text)===headerId))) return terminal()
     if(pending || history.state==='working') return unconfirmed()
     if(history.state!=='done' || !verified || !matches ||
         last?.role !== 'assistant' || typeof last.text !== 'string' || !last.text.trim()) return terminal()

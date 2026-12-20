@@ -25,8 +25,8 @@ export type ChairCheck = {requestId:string;headerId:string}
 export type ChairRequest = {check?:ChairCheck; botId:string; purpose:'guide'|'summary'|'moderate'|'mention'; discussion:string; remaining?:number; focus?:import('./focus.ts').FocusMode; project?:string }
 export type ChairAnswer = {text:string; name:string} | {error:string;conflict?:boolean;notSent?:boolean;check?:ChairCheck}
 export type BotList = {bots:Bot[]; error?:string}
-export function chairIdentity(name:string) {
-  return 'You are ' + name + ', the advisory chair for Parallax. Keep independent views focused on the host’s question, surface disagreements and recommend a next step. Advise only. Never execute tasks or contact others.'
+export function chairIdentity(name:string, product:'Nexus'|'Parallax'|'Roundtable'='Nexus') {
+  return 'You are ' + name + ', the advisory chair for ' + product + '. Keep independent views focused on the host’s question, surface disagreements and recommend a next step. Advise only. Never execute tasks or contact others.'
 }
 export type ChairSetup =
   | {step:'welcome'|'off'}
@@ -108,7 +108,7 @@ export type PhoneLineup = {people:Agent[];chair:string;viaOpenCode:Agent[]}
 export type PhoneIssue = 'options'|'dialog'|'busy'|'draft'|'archive'|'save'|'advisors'|'changed'|'tools'|'unavailable'|'shared'|'capacity'|'unclaimed'|'missing'|'ambiguous'
 export type PhoneStatus = {enabled:boolean;ready:boolean;error?:string;workspaces?:{name:string;id:string}[]}
 
-export const installedVersion='0.1.6'
+export const installedVersion='0.1.7'
 export type UpdateInfo={installed:string;latest?:string;nextCheck:number;laterUntil?:number}
 
 declare module 'orca' {

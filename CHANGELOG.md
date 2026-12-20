@@ -1,4 +1,14 @@
-# Parallax changes
+# Nexus changes
+
+## [0.1.7](https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.1.7) · December 19, 2026
+
+**Parallax is now Nexus.** Your meetings, notes, saved boards and chairman connection carry over when you update the existing plugin.
+
+- Choose **Open Nexus** in the status bar or command palette. The cyan and violet X marks the desktop panel and phone views.
+- On a paired phone, choose **Nexus · Start** or **Nexus · Mobile** in the workspace sidebar.
+- You can check pending chair replies from Parallax and Roundtable without sending the question again. Previously linked chairs keep their identities.
+
+The plugin ID remains `sotamachine.roundtable`. No new permissions are required.
 
 ## [0.1.6](https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.1.6) · December 19, 2026
 

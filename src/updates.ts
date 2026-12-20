@@ -50,7 +50,7 @@ export async function publicCatalog(){
 }
 
 // This fixed Orca link opens a listing. It cannot install, approve or restart
-// Parallax. Neither catalog data nor panel input supplies a URL or executable.
+// Nexus. Neither catalog data nor panel input supplies a URL or executable.
 function openListing(){
   const link='orca://plugins/sotamachine.roundtable?catalog=community'
   const root=process.env.SystemRoot

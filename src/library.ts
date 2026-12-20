@@ -40,12 +40,12 @@ export function toolsPanel(hooks:{
     choose.dispatchEvent(new Event('change'))
   }
   async function persist(edit:LibraryEdit,status:HTMLElement){
-    if(busy || !loaded){status.textContent='Library unavailable. Reopen Parallax to retry.';return false}
+    if(busy || !loaded){status.textContent='Library unavailable. Reopen Nexus to retry.';return false}
     busy=true
     try{
       const result=await orca.plugin.request('room.libraryCommit',edit)
       if(result.changed){
-        status.textContent='Another panel changed these settings. Reopen Parallax before saving.'
+        status.textContent='Another panel changed these settings. Reopen Nexus before saving.'
         return false
       }
       library=libraryFrom({...library,[edit.section]:edit.value})
@@ -207,7 +207,7 @@ export function toolsPanel(hooks:{
       else{text.focus();text.select();status.textContent='Text selected. Use your system copy shortcut.'}
     }
     button('exportHandoff').onclick=async()=>{
-      try{await orca.files?.saveAs({suggestedName:'Parallax handoff.md',mimeType:'text/markdown',data:text.value})}
+      try{await orca.files?.saveAs({suggestedName:'Nexus handoff.md',mimeType:'text/markdown',data:text.value})}
       catch{status.textContent='Could not export. Use Copy instead.'}
     }
   }

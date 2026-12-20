@@ -1,6 +1,6 @@
 ---
 name: roundtable-advisor
-description: Discuss the host's question in Parallax.
+description: Discuss the host's question in Nexus.
 tools: []
 subagents: []
 ---

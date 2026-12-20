@@ -1,13 +1,14 @@
 {
   "manifestVersion": 2,
   "id": "roundtable",
-  "name": "Parallax",
-  "version": "0.1.6",
+  "name": "Nexus",
+  "version": "0.1.7",
   "license": "MIT",
-  "description": "Ask multiple AI advisors one question and turn their debate into a decision brief. Click Open Parallax in the desktop status bar to start.",
+  "description": "Ask multiple AI advisors one question and turn their debate into a decision brief. Click Open Nexus in the desktop status bar to start.",
+  "icon": "images/icon.png",
   "cover": {
-    "path": "images/cover.png",
-    "alt": "Parallax, your AI advisory board in Orca"
+    "path": "images/cover.jpg",
+    "alt": "Nexus with cyan and violet neurons forming the X on a dark navy background"
   },
   "screenshots": [{
     "path": "images/plan.png",
@@ -22,21 +23,21 @@
   "contributes": {
     "commands": [{
       "id": "roundtable.open",
-      "title": "Open Parallax",
+      "title": "Open Nexus",
       "when": "workspace"
     }],
     "statusBarItems": [{
       "id": "launch",
-      "text": "Open Parallax",
+      "text": "Open Nexus",
       "icon": "bot",
       "tone": "accent",
-      "tooltip": "Open Parallax in the right sidebar",
+      "tooltip": "Open Nexus in the right sidebar",
       "command": "roundtable.open"
     }],
     "panels": [{
       "id": "roundtable",
-      "title": "Parallax",
-      "icon": { "path": "M2 12 15 3h15L17 12zM2 15h12L2 29zM18 15 30 6v10l-12 9H9z", "viewBox": "0 0 32 32", "mode": "fill" },
+      "title": "Nexus",
+      "icon": { "path": "M4 4Q11 7 16 16T28 28M10 8 10 3M22 24 22 29M2.5 4a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M26.5 28a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M28 4Q21 7 16 16T4 28M22 8 22 3M10 24 10 29M26.5 4a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M2.5 28a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M13 16a3 3 0 1 0 6 0a3 3 0 1 0 -6 0", "viewBox": "0 0 32 32", "mode": "stroke" },
       "entry": "src/panel.html",
       "ui": "html",
       "whenHidden": "keep"

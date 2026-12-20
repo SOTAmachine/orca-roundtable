@@ -126,10 +126,10 @@ test('one verified idle owner chat recovers from a Codex conflict without changi
   assert.deepEqual(commands.map(c=>c[1]),['list','chats','read','show','send','wait','read'])
   assert.equal(commands[3][2],chat)
   assert.ok(!commands[4][3].includes('private content'))
-  assert.ok(commands[4][3].startsWith('Parallax chair request '))
+  assert.ok(commands[4][3].startsWith('Nexus chair request '))
 })
 
-for(const name of ['Parallax','Ariadne’s Wake']) test(name+' chair requests recover from an idle conflict',async()=>{
+for(const name of ['Nexus','Parallax','Ariadne’s Wake']) test(name+' chair requests recover from an idle conflict',async()=>{
   const {call}=simulate()
   const entries=[{...failedTurn[0],text:name+' chair request '+requestId},failedTurn[1]]
   const answer=await consultChair(question,signal,async args=>{
@@ -317,10 +317,10 @@ function desktop(options:{draft?:boolean;remote?:boolean;differentWindow?:boolea
   return {commands,call}
 }
 
-for(const oldName of ['Roundtable','Ariadne’s Wake']) test('an unfinished '+oldName+' setup still verifies the previously prepared identity',async()=>{
+for(const oldName of ['Roundtable','Ariadne’s Wake','Parallax']) test('an unfinished '+oldName+' setup still verifies the previously prepared identity',async()=>{
   const db=store()
   const input={name:bot.name,automatic:true}
-  await db.set('chairman-v1',{step:'pending',...input,existing:[],prepared:true,...(oldName==='Roundtable'?{}:{identityVersion:2})})
+  await db.set('chairman-v1',{step:'pending',...input,existing:[],prepared:true,...(oldName==='Roundtable'?{}:{identityVersion:oldName==='Parallax'?3:2})})
   const result=await setupChair(db,{...input,action:'check'},signal,async args=>{
     if(args[1]==='list') return {bots:[{...bot,specialty:'You are Test Chair, the advisory chair for '+oldName+'.'}]}
     if(args[1]==='chats') return {bot:bot.name,chats:[{home:true,homeOf:'owner',closed:false,id:chat}]}
@@ -358,6 +358,8 @@ test('native setup prepares the form once, waits for owner creation and links on
   specialty='You are Test Chair, the advisory chair for Roundtable.'
   assert.ok('error' in await check())
   specialty='You are Test Chair, the advisory chair for Ariadne’s Wake.'
+  assert.ok('error' in await check())
+  specialty=chairIdentity(bot.name,'Parallax')
   assert.ok('error' in await check())
   specialty=chairIdentity(bot.name)
   assert.equal('error' in await check(),false)
@@ -694,6 +696,36 @@ test('explicit reconnect requires an exact dedicated identity, unique local matc
     assert.equal(!!await configuredChair(storage),state==='ok')
   }
 })
+
+for(const product of ['Parallax','Roundtable'] as const) {
+  test(product+' chairs reconnect only with their complete original identity',async()=>{
+    const {call}=simulate()
+    const input={action:'relink' as const,name:bot.name,automatic:true}
+    const identity='You are Test Chair, the advisory chair for '+product+'. Keep independent views focused on the host’s question, surface disagreements and recommend a next step. Advise only. Never execute tasks or contact others.'
+    for(const specialty of [identity,identity+' extra']){
+      const storage=store()
+      await setupChair(storage,input,signal,async args=>args[1]==='list'?{bots:[{...bot,specialty,linked:[]}]}:call(args))
+      assert.equal((await configuredChair(storage))?.bot.id,specialty===identity?id:undefined)
+    }
+  })
+}
+
+for(const product of ['Nexus','Parallax','Roundtable','Ariadne’s Wake']) {
+  test(product+' receipts require the exact request ID and never resend',async()=>{
+    const {call,commands}=simulate()
+    const check={headerId:id,requestId}
+    for(const suffix of [id,chat,id+' extra']){
+      const answer=await consultChair({...question,check},signal,async args=>{
+        const data=await call(args)
+        if(args[1]!=='read') return data
+        const user={kind:'message',role:'user',text:product+' chair request '+suffix+'\r\nExample'}
+        return {...data,entries:[user,{kind:'message',role:'assistant',text:'Verified'}]}
+      })
+      assert.equal('text' in answer,suffix===id)
+    }
+    assert.ok(!commands.some(args=>args[1]==='send'))
+  })
+}
 
 test('only a definite lost receipt with empty, idle history ends a failed lookup',async()=>{
   for(const kind of ['not_found','request_expired','unknown_request','network','runtime_unavailable','working','read failure','timeout']){

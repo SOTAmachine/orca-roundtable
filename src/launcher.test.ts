@@ -22,15 +22,15 @@ async function launch(plugins:unknown[], fail=false) {
   } finally { await host.deactivate() }
 }
 
-test('the status bar and command palette open the approved Parallax panel only on request',async()=>{
+test('the status bar and command palette open the approved Nexus panel only on request',async()=>{
   const {commands,statusBarItems,panels} = manifest.contributes
   assert.equal(manifest.id,'roundtable')
-  assert.equal(manifest.name,'Parallax')
+  assert.equal(manifest.name,'Nexus')
   assert.equal(panels[0].id,'roundtable')
   assert.equal(panels[0].title,manifest.name)
   assert.equal(statusBarItems[0].text,commands[0].title)
   assert.equal(statusBarItems[0].command,commands[0].id)
-  assert.equal(commands[0].title,'Open Parallax')
+  assert.equal(commands[0].title,'Open Nexus')
   assert.equal(commands[0].when,'workspace')
   for(const key of ['local.roundtable','sotamachine.roundtable','SOTAmachine.roundtable']){
     const {calls}=await launch([active('other.roundtable'),active(key)])

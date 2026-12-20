@@ -9,6 +9,16 @@ function fresh(text = 'Plan a park') {
   room.messages.push({ by: 'you', text })
   return room
 }
+test('new prompts and exports use Nexus and preserve historical names in user text',()=>{
+  const text='Compare Parallax with Roundtable.'
+  const {messages}=fresh(text)
+  const page={url:'https://example.org/',text:'Example'}
+  const prompt=makePrompt('claude',messages,false,false,people,'web',page)
+  assert.ok(prompt.includes('Nexus retrieved this public page') && prompt.includes(text))
+  const exported=transcript(messages)
+  assert.ok(exported.startsWith('# Nexus\n') && exported.includes(text))
+})
+
 const signal = () => new AbortController().signal
 const pass = { text: '[[pass]]' }
 

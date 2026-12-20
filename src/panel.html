@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Parallax</title>
+  <title>Nexus</title>
   <link rel="stylesheet" href="./brand.css">
   <link rel="stylesheet" href="./panel.css">
 </head>
@@ -42,11 +42,11 @@
       <symbol id="cross" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
       <symbol id="logo" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12 1 22 7v10L12 23 2 17V7zM12 6 7 9v6l5 3 5-3V9z"/><circle cx="12" cy="12" r="2" fill="currentColor"/></symbol>
       <symbol id="roundtable" viewBox="0 0 32 32">
-        <g stroke="none" fill="currentColor">
-          <path d="M2 12 15 3h15L17 12z"/>
-          <path d="M2 15h12L2 29z" opacity=".68"/>
-          <path d="M18 15 30 6v10l-12 9H9z" opacity=".88"/>
+        <g stroke-width="2.8" stroke-linecap="round" fill="none">
+          <path stroke="var(--accent)" d="M4 4Q11 7 16 16T28 28M10 8 10 3M22 24 22 29M2.5 4a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M26.5 28a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0"/>
+          <path stroke="#9a75f2" d="M28 4Q21 7 16 16T4 28M22 8 22 3M10 24 10 29M26.5 4a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M2.5 28a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0"/>
         </g>
+        <circle cx="16" cy="16" r="3.7" stroke="none" fill="var(--bright)"/>
       </symbol>
       <symbol id="chatIcon" viewBox="0 0 24 24"><path d="M20.5 12a8.5 8.5 0 0 1-12 7.7L3 21l1.4-5A8.5 8.5 0 1 1 20.5 12Z"/><path d="M8 10.5h8M8 14h5"/></symbol>
       <symbol id="playIcon" viewBox="0 0 24 24"><path d="M6 4.5v15l13-7.5z"/></symbol>
@@ -57,7 +57,7 @@
   </svg>
   <header>
     <div class="mast">
-      <div class="brand"><svg><use href="#roundtable"/></svg>Parallax</div>
+      <div class="brand"><svg><use href="#roundtable"/></svg>Nexus</div>
       <span id="title"></span>
       <button id="history" aria-label="Meeting history" title="Meeting history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/></svg></button>
       <button id="find" aria-label="Find in chat" title="Find in chat" aria-expanded="false" aria-controls="findBar"><svg><use href="#searchIcon"/></svg></button>
@@ -85,7 +85,7 @@
       </section>
       <strong>Share the current meeting</strong>
       <p id="mobileEmpty" hidden>Send the first message to enable sharing.</p>
-      <p>On your paired phone, open this workspace’s session sidebar. Choose <strong>Parallax · Start</strong> to rejoin a shared meeting or <strong>Parallax · Mobile</strong> for a separate view.</p>
+      <p>On your paired phone, open this workspace’s session sidebar. Choose <strong>Nexus · Start</strong> to rejoin a shared meeting or <strong>Nexus · Mobile</strong> for a separate view.</p>
       <label id="mobileChoice"><input type="checkbox" id="mobileReply" autocomplete="off">Allow replies and meeting controls</label>
       <p id="mobileInfo" role="status"></p>
       <button class="primary" id="mobileToggle" disabled>Open mobile tab</button>
@@ -236,14 +236,14 @@
   <dialog id="chairSetup" aria-labelledby="chairHeading">
     <form id="chairForm">
       <div class="row">
-        <div class="brand"><svg aria-hidden="true"><use href="#roundtable"/></svg>Parallax</div>
+        <div class="brand"><svg aria-hidden="true"><use href="#roundtable"/></svg>Nexus</div>
         <button id="closeChair" type="button" aria-label="Close chairman setup"><svg><use href="#cross"/></svg></button>
       </div>
-      <h2 id="chairHeading">Welcome to Parallax</h2>
+      <h2 id="chairHeading">Welcome to Nexus</h2>
       <div id="chairIntro">
         <p>Invite at least two advisors, ask a question and compare their answers.</p>
         <div class="launchTips">
-          <p><svg><use href="#roundtable"/></svg><span>Come back anytime with <strong>Open Parallax</strong> in the bottom bar or command palette.</span></p>
+          <p><svg><use href="#roundtable"/></svg><span>Come back anytime with <strong>Open Nexus</strong> in the bottom bar or command palette.</span></p>
           <p><svg><use href="#chatIcon"/></svg><span>Choose <strong>Set up mobile</strong> on the next screen to start and rejoin meetings from a paired phone.</span></p>
           <p><svg><use href="#notesIcon"/></svg><span>Find saved decisions or reopen a discussion in <strong>Meeting history</strong>.</span></p>
         </div>
@@ -253,12 +253,12 @@
       <div id="chairNameStep" hidden>
         <label for="chairName">Chairman’s name</label>
         <input id="chairName" type="text" maxlength="40" placeholder="For example, Atlas" autocomplete="off" spellcheck="false">
-        <p class="fine">Parallax will use Orca’s desktop controls to fill in the name and advisory instructions. Review the bot and click Create in Orca to finish.</p>
+        <p class="fine">Nexus will use Orca’s desktop controls to fill in the name and advisory instructions. Review the bot and click Create in Orca to finish.</p>
         <button type="button" id="relinkChair">Reconnect matching dedicated chair</button>
         <button type="button" id="manualChair">Set up manually instead</button>
       </div>
       <div id="chairCreateStep" hidden>
-        <p id="chairReview">Check the name and identity in Orca’s New bot window, then click <strong>Create</strong>. Parallax will connect your chairman automatically.</p>
+        <p id="chairReview">Check the name and identity in Orca’s New bot window, then click <strong>Create</strong>. Nexus will connect your chairman automatically.</p>
         <details id="chairManual">
           <summary>Set up manually</summary>
           <ol>
@@ -272,7 +272,7 @@
       </div>
       <div id="chairPreferences" hidden>
         <label><input id="autoChair" type="checkbox">Guide discussions automatically</label>
-        <p class="fine">The chairman reviews the opening replies and wraps up with a recommendation or a question for you. Shared discussion can stay in the bot’s Home Chat and memory. Private notes stay in Parallax.</p>
+        <p class="fine">The chairman reviews the opening replies and wraps up with a recommendation or a question for you. Shared discussion can stay in the bot’s Home Chat and memory. Private notes stay in Nexus.</p>
       </div>
       <p class="fine" id="chairExtra" role="status"></p>
       <p id="chairError" class="fine" role="alert"></p>

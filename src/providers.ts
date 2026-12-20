@@ -168,14 +168,14 @@ export function restrictedAdvisor(agents:unknown, name:string):boolean {
 
 async function advisorArgs(file:string,cwd:string,signal:AbortSignal) {
   const name = 'roundtable-'+randomUUID()
-  const advisor = {description:'Text-only Parallax advisor',mode:'primary',
+  const advisor = {description:'Text-only Nexus advisor',mode:'primary',
     prompt:'Give text advice only. Never use tools.',permissions:[{action:'*',resource:'*',effect:'deny'}]}
   writeFileSync(join(cwd,'opencode.json'),JSON.stringify({agents:{[name]:advisor}}),{flag:'wx',mode:0o600})
   const {stdout} = await promisify(execFile)(file,['debug','agents','--standalone'],{
     cwd,signal,windowsHide:true,shell:false,timeout:8000,maxBuffer:1_000_000,encoding:'utf8'
   })
   if (!restrictedAdvisor(JSON.parse(stdout),name)) throw Error()
-  return ['run','--standalone','--archived','--title','Parallax','--format','json','--agent',name,'--model',freeDeepSeek]
+  return ['run','--standalone','--archived','--title','Nexus','--format','json','--agent',name,'--model',freeDeepSeek]
 }
 
 export function freeLimit(stdout:string) {
@@ -319,7 +319,7 @@ export async function execute(id: Agent, command: Command, prompt: string, signa
       stdin = JSON.stringify({event:'user',message:{content:[{type:'text',text:prompt}]}}) + '\n'
     } else if (id==='devin') {
       // Noninteractive Devin cannot prompt to trust a workspace. Scope the flag to
-      // this one Full tools invocation in an empty directory created by Parallax.
+      // this one Full tools invocation in an empty directory created by Nexus.
       if (!lstatSync(cwd).isDirectory() || readdirSync(cwd).length) return {error:'Devin requires an empty directory.'}
       args = ['--respect-workspace-trust','false',...args,prompt]
       stdin = ''

@@ -28,14 +28,14 @@ export function chairPanel(changed:(state:ChairSetup)=>void, finished:()=>void) 
     const welcome = step === 'welcome'
     const connect = step === 'pending'
     const manage = step === 'linked'
-    el('chairHeading').textContent = welcome ? 'Welcome to Parallax'
+    el('chairHeading').textContent = welcome ? 'Welcome to Nexus'
       : manage ? linked!.bot.name + ' · Chairman' : connect ? pending?.prepared ? 'Confirm in Orca' : 'Finish setup in Orca' : 'Name your chairman'
     el('chairIntro').hidden = !welcome
     el('chairNameStep').hidden = step !== 'name'
     el('chairCreateStep').hidden = !connect
     el('chairPreferences').hidden = welcome || connect
     el('chairExtra').textContent = welcome ? 'You can change this later in People.'
-      : manage ? !enabled ? 'Disconnect to set up a new bot. This leaves the original bot in Orca and removes its link to Parallax.'
+      : manage ? !enabled ? 'Disconnect to set up a new bot. This leaves the original bot in Orca and removes its link to Nexus.'
         : !linked!.available ? 'This bot is unavailable. Check its Home Chat in Orca, then save to retry.'
         : 'Turning this off keeps your bot in Orca.'
       : connect ? pending?.prepared ? 'Waiting for ' + pending.name + '…' : 'Check for an open form in Orca before starting another.' : ''
