@@ -1,6 +1,6 @@
 # Roundtable changes
 
-## 0.1.5 · Unreleased
+## [0.1.5](https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.1.5) · December 19, 2026
 
 **Get an update notice between meetings.** Starting with v0.1.5, the desktop panel checks Orca’s community catalog once a day. You can see your installed version under **People**.
 
@@ -8,7 +8,7 @@
 - **Update in Orca** opens Roundtable’s plugin page. Orca handles installation and any permission review.
 - **Later** hides the reminder for that version for 24 hours. The notice also stays hidden during discussions, dictation and phone sharing.
 
-**On v0.1.4 or earlier?** Once v0.1.5 is available, open **Settings → Plugins → Updates** in Orca to get it. Earlier versions can’t show this reminder.
+**On v0.1.4 or earlier?** Open **Settings → Plugins → Updates** in desktop Orca to check for v0.1.5. Earlier versions can’t show this reminder.
 
 ## [0.1.4](https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.1.4) · December 19, 2026
 
@@ -33,6 +33,6 @@
 
 **Follow the discussion on your phone.** The read-only view includes chat, notes and the plan. This release also added foldable layouts and DeepSeek Free through OpenCode.
 
-## [0.1.0](https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.1.0) · December 18, 2026
+## [0.1.0](https://github.com/SOTAmachine/orca-roundtable/tree/v0.1.0) · December 18, 2026
 
 **Bring multiple AI advisors into one Orca panel.** Compare independent answers, challenge assumptions and ask an optional chairman for a recommendation.

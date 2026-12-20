@@ -13,7 +13,7 @@ A shared advisory board in Orca’s right sidebar. Invite advisors, choose their
 Use Orca 1.4.291 or later. In Settings → Plugins, search for **Roundtable** in the community catalog or install directly from the GitHub repository with the Orca CLI.
 
 ```powershell
-orca plugin install SOTAmachine/orca-roundtable@v0.1.4 --json
+orca plugin install SOTAmachine/orca-roundtable@v0.1.5 --json
 ```
 
 Review the permissions before approving. Roundtable runs a trusted Node worker with your account’s access to the machine. It can start local AI tools, contact providers, retrieve public pages, and use Orca’s desktop controls during account and chairman setup. It stores meetings and private notes locally and can save API keys in Orca’s protected secret storage. If you open the mobile view, the worker shares the current discussion, notes and plan with a local Orca browser tab. You can also allow that tab to send messages as you. Your provider usage limits and fees apply. No subscription or model access is included.
