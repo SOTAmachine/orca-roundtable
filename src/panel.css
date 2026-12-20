@@ -70,15 +70,19 @@ header button,.mast .brand { flex-shrink:0 }
 #mobileInfo { color:var(--sub); margin-top:6px }
 #mobileToggle { margin-top:10px }
 #mobileToggle:disabled { opacity:.65 }
-@media(max-width:466px) {
+#find,#save { padding:7px }
+@media(max-width:540px) {
   .mast { gap:3px }
-  #phone,#find,#save { padding:4px }
+  #phone,#find,#save,#history { padding:4px }
   #new .meetingLabel { display:none }
 }
-@media(max-width:365px) {
-  #phone svg,#new>span { display:none }
+@media(max-width:450px) {
+  #phone span { display:none }
 }
-#find,#save { padding:7px }
+@media(max-width:400px) {
+  #new>span { display:none }
+  .mast .brand { font-size:14px; gap:5px }
+}
 #find svg,#save svg { width:17px; height:17px }
 #findBar { display:flex; gap:5px; align-items:center; padding:6px var(--pad); border-bottom:1px solid var(--line); color:var(--sub); background:var(--surface) }
 #findText { padding:4px; background:none; border:0; color:var(--ink); flex:1 }
@@ -376,7 +380,7 @@ article[data-phase]::before {
 #historyDialog #historyInfo { margin:9px 0 }
 #historyDialog #meetingName { flex-basis:100% }
 .setupLinks { margin-bottom:10px }
-@media(max-width:390px){.mast .brand {font-size:0;gap:0}}
+@media(max-width:319px){.mast .brand {font-size:0;gap:0}}
 #archiveList p { max-height:46vh; overflow:auto; margin-block:11px; color:var(--ink) }
 #archiveList .savedPreview { padding:12px; margin-top:10px; border-radius:10px; background:var(--card) }
 #archiveList .savedPreview strong { color:var(--accent) }

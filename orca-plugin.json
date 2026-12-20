@@ -1,13 +1,13 @@
 {
   "manifestVersion": 2,
   "id": "roundtable",
-  "name": "Roundtable",
-  "version": "0.1.5",
+  "name": "Ariadne’s Wake",
+  "version": "0.1.6",
   "license": "MIT",
-  "description": "Ask multiple AI advisors one question and turn their debate into a decision brief. Click Open Roundtable in the desktop status bar to start.",
+  "description": "Ask multiple AI advisors one question and turn their debate into a decision brief. Click Open Ariadne’s Wake in the desktop status bar to start.",
   "cover": {
     "path": "images/cover.png",
-    "alt": "Roundtable, your AI advisory board in Orca"
+    "alt": "Ariadne’s Wake, your AI advisory board in Orca"
   },
   "screenshots": [{
     "path": "images/plan.png",
@@ -22,20 +22,20 @@
   "contributes": {
     "commands": [{
       "id": "roundtable.open",
-      "title": "Open Roundtable",
+      "title": "Open Ariadne’s Wake",
       "when": "workspace"
     }],
     "statusBarItems": [{
       "id": "launch",
-      "text": "Open Roundtable",
+      "text": "Open Ariadne’s Wake",
       "icon": "bot",
       "tone": "accent",
-      "tooltip": "Open the Roundtable advisory board in the right sidebar",
+      "tooltip": "Open Ariadne’s Wake in the right sidebar",
       "command": "roundtable.open"
     }],
     "panels": [{
       "id": "roundtable",
-      "title": "Roundtable",
+      "title": "Ariadne’s Wake",
       "icon": { "path": "M21 11a9 9 0 0 1-9 9c-1.4 0-2.7-.3-4-.9L3 21l1.6-5A9 9 0 1 1 21 11ZM8 11h.1M12 11h.1M16 11h.1" },
       "entry": "src/panel.html",
       "ui": "html",

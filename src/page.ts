@@ -43,7 +43,7 @@ export async function publicGet(url: URL, signal: AbortSignal, accept: string) {
   signal.throwIfAborted()
   return new Promise<import('node:http').IncomingMessage>((resolve,reject) => {
     get(url, { signal, agent:false, family:4, lookup: (_host,_options,done) => done(null,ip,4),
-      headers: { Accept:accept, 'User-Agent':'Roundtable/1.0 (public page reader)' } }, resolve)
+      headers: { Accept:accept, 'User-Agent':'AriadnesWake/1.0 (public page reader)' } }, resolve)
       .on('error', reject)
   })
 }

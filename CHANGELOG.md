@@ -1,4 +1,13 @@
-# Roundtable changes
+# Ariadne’s Wake changes
+
+## 0.1.6 · Unreleased
+
+**Roundtable is now Ariadne’s Wake.** Update your existing plugin to keep your meetings, notes, saved boards and chairman connection.
+
+- **Desktop** · Choose **Open Ariadne’s Wake** in the status bar or command palette.
+- **Phone** · Look for **Ariadne’s Wake · Start** or **Ariadne’s Wake · Mobile** in the paired workspace.
+
+The GitHub repository and Orca plugin ID still use `roundtable`.
 
 ## [0.1.5](https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.1.5) · December 19, 2026
 

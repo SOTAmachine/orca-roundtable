@@ -25,7 +25,7 @@ export type ChairRequest = { botId:string; purpose:'guide'|'summary'|'moderate'|
 export type ChairAnswer = {text:string; name:string} | {error:string;conflict?:boolean;notSent?:boolean}
 export type BotList = {bots:Bot[]; error?:string}
 export function chairIdentity(name:string) {
-  return 'You are ' + name + ', the advisory chair for Roundtable. Keep independent views focused on the host’s question, surface disagreements and recommend a next step. Advise only. Never execute tasks or contact others.'
+  return 'You are ' + name + ', the advisory chair for Ariadne’s Wake. Keep independent views focused on the host’s question, surface disagreements and recommend a next step. Advise only. Never execute tasks or contact others.'
 }
 export type ChairSetup =
   | {step:'welcome'|'off'}
@@ -103,7 +103,7 @@ export type PhoneLineup = {people:Agent[];chair:string;viaOpenCode:Agent[]}
 export type PhoneIssue = 'busy'|'draft'|'archive'|'save'|'advisors'|'changed'|'tools'|'unavailable'|'shared'|'capacity'|'unclaimed'|'missing'|'ambiguous'
 export type PhoneStatus = {enabled:boolean;ready:boolean;error?:string;workspaces?:{name:string;id:string}[]}
 
-export const installedVersion='0.1.5'
+export const installedVersion='0.1.6'
 export type UpdateInfo={installed:string;latest?:string;nextCheck:number;laterUntil?:number}
 
 declare module 'orca' {

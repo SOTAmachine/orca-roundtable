@@ -22,10 +22,15 @@ async function launch(plugins:unknown[], fail=false) {
   } finally { await host.deactivate() }
 }
 
-test('the status bar and command palette open the approved Roundtable panel only on request',async()=>{
-  const {commands,statusBarItems} = manifest.contributes
+test('the status bar and command palette open the approved Ariadne’s Wake panel only on request',async()=>{
+  const {commands,statusBarItems,panels} = manifest.contributes
+  assert.equal(manifest.id,'roundtable')
+  assert.equal(manifest.name,'Ariadne’s Wake')
+  assert.equal(panels[0].id,'roundtable')
+  assert.equal(panels[0].title,manifest.name)
+  assert.equal(statusBarItems[0].text,commands[0].title)
   assert.equal(statusBarItems[0].command,commands[0].id)
-  assert.equal(commands[0].title,'Open Roundtable')
+  assert.equal(commands[0].title,'Open Ariadne’s Wake')
   assert.equal(commands[0].when,'workspace')
   for(const key of ['local.roundtable','sotamachine.roundtable','SOTAmachine.roundtable']){
     const {calls}=await launch([active('other.roundtable'),active(key)])

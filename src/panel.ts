@@ -71,8 +71,8 @@ function notifyActivity(){
 let writing = Promise.resolve(true)
 let revision:string|null=null
 let changedElsewhere=false
-const conflictMessage='Another panel saved a newer meeting. Copy any unsaved notes or draft, then reopen Roundtable.'
-const projectConflict='Could not verify project memory. Detach the project or reopen Roundtable to review it.'
+const conflictMessage='Another panel saved a newer meeting. Copy any unsaved notes or draft, then reopen Ariadne’s Wake.'
+const projectConflict='Could not verify project memory. Detach the project or reopen Ariadne’s Wake to review it.'
 const mentionError={
   ambiguous:'Multiple DeepSeek connections are invited. Choose one from the @ menu.',
   missing:'A mentioned advisor is unavailable in this meeting. Check the invitations or change the mention.'
@@ -443,12 +443,12 @@ function accountSetup(id:Agent, newMeeting:boolean) {
     const state = roster.states[id]
     open.hidden=state==='incompatible'
     instructions.textContent = state==='incompatible' ? roster.codexIssue ?? 'Update Codex CLI and check again.'
-      : state==='profile' ? path+' Check the selected local account. Roundtable could not match this profile.'
+      : state==='profile' ? path+' Check the selected local account. Ariadne’s Wake could not match this profile.'
       : state==='missing' ? (id==='glm' ? 'GLM Coding Plan uses OpenCode. Install OpenCode and connect Z.AI Coding Plan there.' :
         'Install the '+names[id]+' CLI on this computer, then check again.')
       : apiAgent(id) ? (roster.usageOnly?.includes(id) ?
         'Orca tracks usage for '+names[id]+'. That connection only provides usage information. ' : '')+
-        'If you already use '+names[id]+' in OpenCode, Roundtable can use that login with Full tools.'
+        'If you already use '+names[id]+' in OpenCode, Ariadne’s Wake can use that login with Full tools.'
       : path+' Sign in to '+names[id]+'. If Orca shows usage only, sign in through the provider’s CLI.'
   }
   function working(value:boolean) {
@@ -472,7 +472,7 @@ function accountSetup(id:Agent, newMeeting:boolean) {
     explain()
     status.textContent = roster.states[id]==='incompatible' ? 'After updating, choose Check again.'
       : !roster.synced ? 'Orca could not confirm your accounts. Try again when Orca is available.'
-      : apiAgent(id) ? 'No reusable chat login found. You can connect a separate key for Roundtable.'
+      : apiAgent(id) ? 'No reusable chat login found. You can connect a separate key for Ariadne’s Wake.'
       : 'After signing in, return here and choose Check again.'
     key.hidden = !apiAgent(id) || !roster.synced
   }
@@ -1134,7 +1134,7 @@ async function followUp(job:Job,chairOnly?:ChairRequest,url?:string,committed?:P
     if(!committed){
       if(!await currentSaved().catch(()=>false)){
         saveFailed=true
-        notice('Could not confirm the saved meeting. Reopen Roundtable before retrying.')
+        notice('Could not confirm the saved meeting. Reopen Ariadne’s Wake before retrying.')
         return
       }
       if(active!==controller || controller.signal.aborted) return
@@ -1423,7 +1423,7 @@ function historyDialog(){
       if(current!==room || archiving || active) throw new HistoryError('Wait for the current meeting to finish.')
       archiving=true
       try{
-        if(!await currentSaved()) throw new HistoryError('Meeting changed in another panel. Reopen Roundtable first.')
+        if(!await currentSaved()) throw new HistoryError('Meeting changed in another panel. Reopen Ariadne’s Wake first.')
         await commit({...room,name})
         room.name=name
       }finally{finishArchive();controls()}
@@ -1439,7 +1439,7 @@ function historyDialog(){
       archiving=true
       controls()
       try{
-        if(!await preserveMeeting()) throw new HistoryError('Meeting changed in another panel. Reopen Roundtable first.')
+        if(!await preserveMeeting()) throw new HistoryError('Meeting changed in another panel. Reopen Ariadne’s Wake first.')
         await commit(restored)
         voice.reset()
         room=restored
@@ -1567,7 +1567,7 @@ function bindMobile() {
       enable.hidden=enabled && result.ready
       enable.textContent=enabled?'Reopen Start tab':'Enable phone start'
       el('phoneInfo').textContent=result.error || (enabled
-        ? (result.ready?'Ready. Open this workspace → session sidebar → Roundtable · Start on your paired phone. Keep the computer awake.':'Waiting for the Start tab. Reopen it if it was closed.')+' Orca reopens it on startup. Anyone controlling it can start meetings and use advisor quota.'
+        ? (result.ready?'Ready. Open this workspace → session sidebar → Ariadne’s Wake · Start on your paired phone. Keep the computer awake.':'Waiting for the Start tab. Reopen it if it was closed.')+' Orca reopens it on startup. Anyone controlling it can start meetings and use advisor quota.'
         : 'Keep a Start tab in this workspace, including after Orca restarts. Anyone controlling the tab can start a meeting and use advisor quota. Previous meetings stay private and are archived before replacement.')
     } catch {el('phoneInfo').textContent='Unable to check the Start tab. Try again.'}
     finally {enable.disabled=disable.disabled=false}
@@ -1591,7 +1591,7 @@ function bindMobile() {
     toggle.hidden = !el('mobileEmpty').hidden
     toggle.textContent = live ? 'Stop sharing' : 'Open mobile tab'
     el('mobileInfo').textContent = error || (live
-      ? 'Keep Roundtable open on desktop. Leaving the Start tab keeps rejoining available until sharing expires. Stop sharing here to revoke access.'
+      ? 'Keep Ariadne’s Wake open on desktop. Leaving the Start tab keeps rejoining available until sharing expires. Stop sharing here to revoke access.'
       : 'This tab shares the chat, private notes, pins and plan for up to two hours or until a new meeting starts.') +
       (replies.checked ? ' Anyone controlling this tab can send as you, use advisor quota, pause, resume or end and archive the meeting.' : '')
   }
@@ -1762,7 +1762,7 @@ function bind() {
         return
       }
       if(!await preserveMeeting()){
-        el('startHint').textContent='This meeting changed in another panel. Reopen Roundtable before starting.'
+        el('startHint').textContent='This meeting changed in another panel. Reopen Ariadne’s Wake before starting.'
         return
       }
     } catch {
@@ -1808,4 +1808,4 @@ async function start() {
   else if (!room.messages.length) newMeeting()
   updates.bind()
 }
-start().catch(e => notice('Roundtable could not open. ' + (e instanceof Error ? e.message : 'Check the plugin logs.')))
+start().catch(e => notice('Ariadne’s Wake could not open. ' + (e instanceof Error ? e.message : 'Check the plugin logs.')))

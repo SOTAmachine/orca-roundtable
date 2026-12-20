@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Roundtable · Mobile</title>
+<title>Ariadne’s Wake · Mobile</title>
 <style nonce="__NONCE__">
 * { box-sizing:border-box }
 [hidden],.defs { display:none !important }
@@ -202,7 +202,7 @@ dialog p { font-size:14px; color:var(--sub); margin:8px 0 }
 <body>
 <svg class="defs" aria-hidden="true">__SYMBOLS__</svg>
 <header>
-  <div class="brand"><svg aria-hidden="true"><use href="#roundtable"/></svg>Roundtable<span id="live" role="status">Connecting…</span><button id="size" aria-label="Display size" aria-haspopup="dialog">Aa</button></div>
+  <div class="brand"><svg aria-hidden="true"><use href="#roundtable"/></svg>Ariadne’s Wake<span id="live" role="status">Connecting…</span><button id="size" aria-label="Display size" aria-haspopup="dialog">Aa</button></div>
   <h1 id="title">Meeting</h1>
   <div id="status"><span id="outcome" role="status"></span>
     <div id="actions" hidden><button id="toggleRun">Pause</button><button id="finish" aria-label="End meeting">End</button></div>
@@ -403,7 +403,7 @@ function setup(options){
   endDialog.close()
   controlError()
   meetingControls()
-  document.title='Roundtable · Start'
+  document.title='Ariadne’s Wake · Start'
   document.body.classList.add('setting')
   byId('setup').hidden=byId('startBar').hidden=!!data.rejoin
   byId('returnBar').hidden=!data.rejoin
@@ -477,7 +477,7 @@ launch.onclick=async()=>{
   if(sending || !grant || !data?.setup || launch.disabled) return
   sending=true
   launch.disabled=true
-  launch.textContent='Opening Roundtable…'
+  launch.textContent='Opening Ariadne’s Wake…'
   const fields=byId('setup').querySelectorAll('input,textarea,select')
   fields.forEach(el=>el.disabled=true)
   let error=''
@@ -863,7 +863,7 @@ function clear(){
   byId('latest').hidden=true
   document.querySelector('nav').hidden=true
   main.replaceChildren()
-  add(main,'p','Check that your computer is awake and connected to Orca. Reopen Roundtable · Start in the paired workspace. For a shared meeting, open a fresh mobile tab on desktop.','hint')
+  add(main,'p','Check that your computer is awake and connected to Orca. Reopen Ariadne’s Wake · Start in the paired workspace. For a shared meeting, open a fresh mobile tab on desktop.','hint')
 }
 let watchdog,reconnect='',wake
 const retry=byId('retry')

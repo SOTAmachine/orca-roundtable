@@ -29,7 +29,7 @@ export default function activate(orca: OrcaWorkerApi) {
   orca.panels.handle('room.pasteText',(_input,{signal,panel})=>pasteText(panel.contributionId,signal))
   orca.panels.handle('room.speech',(input,{signal,panel})=>panel.contributionId==='roundtable'
     ? localSpeech(input,signal,undefined,panel.id,(id,level)=>orca.panels.post('room.speechLevel',{id,level},{panel:panel.id}))
-    : {error:'Open the Roundtable desktop panel.'})
+    : {error:'Open the Ariadne’s Wake desktop panel.'})
   let setupQueue = Promise.resolve()
   orca.panels.handle('room.chairSetup', (input, {signal}) => {
     const result = setupQueue.then(()=>setupChair(orca.storage,input,signal))

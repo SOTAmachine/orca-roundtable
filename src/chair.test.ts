@@ -126,6 +126,17 @@ test('one verified idle owner chat recovers from a Codex conflict without changi
   assert.deepEqual(commands.map(c=>c[1]),['list','chats','read','show','send','wait','read'])
   assert.equal(commands[3][2],chat)
   assert.ok(!commands[4][3].includes('private content'))
+  assert.ok(commands[4][3].startsWith('Ariadne’s Wake chair request '))
+})
+
+test('a newly named chair request also recovers from an idle conflict',async()=>{
+  const {call}=simulate()
+  const entries=[{...failedTurn[0],text:'Ariadne’s Wake chair request '+requestId},failedTurn[1]]
+  const answer=await consultChair(question,signal,async args=>{
+    const data=await call(args)
+    return args[1]==='read' && args.at(-1)==='2'?{...data,state:undefined,entries}:data
+  })
+  assert.deepEqual(answer,{name:bot.name,text:'Focus on risk.'})
 })
 
 test('an active, ambiguous, missing, remote or mismatched Codex session never receives a request',async()=>{
@@ -306,6 +317,19 @@ function desktop(options:{draft?:boolean;remote?:boolean;differentWindow?:boolea
   return {commands,call}
 }
 
+test('an unfinished Roundtable setup still verifies the previously prepared identity',async()=>{
+  const db=store()
+  const input={name:bot.name,automatic:true}
+  await db.set('chairman-v1',{step:'pending',...input,existing:[],prepared:true})
+  const result=await setupChair(db,{...input,action:'check'},signal,async args=>{
+    if(args[1]==='list') return {bots:[{...bot,specialty:'You are Test Chair, the advisory chair for Roundtable.'}]}
+    if(args[1]==='chats') return {bot:bot.name,chats:[{home:true,homeOf:'owner',closed:false,id:chat}]}
+    throw Error('Unexpected action')
+  })
+  assert.ok('step' in result && result.step==='linked')
+  assert.equal((await configuredChair(db))?.bot.id,id)
+})
+
 test('native setup prepares the form once, waits for owner creation and links only the new verified chair',async ()=>{
   const db=store()
   const ui=desktop()
@@ -331,6 +355,8 @@ test('native setup prepares the form once, waits for owner creation and links on
   created=true
   assert.ok('error' in await check())
   assert.equal(await configuredChair(db),undefined)
+  specialty='You are Test Chair, the advisory chair for Roundtable.'
+  assert.ok('error' in await check())
   specialty=chairIdentity(bot.name)
   assert.equal('error' in await check(),false)
   assert.equal((await configuredChair(db))?.bot.id,id)

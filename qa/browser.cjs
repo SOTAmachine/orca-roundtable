@@ -170,10 +170,13 @@ async function run() {
     })
     await desktop.goto('http://rt.test/panel.html')
     await desktop.waitForSelector('#updateNotice')
+    assert.equal(await desktop.title(),'Ariadne’s Wake')
+    assert.equal(await desktop.textContent('.mast .brand'),'Ariadne’s Wake')
     assert.equal(await desktop.textContent('#updateTitle'),'Update available · v0.1.10')
-    assert.equal(await desktop.textContent('#installedVersion'),'Roundtable v'+installed)
-    for(const width of [320,390,465]){
+    assert.equal(await desktop.textContent('#installedVersion'),'Ariadne’s Wake v'+installed)
+    for(const width of [320,366,390,391,401,451,467,480,541,738,465]){
       await desktop.setViewportSize({width,height:820})
+      assert(await desktop.locator('.mast').evaluate(n=>n.scrollWidth<=n.clientWidth+1),'Toolbar overflow at '+width)
       assert(await desktop.locator('#updateNotice').evaluate(n=>n.scrollWidth===n.clientWidth && n.scrollHeight===n.clientHeight))
     }
     await desktop.click('#updateNotes')
@@ -189,6 +192,8 @@ async function run() {
     await desktop.click('#phone')
     await desktop.click('#enablePhone')
     await phone.waitForSelector('#opening')
+    assert.equal(await phone.title(),'Ariadne’s Wake · Start')
+    assert((await phone.textContent('.brand')).includes('Ariadne’s Wake'))
     await phone.fill('#opening', 'Where should we hold our book swap?')
     assert.equal(await phone.inputValue('#focusMode'), 'all')
     const sizes = [[320, 568], [390, 844], [594, 368], [669, 867], [951, 585], [330, 345], [814, 977], [860, 390], [1440, 960], [390, 844]]
