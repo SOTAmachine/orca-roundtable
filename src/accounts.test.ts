@@ -19,7 +19,7 @@ test('connection dialogs live inside the page body and cannot hide the panel',()
   assert.match(html,/^<!doctype html>/i)
   const tags=html.match(/<\/?dialog\b[^>]*>/g) ?? []
   assert.deepEqual(tags.filter(tag=>tag.startsWith('<dialog')).map(tag=>tag.split('"')[1]).sort(),
-    ['accountHelp','chairSetup','connect','handoffDialog','historyDialog','modelMenu','projectDialog','setup'])
+    ['accountHelp','chairSetup','connect','executeDialog','handoffDialog','historyDialog','modelMenu','projectDialog','setup'])
   for (let i=0;i<tags.length;i+=2) {
     assert.ok(html.indexOf(tags[i])>html.indexOf('<body>'))
     assert.match(tags[i],/^<dialog id=/)

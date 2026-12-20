@@ -118,8 +118,16 @@
         </div>
       </main>
       <footer>
+        <div id="meetingState" class="stateBox" hidden>
+          <div class="row">
+            <label for="meetingStatus">Set meeting status</label>
+            <span class="outcome"><select id="meetingStatus" aria-describedby="meetingHint"></select></span>
+            <button id="chatExecute" hidden>Review &amp; send…</button>
+          </div>
+          <p id="meetingHint" class="fine" role="status"></p>
+          <button id="chatQuestion" hidden>Reply in Chat</button>
+        </div>
         <div id="activity" class="row">
-          <label class="outcome" hidden><select id="meetingStatus" aria-label="Meeting status" title="Change meeting status"></select></label>
           <button id="latest" hidden><svg><use href="#latestIcon"/></svg>Latest</button>
           <p id="status" role="status"></p>
           <div class="row" id="extras" hidden>
@@ -170,8 +178,16 @@
         <h3><svg><use href="#pin"/></svg>Pinned messages</h3><div id="pins"></div>
       </section>
       <section id="planPane" hidden>
+        <div class="stateBox">
+          <div class="row">
+            <label for="planStatus">Set meeting status</label>
+            <span class="outcome"><select id="planStatus" aria-describedby="planHint"></select></span>
+          </div>
+          <p id="planHint" class="fine" role="status"></p>
+          <button id="planQuestion" hidden>Reply in Chat</button>
+        </div>
         <div class="row planTools">
-          <label class="outcome"><select id="planStatus" aria-label="Plan status" title="Change meeting status"></select></label>
+          <button class="primary" id="planExecute"><svg><use href="#arrow"/></svg>Review &amp; send to agent…</button>
           <button id="brief" title="Export brief as Markdown"><svg><use href="#down"/></svg>Export brief</button>
         </div>
         <div id="planLead"></div>
@@ -291,6 +307,31 @@
     <p class="fine">Save and use shares this background with advisors and the chair on future requests in this meeting. New meetings start detached. Private notes are never added automatically.</p>
     <p role="status" id="projectStatus"></p>
     <div class="row"><button id="forgetProject">Delete project</button><button id="detach">Detach</button><button class="primary" id="useProject">Save and use</button></div>
+  </dialog>
+  <dialog id="executeDialog" aria-labelledby="executeHeading">
+    <div class="row"><h2 id="executeHeading">Review &amp; send to agent</h2><button id="cancelExecution">Cancel</button></div>
+    <p class="fine" id="executeScope"></p>
+    <div id="recipientFields">
+      <label for="execProject">Orca project / workspace</label>
+      <select id="execProject"></select>
+      <label for="execChat">Receiving agent chat</label>
+      <select id="execChat"></select>
+      <p class="fine" id="execDestination"></p>
+    </div>
+    <div id="execMessage">
+      <label for="execDraft">Message to send</label>
+      <p id="execInstruction"></p>
+      <textarea id="execDraft" rows="9" aria-label="Editable plan" spellcheck="false"></textarea>
+      <p class="fine">Remove sensitive details. Nexus adds no notes, pins, files or project memory. Edits apply only to this request.</p>
+    </div>
+    <p id="execWarning"></p>
+    <label id="execApproval"><input type="checkbox" id="approvePlan">I’ve checked the plan and destination. No blockers remain.</label>
+    <p id="execFeedback" role="status"></p>
+    <div class="end">
+      <button id="readyOnly">Mark ready only</button>
+      <button id="reloadTargets">Refresh chats</button>
+      <button id="sendExecution" class="primary" disabled>Send to agent</button>
+    </div>
   </dialog>
   <dialog id="handoffDialog" aria-labelledby="handoffHeading">
     <div class="row"><h2 id="handoffHeading">Project handoff</h2><button id="closeHandoff" aria-label="Close handoff"><svg><use href="#cross"/></svg></button></div>

@@ -1,7 +1,7 @@
 import { chatIdentity, speaker, type Message } from './protocol.ts'
 import { topicMessages, type Room } from './meeting.ts'
 import { isCurrentBrief, planSections, perspectives, planResult, splitLinks } from './brief.ts'
-import { meetingState, states } from './outcomes.ts'
+import { meetingState, pendingQuestion, states } from './outcomes.ts'
 
 function node<K extends keyof HTMLElementTagNameMap>(tag:K, style:string, text='') {
   const element = document.createElement(tag)
@@ -18,7 +18,7 @@ export function renderPlan(room:Room, jump:(index:number)=>void, icon:(id:string
   const outcome = meetingState(room)
   const result = planResult(room)
   const current = result && isCurrentBrief(room,result)
-  const blocked = outcome==='waiting' || outcome==='research'
+  const blocked = !!pendingQuestion(room) || outcome==='research'
   const expanded = new Map(Array.from(plan.querySelectorAll('details'),d=>[d.id,d.open]))
   plan.replaceChildren()
   lead.replaceChildren()

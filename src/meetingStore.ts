@@ -4,16 +4,19 @@ import { capacity } from './meeting.ts'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { libraryFrom, libraryKey } from './project.ts'
+import { registerExecution } from './executionWorker.ts'
+import type { local } from './chair.ts'
 
 // Each panel has its own save queue. Serialize the read and write together
 // in the shared worker so two panels cannot both commit the same revision.
-export function registerMeetingStore(orca:OrcaWorkerApi) {
+export function registerMeetingStore(orca:OrcaWorkerApi,call?:typeof local) {
   let queue=Promise.resolve()
   function serialize<T>(write:()=>Promise<T>){
     const result=queue.then(write)
     queue=result.then(()=>{},()=>{})
     return result
   }
+  registerExecution(orca,serialize,call)
   orca.panels.handle('room.commit',({expected,room,writeId},{signal,panel})=>
     serialize(async()=>{
       if(panel.contributionId!=='roundtable' || !Array.isArray(room?.messages) || room.messages.length>capacity)

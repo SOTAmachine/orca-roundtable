@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "roundtable",
   "name": "Nexus",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "license": "MIT",
   "description": "Ask multiple AI advisors one question and turn their debate into a decision brief. Click Open Nexus in the desktop status bar to start.",
   "icon": "images/icon.png",

@@ -87,7 +87,9 @@ async function run(recoveryOnly=false) {
       })
     }
   }}
-  require('../src/meetingStore.ts').registerMeetingStore(orca)
+  let testingExecution=false
+  const execution=require('./execution.cjs')()
+  require('../src/meetingStore.ts').registerMeetingStore(orca,execution.cli)
   const notesUrls=[]
   let listings=0, checks=0
   const installed=JSON.parse(readFileSync('orca-plugin.json','utf8')).version
@@ -120,6 +122,7 @@ async function run(recoveryOnly=false) {
     await desktop.exposeFunction('keysTest', () => Object.keys(records))
     await desktop.exposeFunction('saveTest', storage.set)
     await desktop.exposeFunction('requestTest', async (n, i) => {
+      if(testingExecution && n==='room.updates') return {installed,nextCheck:Date.now()+60000,laterUntil:0}
       if(n==='room.commit' && delayedWrite){
         if(!delayedWrite.id){
           delayedWrite.id=i.writeId
@@ -222,6 +225,12 @@ async function run(recoveryOnly=false) {
         await desktop.waitForSelector('#mobileBar',{state:'hidden'})
       }
       const seed=structuredClone(records['meeting-v1'])
+      testingExecution=true
+      await execution.check({desktop,phone,records,reset,pair,stopSharing,bot})
+      testingExecution=false
+      assert.deepEqual(errors,[])
+      if(process.argv.includes('--execution')) return
+      await reset(seed)
       const observations=[]
       chairOverride={step:'off'}
       roster.states.gemini='ready'
@@ -1247,4 +1256,4 @@ async function run(recoveryOnly=false) {
     await browser.close()
   }
 }
-run(true).then(()=>process.argv.includes('--recovery')?undefined:run()).catch(error => { console.error(error); process.exitCode = 1; })
+run(true).then(()=>process.argv.some(arg=>['--recovery','--execution'].includes(arg))?undefined:run()).catch(error => { console.error(error); process.exitCode = 1; })

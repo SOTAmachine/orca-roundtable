@@ -1,5 +1,16 @@
 # Nexus changes
 
+## [0.1.8](https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.1.8) · December 19, 2026
+
+**Review a plan before sending it to an existing Orca chat.** Changing a meeting status never starts work.
+
+- Chat and Plan explain each status. **Awaiting your input** shows the current chair question with **Reply in Chat**, or explains that no question was recorded.
+- On desktop, choose **Ready for execution** to review, cancel or **Mark ready only**. You can reopen the review from **Plan → Review & send to agent**.
+- Select an idle chat in a local Git workspace, edit the request and confirm the destination. Only **Send to agent** sends it. This can start paid work under that chat’s permissions.
+- **Sent** means Orca accepted the request. Check the receiving chat for progress and results. If delivery is uncertain, check there first. Nexus blocks repeat sends of the same plan and never retries automatically.
+
+Project handoff still offers Copy and Save Markdown. The existing plugin ID, data, chairman connection and permissions carry over.
+
 ## [0.1.7](https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.1.7) · December 19, 2026
 
 **Parallax is now Nexus.** Your meetings, notes, saved boards and chairman connection carry over when you update the existing plugin.

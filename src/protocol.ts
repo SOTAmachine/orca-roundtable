@@ -108,7 +108,7 @@ export type PhoneLineup = {people:Agent[];chair:string;viaOpenCode:Agent[]}
 export type PhoneIssue = 'options'|'dialog'|'busy'|'draft'|'archive'|'save'|'advisors'|'changed'|'tools'|'unavailable'|'shared'|'capacity'|'unclaimed'|'missing'|'ambiguous'
 export type PhoneStatus = {enabled:boolean;ready:boolean;error?:string;workspaces?:{name:string;id:string}[]}
 
-export const installedVersion='0.1.7'
+export const installedVersion='0.1.8'
 export type UpdateInfo={installed:string;latest?:string;nextCheck:number;laterUntil?:number}
 
 declare module 'orca' {
@@ -120,6 +120,8 @@ declare module 'orca' {
     'room.phoneChanged': {}
   }
   interface PluginRequests {
+    'room.executionReview': {input:import('./execution.ts').Version;output:import('./execution.ts').Review}
+    'room.executionSend': {input:import('./execution.ts').Confirmation;output:import('./execution.ts').Delivery}
     'room.updates': {input:{later?:string};output:UpdateInfo}
     'room.updatePage': {input:{version:string};output:boolean}
     'room.pasteText': {input:Record<string,never>;output:{text?:string}}

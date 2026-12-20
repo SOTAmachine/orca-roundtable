@@ -4,7 +4,8 @@ import { modelMenu } from './modelMenu.ts'
 import { mentionKey, mentionOptions, mentions, mentionsChair } from './mentions.ts'
 import { chairPanel } from './chairPanel.ts'
 import { isCurrentBrief, brief, matchingMessages, planResult, splitLinks, title } from './brief.ts'
-import { chairResult, meetingState, states, validState } from './outcomes.ts'
+import { chairResult, meetingState, pendingQuestion, states, statusHints, validState, type MeetingState } from './outcomes.ts'
+import { executionPanel, showStatus } from './executionPanel.ts'
 import { renderPlan } from './planView.ts'
 import { archive, openHistory, HistoryError, sessionId } from './archives.ts'
 import type { PhoneStart, PhoneControl, PhoneActivity, PhoneIssue, ChairRequest } from './protocol.ts'
@@ -859,8 +860,25 @@ function lineup() {
   btn('peopleTab').title = members.map(m=>m.label).join(', ') || 'People and models'
 }
 
-async function changeStatus(value:string) {
+const reviewExecution=executionPanel({
+  room:()=>room,version:()=>({revision,session:room.sessionId??null}),
+  saved:currentSaved,
+  problem:()=>changedElsewhere?conflictMessage:unsaved?'Unsaved changes. Close and retry save first.':
+    active || savingPost || syncing || archiving || startingMeeting?'Wait for the meeting to finish saving.':
+    topic.value || freshTopic || replyTo!==undefined?'Send or clear your unsent Chat draft first.':'',
+  async mark(){
+    await changeStatus('ready',true)
+    return await writing && room.state==='ready'
+  }
+})
+
+async function changeStatus(value:string,markOnly=false) {
   if (!validState(value) || active || archiving) return
+  if(value==='ready' && !markOnly){
+    controls()
+    if(!voice.guardRecording()) reviewExecution()
+    return
+  }
   if (value==='archived') {
     if(voice.guardRecording()){controls();return}
     archiving = true
@@ -890,13 +908,7 @@ function controls() {
   const archived = state==='archived' || archiving
   select('meetingFocus').value=room.focus??defaultFocus
   select('meetingFocus').disabled=archived
-  for (const id of ['meetingStatus','planStatus']) {
-    const field = select(id)
-    field.value = state
-    field.disabled = busy || archiving || !room.messages.length
-    field.parentElement!.dataset.state = state
-    field.parentElement!.hidden = id==='meetingStatus' && (!room.messages.length || busy)
-  }
+  showStatus(room,state,busy || archiving)
   area('notes').readOnly = archived || startingMeeting
   const full = room.messages.length >= capacity
   const advisors=eligible(room.people,access.value)
@@ -955,7 +967,7 @@ function controls() {
   btn('resume').hidden = !active?.paused
   const noSpace=room.messages.length+2>capacity
   topic.placeholder = archived ? 'Change the status to reopen this meeting.' : noSpace ? 'Export and start a new meeting.' :
-    !busy && state==='waiting' ? 'Answer the open question…' :
+    !busy && pendingQuestion(room) ? 'Answer the open question…' :
     busy ? 'Jump in or @mention someone…' : 'Message the room or @mention someone…'
   updateSend()
   access.disabled = busy || full || archived
@@ -1854,8 +1866,21 @@ function bind() {
   btn('checkChair').onclick=()=>void verifyChair()
   for (const id of ['meetingStatus','planStatus']) {
     const field = select(id)
-    for (const [value,label] of Object.entries(states)) field.add(new Option(label,value))
+    for (const [value,label] of Object.entries(states)) {
+      const option=new Option(label,value)
+      option.title=statusHints[value as MeetingState]
+      field.add(option)
+    }
     field.onchange = ()=>void changeStatus(field.value)
+  }
+  for(const id of ['planExecute','chatExecute']) btn(id).onclick=()=>{
+    if(!voice.guardRecording()) reviewExecution()
+  }
+  for(const id of ['planQuestion','chatQuestion']) btn(id).onclick=()=>{
+    if(!pendingQuestion(room)) return
+    toggleSearch(false)
+    jump(room.messages.length-1)
+    topic.focus()
   }
   for(const id of ['archives','history','setupHistory']) btn(id).onclick=historyDialog
   narrow.onchange = ()=>{

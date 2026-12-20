@@ -11,6 +11,14 @@ export const states = {
   archived:'Archived'
 }
 export type MeetingState = keyof typeof states
+export const statusHints:Record<MeetingState,string>={
+  open:'Keep discussing. Send a message or choose Continue for more replies.',
+  waiting:'Flag a need for your input. This won’t ask a question.',
+  research:'Flag facts to check. Ask in Chat to start research.',
+  decided:'Record a decision. This won’t create a brief or assign work.',
+  ready:'Ready is a label. Review the plan and choose a chat before sending.',
+  archived:'Saved in history. Choose Open discussion to resume here.'
+}
 export function validState(value:unknown):value is MeetingState {
   return typeof value==='string' && Object.hasOwn(states,value)
 }
@@ -63,4 +71,22 @@ export function meetingState(room:{messages:Message[]; state?:MeetingState}):Mee
   if (!last || last.error || last.earlierReview || last.by!=='chair') return 'open'
   if (last.outcome==='waiting' || last.outcome==='research' || last.outcome==='decided' || last.outcome==='open') return last.outcome
   return asksHost(last.text) ? 'waiting' : 'open'
+}
+
+// A manual label alone must never turn a recommendation, an old turn or
+// an optional risk into a request for the host.
+export function pendingQuestion(room:{messages:Message[];state?:MeetingState}) {
+  const last=room.messages.at(-1)
+  if(!last || meetingState(room)!=='waiting' || meetingState({messages:[last]})!=='waiting') return ''
+  let risk=false
+  const lines:string[]=[]
+  for(const line of last.text.split('\n')){
+    const label=briefLabel(line)
+    if(label) risk=/questions?$|^uncertainty$/i.test(label[1])
+    const text=(label?label[2]:line)?.trim()
+    if(!text || /\b(?:optional|non[- ]?blocking|does not block|if you like|(?:any )?(?:other )?questions or feedback|do you (?:have (?:any )?(?:other )?questions|want more details))\b/i.test(text)) continue
+    if(risk && !blockingQuestion(text)) continue
+    if(/[?？]/.test(text) || (!label && last.outcome==='waiting' && /^(?:please |I need you to |we need you to )?(?:confirm|choose|provide|decide|approve|clarify)\b/i.test(text))) lines.push(text)
+  }
+  return lines.join('\n')
 }

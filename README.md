@@ -12,10 +12,10 @@ A shared advisory board in Orca’s right sidebar. Invite advisors, choose their
 
 ## Install
 
-Use Orca 1.4.291 or later. If you already have **Parallax** or **Roundtable**, [update your existing plugin](#update-nexus). For a new installation, search for **Nexus** in Settings → Plugins or install v0.1.7 from GitHub with the Orca CLI. The community listing can take time to update.
+Use Orca 1.4.291 or later. If you already have **Nexus**, **Parallax** or **Roundtable**, [update your existing plugin](#update-nexus). For a new installation, search for **Nexus** in Settings → Plugins or install v0.1.8 from GitHub with the Orca CLI. The community listing can take time to update.
 
 ```powershell
-orca plugin install SOTAmachine/orca-roundtable@v0.1.7 --json
+orca plugin install SOTAmachine/orca-roundtable@v0.1.8 --json
 ```
 
 Review the permissions before approving. Nexus runs a trusted Node worker with your account’s access to the machine. It can start local AI tools, contact providers, retrieve public pages, and use Orca’s desktop controls during account and chairman setup. It stores meetings and private notes locally and can save API keys in Orca’s protected secret storage. If you open the mobile view, the worker shares the current discussion, notes and plan with a local Orca browser tab. You can also allow that tab to send messages as you. Your provider usage limits and fees apply. No subscription or model access is included.
@@ -28,7 +28,7 @@ Orca [updates enabled catalog plugins automatically by default](https://orca.dev
 
 1. Finish your meeting and save any drafts.
 2. Open **Settings → Plugins → Updates**. Select **Refresh catalogs** if the list looks out of date.
-3. Find **Nexus** (previously **Parallax** or **Roundtable**) and select **Update** when v0.1.7 appears. If you see **Review update**, check the new permissions before approving.
+3. Find **Nexus** (previously **Parallax** or **Roundtable**) and select **Update** when v0.1.8 appears. If you see **Review update**, check the new permissions before approving.
 4. Click **Open Nexus** in the status bar.
 
 Starting with v0.1.5, the desktop panel checks the public Orca community catalog on GitHub at most once every 24 hours. It sends no meeting content, account details or plugin settings. The check uses no advisor quota. If the catalog is unavailable, meetings still work.
@@ -73,9 +73,30 @@ When you invite several DeepSeek connections, **@DeepSeek** goes to the DeepSeek
 
 Each advisor receives a numbered discussion snapshot. The current question, quoted messages, challenges and chairman guidance refer to entries by number. Each entry appears once per snapshot. Follow-up calls can see earlier context, and **Continue** explicitly tells advisors that no new message arrived. Two posts you deliberately send with the same wording remain separate.
 
-The status menu in Chat and Plan lets you change the outcome. The chair can signal **Decision reached**, **Awaiting your input** or **Research required**. A blocking question takes precedence over a settled recommendation. Older untagged chair replies ending in a question are treated as waiting. A quiet room or failed request does not establish a decision. Replying reopens discussion.
+### Set meeting status
 
-Only you can mark a meeting **Ready for execution** or **Archived**. Neither runs tools or assigns tasks. Archiving makes a separate local snapshot, including private notes, and pauses chat until you change the status. Find saved copies and their exports under **Plan → Meeting history**. Reopening the active meeting leaves the archived snapshot intact. Private notes stay out of prompts, transcripts and decision briefs. The separate **Export unsaved meeting and private notes** recovery file includes notes and the chat draft. Store it privately.
+Chat and Plan show the same saved meeting status. It appears on the phone, in briefs and in meeting history. Changing the label does not add a message to advisor prompts. A new host message or Continue clears the manual choice. The chair can flag a question, request research or report a decision during discussion.
+
+| Status | What changes |
+| --- | --- |
+| Open discussion | Reopens chat. Send a message or choose Continue for more replies. |
+| Awaiting your input | Flags a need for your answer. A current chair question appears beside the status. **Reply in Chat** takes you to the message and focuses the composer. If there is no current request, Nexus shows **No question was recorded**. Changing the label cannot create a question. Detection relies on the wording of the chair’s reply. |
+| Research required | Flags something to check in Plan. Ask for evidence in Chat to start research. |
+| Decision reached | Marks the discussion as decided. Use **Create decision brief** or **Refresh brief** in Plan to write it up. |
+| Ready for execution | Opens the desktop review below. **Mark ready only** saves the label. Cancel leaves the meeting unchanged. |
+| Archived | Saves a local snapshot including private notes and pauses chat. Choose Open discussion to resume. Find copies under **Plan → Meeting history**. |
+
+Private notes stay out of advisor prompts, transcripts and decision briefs. The separate **Export unsaved meeting and private notes** recovery file includes notes and the chat draft. Store it privately.
+
+### Send a plan to an Orca chat
+
+1. In **Plan**, check the current brief. Answer outstanding questions and refresh an earlier brief. Send or clear any unsent Chat draft.
+2. Choose **Ready for execution** or **Review & send to agent**. Select the local Git workspace and an existing idle agent chat. A matching project name sorts first but never selects a recipient. **Refresh chats** checks again if a chat is busy.
+3. Check the path, chat and full message. Edit the goal, recommendation and next action as needed. The draft includes the current goal, latest host clarification and supplied brief sections. Nexus leaves out pins, files, the transcript, private notes and saved project memory. Remove anything sensitive repeated in the text. Common credential patterns are flagged, but detection is incomplete.
+4. Confirm the destination and that no blockers remain. **Send to agent** requests work with that chat’s existing permissions and quota. It can start a paid turn. Changes to the draft or destination require confirmation again.
+5. Check the receipt and follow progress in the receiving chat. Acceptance confirms delivery only. Reopening review for the same plan shows its delivery record. If confirmation is lost, check the chat directly. Nexus locks that plan against repeat sends and never automatically retries.
+
+This feature requires an Orca CLI with local workspace discovery and `agent send` support. It was tested with Orca 1.4.314 using read-only discovery and simulated delivery. Only project chats with a verifiable workspace and session are eligible. Terminal agents, folder workspaces, linked chair chats, remote hosts and active supervised assignments are excluded. Only workspaces with eligible chat entries appear. The worker checks the destination again immediately before sending. A chat that becomes busy at the last moment can queue the request. The message travels as a local process argument and becomes part of the receiving chat. The local delivery record stores a plan fingerprint, destination, time, status and available receipt ID. **Project handoff** remains a separate editable Markdown export with pins. The mobile view has no agent delivery control.
 
 ## Saved boards, project memory and meeting history
 
@@ -245,7 +266,7 @@ orca plugin dev unload . --json
 
 ## Data and limits
 
-- Each local CLI turn starts a fresh process in a new temporary directory. No existing Orca chats are read. Most prompts use standard input. Kimi and Devin use process arguments and Grok visual turns use a temporary JSON prompt file. The plugin does not request workspace access. Direct DeepSeek API connections use a separate HTTPS request from the worker.
+- Local CLI advisors use a fresh process in a new temporary directory. Chairman requests use the linked chat. Plan review looks up local workspace and chat metadata. Only **Send to agent** submits the reviewed plan to an existing chat. Most prompts use standard input. Kimi and Devin use process arguments and Grok visual turns use a temporary JSON prompt file. The plugin does not request workspace access. Direct DeepSeek API connections use a separate HTTPS request from the worker.
 - Gemini gets `--skip-trust` for that process only, after Nexus checks that its newly created turn directory is still a directory and empty. The worker refuses that turn if the check fails. Gemini stays in plan mode. Nexus does not change global folder trust or add the project to the trusted folders list.
 - The Node worker runs with the OS user's permissions. The plugin requests `storage:own` for the current meeting, notes and preferences. This storage is not a secret vault. The selected CLIs use their own credentials, providers, usage allowances and data policies. Their own logs and history can persist after a meeting is cleared.
 - Selecting a new participant shares the original topic and recent discussion with it on its next request. Use content suitable for all participants. In Web search and Chat only, Codex disables shell and apps and ignores user settings, Claude uses restricted mode with an explicit tool list, Gemini loads a per-process policy in plan mode and Grok limits built-in tools. These settings do not guarantee complete isolation.
@@ -266,7 +287,7 @@ orca plugin test . --json
 orca plugin check . --json
 ```
 
-Run **`npm run qa`** before releasing. It checks the manifest, plugin, TypeScript, every Orca test file, the scenario matrix and a complete desktop and phone meeting in headless Chromium. All groups run even if one fails. Missing checks, skipped tests and failures return a nonzero exit code. The tests use simulated replies and local fixtures without sending model prompts.
+Run **`npm run qa`** and **`node qa/browser.cjs --execution`** before releasing. The second command checks the review and delivery flow with simulated chats. The first checks the manifest, plugin, TypeScript, every Orca test file, the scenario matrix and a complete desktop and phone meeting in headless Chromium. All groups run even if one fails. Missing checks, skipped tests and failures return a nonzero exit code. The tests use simulated replies and local fixtures without sending model prompts.
 
 The full run needs the Orca CLI, generated Orca types, Node with built-in TypeScript stripping (tested on Node 26), the development dependencies in package.json and Playwright Chromium. Set `ROUNDTABLE_CHROMIUM` to an existing Chromium executable to use that browser instead. Playwright is only used during development.
 

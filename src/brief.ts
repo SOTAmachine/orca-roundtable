@@ -28,8 +28,7 @@ export function planResult(room:Room) {
   const latest = room.messages.at(-1)
   // A legacy chair question can lack an outcome tag. Archiving the meeting
   // changes its status, but should not hide or reclassify that question.
-  if(latest?.by==='chair' && !latest.error &&
-    (room.state==='waiting' || meetingState({messages:room.messages})==='waiting')) return latest
+  if(latest?.by==='chair' && !latest.error && meetingState({messages:room.messages})==='waiting') return latest
   return recommendation(room)
 }
 
@@ -55,16 +54,23 @@ export function planSections(result:Message) {
   return (blocked?[3,0,1,2,4]:[0,1,2,3,4]).map(i=>({label:labels[i],text:fields[i].join('\n')||missing[i],missing:!fields[i].length}))
 }
 
-export function handoff(room:Room,project?:string) {
+export function handoff(room:Room,project?:string,execution=false) {
   const result=planResult(room)
   const state=meetingState(room)
   const topic=topicMessages(room.messages)
   const outdated=result && !isCurrentBrief(room,result)
-  const parts=['# '+title(room)+' · Project handoff',project?'Project · '+project:'',
+  const latest=topic.filter(m=>m.by==='you').at(-1)
+  const parts=execution ? ['# '+(room.name || 'Current topic'),'## Goal',topic[0]?.text,
+    latest && latest!==topic[0]?'## Latest host message\n'+latest.text:''] :
+    ['# '+title(room)+' · Project handoff',project?'Project · '+project:'',
     'Status · '+states[state],outdated?'Earlier brief. Review newer messages before acting.':'',
     '## Goal',topic[0]?.text??'Define the goal.']
-  if(result) for(const section of planSections(result)) parts.push('## '+section.label,section.text)
+  if(result) for(const section of planSections(result)) {
+    if(execution && section.missing && !['Recommendation','Next action'].includes(section.label)) continue
+    parts.push('## '+section.label,execution && section.missing?'':section.text)
+  }
   else parts.push('## Decision pending','Record the recommendation, unresolved questions and next action before assigning work.')
+  if(execution) return parts.join('\n')
   const pinned=topic.filter(m=>room.pins.includes(room.messages.indexOf(m)) && !m.error && m!==result)
   if(pinned.length) parts.push('## Pinned context',...pinned.map(m=>speaker(m)+' — '+m.text))
   parts.push('## Delivery checklist','- [ ] Confirm scope and resolve outstanding questions.\n- [ ] Owner — Unassigned\n- [ ] Due date — To agree\n- [ ] Acceptance criteria — Define the check for success.')
