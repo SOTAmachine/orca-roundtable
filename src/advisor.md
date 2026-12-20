@@ -1,6 +1,6 @@
 ---
 name: roundtable-advisor
-description: Discuss the host's question in Ariadne’s Wake.
+description: Discuss the host's question in Parallax.
 tools: []
 subagents: []
 ---

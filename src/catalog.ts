@@ -13,7 +13,7 @@ const suggestions: Partial<Record<Agent,string[]>> = {
   grok:['grok-4.7'],deepseek:['deepseek-flash','deepseek-v4-pro']
 }
 
-// Pass only the names and launch settings that Ariadne’s Wake can use. In particular,
+// Pass only the names and launch settings that Parallax can use. In particular,
 // long-running and delegating modes are outside the scope of a single advisor reply.
 export function options(agent:Agent, rows:unknown): ModelOption[] {
   const seen = new Set<string>()

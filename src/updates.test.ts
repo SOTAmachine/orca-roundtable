@@ -15,7 +15,7 @@ test('the panel version matches both published metadata files',()=>{
     assert.equal(JSON.parse(readFileSync(new URL('../'+file,import.meta.url),'utf8')).version,installed)
 })
 
-test('only newer stable Ariadne’s Wake releases compatible with a known host are offered',()=>{
+test('only newer stable Parallax releases compatible with a known host are offered',()=>{
   const data=catalog(null,{version:'0.1.10'},{version:'0.1.9'},{version:'0.2.0',minimumOrca:'1.5.0'},
     {version:'1.0.0-rc.1'},{version:'1.0.0/other'},{version:'2.0.0',minimumOrca:12},{version:'01.0.0'})
   assert.equal(offeredRelease(data,'0.1.8','1.4.291'),'0.1.10')

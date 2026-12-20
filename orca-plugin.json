@@ -1,13 +1,13 @@
 {
   "manifestVersion": 2,
   "id": "roundtable",
-  "name": "Ariadne’s Wake",
+  "name": "Parallax",
   "version": "0.1.6",
   "license": "MIT",
-  "description": "Ask multiple AI advisors one question and turn their debate into a decision brief. Click Open Ariadne’s Wake in the desktop status bar to start.",
+  "description": "Ask multiple AI advisors one question and turn their debate into a decision brief. Click Open Parallax in the desktop status bar to start.",
   "cover": {
     "path": "images/cover.png",
-    "alt": "Ariadne’s Wake, your AI advisory board in Orca"
+    "alt": "Parallax, your AI advisory board in Orca"
   },
   "screenshots": [{
     "path": "images/plan.png",
@@ -22,20 +22,20 @@
   "contributes": {
     "commands": [{
       "id": "roundtable.open",
-      "title": "Open Ariadne’s Wake",
+      "title": "Open Parallax",
       "when": "workspace"
     }],
     "statusBarItems": [{
       "id": "launch",
-      "text": "Open Ariadne’s Wake",
+      "text": "Open Parallax",
       "icon": "bot",
       "tone": "accent",
-      "tooltip": "Open Ariadne’s Wake in the right sidebar",
+      "tooltip": "Open Parallax in the right sidebar",
       "command": "roundtable.open"
     }],
     "panels": [{
       "id": "roundtable",
-      "title": "Ariadne’s Wake",
+      "title": "Parallax",
       "icon": { "path": "M21 11a9 9 0 0 1-9 9c-1.4 0-2.7-.3-4-.9L3 21l1.6-5A9 9 0 1 1 21 11ZM8 11h.1M12 11h.1M16 11h.1" },
       "entry": "src/panel.html",
       "ui": "html",

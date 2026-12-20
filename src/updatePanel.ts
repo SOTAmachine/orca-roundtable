@@ -37,7 +37,7 @@ export function updatePanel(blocked:()=>boolean){
     help.hidden=!message
   }
   function bind(){
-    el('installedVersion').textContent='Ariadne’s Wake v'+installedVersion
+    el('installedVersion').textContent='Parallax v'+installedVersion
     el('updateCurrent').textContent='Installed v'+installedVersion
     const observer=new MutationObserver(sync)
     document.querySelectorAll('dialog').forEach(dialog=>observer.observe(dialog,{attributeFilter:['open']}))
@@ -61,7 +61,7 @@ export function updatePanel(blocked:()=>boolean){
       if(!info?.latest || banner.hidden || blocked()) return
       const opened=await orca.plugin.request('room.updatePage',{version:info.latest}).catch(()=>false)
       explain((opened?'Choose Update or Review update. If the page didn’t open, go to ':'Go to ')+
-        'Settings → Plugins → Updates and select Ariadne’s Wake.')
+        'Settings → Plugins → Updates and select Parallax.')
     }
     void check()
   }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ariadne’s Wake</title>
+  <title>Parallax</title>
   <link rel="stylesheet" href="./panel.css">
 </head>
 <body>
@@ -55,7 +55,7 @@
   </svg>
   <header>
     <div class="mast">
-      <div class="brand"><svg><use href="#roundtable"/></svg>Ariadne’s Wake</div>
+      <div class="brand"><svg><use href="#roundtable"/></svg>Parallax</div>
       <span id="title"></span>
       <button id="history" aria-label="Meeting history" title="Meeting history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/></svg></button>
       <button id="find" aria-label="Find in chat" title="Find in chat" aria-expanded="false" aria-controls="findBar"><svg><use href="#searchIcon"/></svg></button>
@@ -83,7 +83,7 @@
       </section>
       <strong>Share the current meeting</strong>
       <p id="mobileEmpty" hidden>Send the first message to enable sharing.</p>
-      <p>On your paired phone, open this workspace’s session sidebar. Choose <strong>Ariadne’s Wake · Start</strong> to rejoin a shared meeting or <strong>Ariadne’s Wake · Mobile</strong> for a separate view.</p>
+      <p>On your paired phone, open this workspace’s session sidebar. Choose <strong>Parallax · Start</strong> to rejoin a shared meeting or <strong>Parallax · Mobile</strong> for a separate view.</p>
       <label id="mobileChoice"><input type="checkbox" id="mobileReply" autocomplete="off">Allow replies and meeting controls</label>
       <p id="mobileInfo" role="status"></p>
       <button class="primary" id="mobileToggle" disabled>Open mobile tab</button>
@@ -233,14 +233,14 @@
   <dialog id="chairSetup" aria-labelledby="chairHeading">
     <form id="chairForm">
       <div class="row">
-        <div class="brand"><svg aria-hidden="true"><use href="#logo"/></svg>Ariadne’s Wake</div>
+        <div class="brand"><svg aria-hidden="true"><use href="#logo"/></svg>Parallax</div>
         <button id="closeChair" type="button" aria-label="Close chairman setup"><svg><use href="#cross"/></svg></button>
       </div>
-      <h2 id="chairHeading">Welcome to Ariadne’s Wake</h2>
+      <h2 id="chairHeading">Welcome to Parallax</h2>
       <div id="chairIntro">
         <p>Invite at least two advisors, ask a question and compare their answers.</p>
         <div class="launchTips">
-          <p><svg><use href="#roundtable"/></svg><span>Come back anytime with <strong>Open Ariadne’s Wake</strong> in the bottom bar or command palette.</span></p>
+          <p><svg><use href="#roundtable"/></svg><span>Come back anytime with <strong>Open Parallax</strong> in the bottom bar or command palette.</span></p>
           <p><svg><use href="#chatIcon"/></svg><span>Choose <strong>Set up mobile</strong> on the next screen to start and rejoin meetings from a paired phone.</span></p>
           <p><svg><use href="#notesIcon"/></svg><span>Find saved decisions or reopen a discussion in <strong>Meeting history</strong>.</span></p>
         </div>
@@ -250,11 +250,11 @@
       <div id="chairNameStep" hidden>
         <label for="chairName">Chairman’s name</label>
         <input id="chairName" type="text" maxlength="40" placeholder="For example, Atlas" autocomplete="off" spellcheck="false">
-        <p class="fine">Ariadne’s Wake will use Orca’s desktop controls to fill in the name and advisory instructions. Review the bot and click Create in Orca to finish.</p>
+        <p class="fine">Parallax will use Orca’s desktop controls to fill in the name and advisory instructions. Review the bot and click Create in Orca to finish.</p>
         <button type="button" id="manualChair">Set up manually instead</button>
       </div>
       <div id="chairCreateStep" hidden>
-        <p id="chairReview">Check the name and identity in Orca’s New bot window, then click <strong>Create</strong>. Ariadne’s Wake will connect your chairman automatically.</p>
+        <p id="chairReview">Check the name and identity in Orca’s New bot window, then click <strong>Create</strong>. Parallax will connect your chairman automatically.</p>
         <details id="chairManual">
           <summary>Set up manually</summary>
           <ol>
@@ -268,7 +268,7 @@
       </div>
       <div id="chairPreferences" hidden>
         <label><input id="autoChair" type="checkbox">Guide discussions automatically</label>
-        <p class="fine">The chairman reviews the opening replies and wraps up with a recommendation or a question for you. Shared discussion can stay in the bot’s Home Chat and memory. Private notes stay in Ariadne’s Wake.</p>
+        <p class="fine">The chairman reviews the opening replies and wraps up with a recommendation or a question for you. Shared discussion can stay in the bot’s Home Chat and memory. Private notes stay in Parallax.</p>
       </div>
       <p class="fine" id="chairExtra" role="status"></p>
       <p id="chairError" class="fine" role="alert"></p>

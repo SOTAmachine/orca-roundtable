@@ -83,7 +83,7 @@ test('plan API adapters send only text to fixed hosts and return final answers',
   }),[{id:'chat'}])
 })
 
-test('Ariadne’s Wake stores each key separately and never verifies by sending a paid message',async ()=>{
+test('Parallax stores each key separately and never verifies by sending a paid message',async ()=>{
   const host = mockHost({ results:{'secrets.protection':{status:'os-keyring'}} })
   const worker=await mountWorker(main,{host})
   const network=mock.method(globalThis,'fetch',async()=>Response.json({}))

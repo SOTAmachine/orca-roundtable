@@ -1,11 +1,11 @@
-# Ariadne’s Wake changes
+# Parallax changes
 
 ## 0.1.6 · Unreleased
 
-**Roundtable is now Ariadne’s Wake.** Update your existing plugin to keep your meetings, notes, saved boards and chairman connection.
+**Roundtable is now Parallax.** Update your existing plugin to keep your meetings, notes, saved boards and chairman connection.
 
-- **Desktop** · Choose **Open Ariadne’s Wake** in the status bar or command palette.
-- **Phone** · Look for **Ariadne’s Wake · Start** or **Ariadne’s Wake · Mobile** in the paired workspace.
+- **Desktop** · Choose **Open Parallax** in the status bar or command palette.
+- **Phone** · Look for **Parallax · Start** or **Parallax · Mobile** in the paired workspace.
 
 The GitHub repository and Orca plugin ID still use `roundtable`.
 

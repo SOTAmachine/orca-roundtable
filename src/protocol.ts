@@ -25,7 +25,7 @@ export type ChairRequest = { botId:string; purpose:'guide'|'summary'|'moderate'|
 export type ChairAnswer = {text:string; name:string} | {error:string;conflict?:boolean;notSent?:boolean}
 export type BotList = {bots:Bot[]; error?:string}
 export function chairIdentity(name:string) {
-  return 'You are ' + name + ', the advisory chair for Ariadne’s Wake. Keep independent views focused on the host’s question, surface disagreements and recommend a next step. Advise only. Never execute tasks or contact others.'
+  return 'You are ' + name + ', the advisory chair for Parallax. Keep independent views focused on the host’s question, surface disagreements and recommend a next step. Advise only. Never execute tasks or contact others.'
 }
 export type ChairSetup =
   | {step:'welcome'|'off'}
