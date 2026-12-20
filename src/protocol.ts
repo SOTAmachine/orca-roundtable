@@ -103,13 +103,19 @@ export type PhoneLineup = {people:Agent[];chair:string;viaOpenCode:Agent[]}
 export type PhoneIssue = 'busy'|'draft'|'archive'|'save'|'advisors'|'changed'|'tools'|'unavailable'|'shared'|'capacity'|'unclaimed'|'missing'|'ambiguous'
 export type PhoneStatus = {enabled:boolean;ready:boolean;error?:string;workspaces?:{name:string;id:string}[]}
 
+export const installedVersion='0.1.5'
+export type UpdateInfo={installed:string;latest?:string;nextCheck:number;laterUntil?:number}
+
 declare module 'orca' {
   interface PluginPanelEvents {
+    'room.updateDeferred': UpdateInfo
     'room.speechLevel': {id:string;level:number}
     'room.mobileMessage': {id:string}
     'room.phoneChanged': {}
   }
   interface PluginRequests {
+    'room.updates': {input:{later?:string};output:UpdateInfo}
+    'room.updatePage': {input:{version:string};output:boolean}
     'room.pasteText': {input:Record<string,never>;output:{text?:string}}
     'room.commit': {input:{expected:string|null;room:import('./meeting.ts').Room};output:{revision:string}|{changed:true}}
     'room.libraryCommit': {input:import('./project.ts').LibraryEdit;output:{changed:boolean}}

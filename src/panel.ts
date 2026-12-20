@@ -14,6 +14,7 @@ import { toolsPanel } from './library.ts'
 import { record, type Meter } from './usage.ts'
 import { voicePanel } from './voicePanel.ts'
 import { bindEditMenu } from './editMenu.ts'
+import { updatePanel } from './updatePanel.ts'
 
 const el = (id: string) => document.getElementById(id)!
 const btn = (id: string) => el(id) as HTMLButtonElement
@@ -88,6 +89,10 @@ let focused: Agent = 'codex'
 type Pane = 'notes' | 'plan' | 'people' | 'thread'
 let pane: Pane | undefined
 const voice=voicePanel(notice,field=>field==='topic'?updateSend():setupState())
+let mobileChecked=false
+const updates=updatePanel(()=>Boolean(active || savingPost || syncing || archiving || startingMeeting ||
+  changedElsewhere || voice.listening || topic.value || freshTopic || replyTo!==undefined ||
+  !mobileChecked || btn('phone').classList.contains('live') || !el('mobileBar').hidden || document.querySelector('dialog[open]')))
 const copy=bindEditMenu()
 const library=toolsPanel({
   room:()=>room, save,notice,guardRecording:voice.guardRecording,
@@ -223,8 +228,8 @@ function respond(id: Agent, i?: number) {
   show()
   setFreshTopic(false)
   target.value = id
-  updateSend()
   replyTo = i
+  updateSend()
   el('replyBar').hidden = i === undefined
   if (i !== undefined) el('replyLabel').textContent = '↩ ' + byline(room.messages[i]) + ' · ' + room.messages[i].text
   topic.focus()
@@ -246,6 +251,7 @@ function setFreshTopic(enabled: boolean) {
   el('topicBar').hidden = !enabled
   btn('newTopic').setAttribute('aria-pressed', String(enabled))
   btn('again').disabled = enabled || room.people.length < 2
+  updates.sync()
 }
 
 function messageBody(m:Message){
@@ -969,6 +975,7 @@ function missingRecipient() {
   return !!target.value && !room.people.some(id=>id===target.value)
 }
 function updateSend() {
+  updates.sync()
   // A reply can fill the room mid-draft. Keep the recording accessible and
   // the text selectable, but prevent a new recording or send once full.
   const blocked=meetingState(room)==='archived' || room.messages.length+2>capacity
@@ -1576,6 +1583,7 @@ function bindMobile() {
     showOffer()
     replies.disabled = live
     phone.classList.toggle('live',live)
+    updates.sync()
     phone.title = live ? 'Mobile view active' : 'Mobile view'
     phone.setAttribute('aria-label',phone.title)
     el('mobileHeading').textContent = live ? (replies.checked ? 'Mobile replies are on' : 'Sharing read-only') : 'Join on your phone'
@@ -1605,6 +1613,7 @@ function bindMobile() {
       const result = await orca.plugin.request('room.mobile',{action,...(firstAt!==undefined?{firstAt}:{}),
         participate:(action==='open' || action==='offer') && replies.checked,manage:replies.checked,activity:phoneActivity(),people:room.people,
         ...(chair?{chair}:{}),viaOpenCode:roster.viaOpenCode??[]},{timeoutMs:15000})
+      mobileChecked=true
       display(result.active,result.error,result.participate)
       if (action==='stop' && !result.active) expand(false)
     } catch { display(live,'Could not reach the worker. Close the browser tab to stop sharing.',replies.checked) }
@@ -1797,5 +1806,6 @@ async function start() {
   refresh(Boolean(room.messages.length))
   if (initial?.step === 'welcome' || initial?.step === 'pending') setup.open(true)
   else if (!room.messages.length) newMeeting()
+  updates.bind()
 }
 start().catch(e => notice('Roundtable could not open. ' + (e instanceof Error ? e.message : 'Check the plugin logs.')))

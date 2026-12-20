@@ -13,6 +13,7 @@ import { local, configuredChair, consultChair, setupChair, chairStatus } from '.
 import { planReply } from './planApi.ts'
 import { mobileController } from './mobile.ts'
 import { registerLauncher } from './launcher.ts'
+import { registerUpdates } from './updates.ts'
 import { registerMeetingStore } from './meetingStore.ts'
 import { cancelRecording, localSpeech } from './speech.ts'
 import { pasteText } from './paste.ts'
@@ -23,6 +24,7 @@ export function deactivate() { cancelRecording(); closeMobile?.(); closeMobile=u
 const secret = (agent:ApiAgent)=>agent+'-api-key'
 export default function activate(orca: OrcaWorkerApi) {
   registerLauncher(orca)
+  registerUpdates(orca)
   registerMeetingStore(orca)
   orca.panels.handle('room.pasteText',(_input,{signal,panel})=>pasteText(panel.contributionId,signal))
   orca.panels.handle('room.speech',(input,{signal,panel})=>panel.contributionId==='roundtable'

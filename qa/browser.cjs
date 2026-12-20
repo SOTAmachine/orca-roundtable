@@ -76,6 +76,13 @@ async function run() {
     }
   }}
   require('../src/meetingStore.ts').registerMeetingStore(orca)
+  const notesUrls=[]
+  let listings=0, checks=0
+  const installed=JSON.parse(readFileSync('orca-plugin.json','utf8')).version
+  require('../src/updates.ts').registerUpdates(orca,async()=>{
+    checks++
+    return {plugins:[{id:'sotamachine.roundtable',releases:[{version:'0.1.10'}]}]}
+  },Date.now,async()=>{listings++;return true})
   const close = mobileController(orca, async (args) => {
     if (args[1] === 'show')
       return { tab: { worktreeId: 'test' } }
@@ -96,6 +103,7 @@ async function run() {
     })
     await desktop.exposeFunction('filesTest', async (v) => { outs.push(v); })
     await desktop.exposeFunction('loadTest', storage.get)
+    await desktop.exposeFunction('notesTest',url=>{notesUrls.push(url);return {opened:true}})
     await desktop.exposeFunction('keysTest', () => Object.keys(records))
     await desktop.exposeFunction('saveTest', storage.set)
     await desktop.exposeFunction('requestTest', async (n, i) => {
@@ -148,6 +156,7 @@ async function run() {
       Object.defineProperty(navigator,'clipboard',{value:undefined})
       window.events={}
       window.orca={
+        shell:{openExternal:window.notesTest},
         files:{saveAs:window.filesTest},
         storage:{get:window.loadTest,set:window.saveTest,keys:window.keysTest},
         plugin:{
@@ -160,6 +169,23 @@ async function run() {
       }
     })
     await desktop.goto('http://rt.test/panel.html')
+    await desktop.waitForSelector('#updateNotice')
+    assert.equal(await desktop.textContent('#updateTitle'),'Update available · v0.1.10')
+    assert.equal(await desktop.textContent('#installedVersion'),'Roundtable v'+installed)
+    for(const width of [320,390,465]){
+      await desktop.setViewportSize({width,height:820})
+      assert(await desktop.locator('#updateNotice').evaluate(n=>n.scrollWidth===n.clientWidth && n.scrollHeight===n.clientHeight))
+    }
+    await desktop.click('#updateNotes')
+    await desktop.click('#updateOpen')
+    await desktop.waitForSelector('#updateHelp')
+    assert.deepEqual(notesUrls,['https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.1.10'])
+    assert.equal(listings,1)
+    assert.equal(tasks.length+turns.length,0)
+    await desktop.fill('#topic','Keep this draft')
+    assert(!await desktop.isVisible('#updateNotice'))
+    await desktop.fill('#topic','')
+    await desktop.waitForSelector('#updateNotice')
     await desktop.click('#phone')
     await desktop.click('#enablePhone')
     await phone.waitForSelector('#opening')
@@ -270,6 +296,8 @@ async function run() {
     assert.equal(tasks.length, 4)
     assert.equal(turns.length, 4)
     await desktop.click('#peopleTab')
+    assert(!await desktop.isVisible('#updateNotice'))
+    assert(await desktop.isVisible('#installedVersion'))
     await desktop.click('#checkChair')
     await desktop.waitForSelector('text=Ready and idle.')
     assert.equal(tasks.length, 4)
@@ -501,6 +529,7 @@ async function run() {
     await Promise.race([gate.started.promise,require('node:timers/promises').setTimeout(5000,null,{ref:false}).then(()=>{throw Error('Chair save did not start')})])
     try {
       assert(!await desktop.isVisible('#guide'),'Retry appeared before the chair reply was saved')
+      assert(!await desktop.isVisible('#updateNotice'))
       assert(await desktop.isDisabled('#new'))
     } finally {gate.release.resolve()}
     await desktop.waitForSelector('text=Retry Atlas')
@@ -510,8 +539,13 @@ async function run() {
     assert(tasks[4].includes('There are 12 chairs'))
     assert.equal(records['meeting-v1'].messages.at(-1)?.by,'chair')
     assert.equal(records['meeting-v1'].usage.reduce((n, r) => n + r.requests, 0), 5)
+    await desktop.click('#updateLater')
+    await desktop.waitForFunction(()=>window.loadTest('catalog-update-v1').then(v=>v.laterUntil>Date.now()))
     await desktop.reload()
     await desktop.waitForSelector('text=Retry Atlas')
+    assert(!await desktop.isVisible('#updateNotice'))
+    assert.equal(checks,1)
+    console.log('Idle update actions, meeting suppression and persistent deferral passed')
     const old = desktop.viewportSize()
     for (const width of [320, 390, 465]) {
       await desktop.setViewportSize({ width, height: 620 })

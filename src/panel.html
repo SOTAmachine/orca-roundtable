@@ -63,6 +63,15 @@
       <button id="save" title="Export transcript" aria-label="Export transcript" disabled><svg><use href="#down"/></svg></button>
       <button id="new" aria-label="New meeting" title="New meeting" disabled><svg><use href="#plus"/></svg><span>New<span class="meetingLabel"> meeting</span></span></button>
     </div>
+    <section id="updateNotice" aria-labelledby="updateTitle" hidden>
+      <div class="row"><strong id="updateTitle"></strong><span id="updateCurrent"></span></div>
+      <div class="row">
+        <button type="button" id="updateOpen" class="primary">Update in Orca</button>
+        <button type="button" id="updateNotes">What’s new</button>
+        <button type="button" id="updateLater" title="Remind me in 24 hours">Later</button>
+      </div>
+      <p id="updateHelp" role="status" hidden></p>
+    </section>
     <div id="mobileBar" hidden>
       <div class="row"><strong id="mobileHeading">Follow on your phone</strong><button id="hideMobile" aria-label="Hide mobile instructions"><svg><use href="#cross"/></svg></button></div>
       <section id="phoneSetup">
@@ -196,6 +205,7 @@
         <p id="missing" class="fine"></p>
         <h3>Participant views</h3>
         <div id="views"></div>
+        <p class="fine" id="installedVersion"></p>
       </section>
       <section id="threadPane" hidden><div id="thread"></div><button id="address">Reply in room</button></section>
     </aside>

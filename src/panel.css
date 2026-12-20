@@ -44,6 +44,12 @@ header { flex:none; padding:0 var(--pad); border-bottom:1px solid var(--line); c
 #title,#replyLabel,#guideLabel { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 #title { margin-left:5px; padding-left:13px; border-left:1px solid var(--line); font-size:12px }
 header button,.mast .brand { flex-shrink:0 }
+#updateNotice { padding:8px 10px; margin:0 0 8px; border:1px solid var(--edge); border-radius:10px; background:var(--wash); color:var(--ink); font-size:12px; max-height:30dvh; overflow:auto }
+#updateTitle { color:var(--accent); overflow-wrap:anywhere }
+#updateNotice .row { gap:4px }
+#updateNotice .row + .row, #updateHelp { margin-top:6px }
+#updateNotice button { padding:5px 7px }
+#updateCurrent { font-size:11px; color:var(--sub) }
 #new { color:var(--accent); border:1px solid var(--edge); background:var(--wash); padding:6px 10px; font-weight:600 }
 #new:hover:enabled { background:var(--accent); color:var(--on) }
 #find { margin-left:auto }

@@ -1,6 +1,6 @@
 # Roundtable
 
-[MIT license](LICENSE) · [Orca directory](https://orca.dev/plugins/SOTAmachine/orca-roundtable)
+[MIT license](LICENSE) · [Orca directory](https://orca.dev/plugins/SOTAmachine/orca-roundtable) · [Changelog](CHANGELOG.md)
 
 A shared advisory board in Orca’s right sidebar. Invite advisors, choose their models and bring a question. Use a structured debate for a decision or open chat for an informal conversation.
 
@@ -19,6 +19,19 @@ orca plugin install SOTAmachine/orca-roundtable@v0.1.4 --json
 Review the permissions before approving. Roundtable runs a trusted Node worker with your account’s access to the machine. It can start local AI tools, contact providers, retrieve public pages, and use Orca’s desktop controls during account and chairman setup. It stores meetings and private notes locally and can save API keys in Orca’s protected secret storage. If you open the mobile view, the worker shares the current discussion, notes and plan with a local Orca browser tab. You can also allow that tab to send messages as you. Your provider usage limits and fees apply. No subscription or model access is included.
 
 Install and sign in to the AI tools you want to use. Start with two available advisors. The optional chairman uses a dedicated Orca bot. Development and UI checks were performed on Windows.
+
+## Update Roundtable
+
+Orca [updates enabled catalog plugins automatically by default](https://orca.dev/docs/plugins/overview). You can also check manually on desktop.
+
+1. Finish your meeting and save any drafts.
+2. Open **Settings → Plugins → Updates**. Select **Refresh catalogs** if the list looks out of date.
+3. Find **Roundtable** and select **Update**. If you see **Review update**, check the new permissions before approving.
+4. Click **Open Roundtable** in the status bar.
+
+Starting with v0.1.5, the desktop panel checks the public Orca community catalog on GitHub at most once every 24 hours. It sends no meeting content, account details or plugin settings. The check uses no advisor quota. If the catalog is unavailable, meetings still work.
+
+**People** shows the installed version. When an update is available, choose **What’s new** to read the release notes, **Later** to defer the notice for 24 hours or **Update in Orca** to open the plugin listing. Roundtable never installs an update itself. Orca’s own automatic update setting still applies.
 
 ## Open Roundtable
 

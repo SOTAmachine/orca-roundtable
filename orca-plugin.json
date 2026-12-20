@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "roundtable",
   "name": "Roundtable",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "license": "MIT",
   "description": "Ask multiple AI advisors one question and turn their debate into a decision brief. Click Open Roundtable in the desktop status bar to start.",
   "cover": {

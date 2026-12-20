@@ -1,0 +1,38 @@
+# Roundtable changes
+
+## 0.1.5 · Unreleased
+
+**Get an update notice between meetings.** Starting with v0.1.5, the desktop panel checks Orca’s community catalog once a day. You can see your installed version under **People**.
+
+- **What’s new** opens the release notes for the offered version.
+- **Update in Orca** opens Roundtable’s plugin page. Orca handles installation and any permission review.
+- **Later** hides the reminder for that version for 24 hours. The notice also stays hidden during discussions, dictation and phone sharing.
+
+**On v0.1.4 or earlier?** Once v0.1.5 is available, open **Settings → Plugins → Updates** in Orca to get it. Earlier versions can’t show this reminder.
+
+## [0.1.4](https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.1.4) · December 19, 2026
+
+**Start a meeting from your paired phone.** Keep your computer awake with Orca connected.
+
+- **Read faster.** Focus Mode is on for everyone by default. Advisors lead with the answer and separate objections from next steps.
+- **Keep decisions.** Save boards, search meeting history and turn a decision into a project handoff.
+- **Edit before sending.** Dictate on Windows or right-click to copy a passage, paste text or copy a whole reply.
+- **Recover a discussion.** Retry the chairman’s reply without asking every advisor again. Retrying a phone message also checks for duplicates.
+
+**To start from your phone**, enable **Mobile → Enable phone start** on desktop. Anyone controlling the Start tab can use your advisor quota and read notes in the new meeting.
+
+## [0.1.3](https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.1.3) · December 18, 2026
+
+**Join an existing meeting from a paired phone.** Enable replies on desktop to send a message or mention an advisor. Your desktop draft stays in place.
+
+## [0.1.2](https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.1.2) · December 18, 2026
+
+**Open Roundtable from the status bar or command palette.** Search for **Open Roundtable** in an Orca workspace.
+
+## [0.1.1](https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.1.1) · December 18, 2026
+
+**Follow the discussion on your phone.** The read-only view includes chat, notes and the plan. This release also added foldable layouts and DeepSeek Free through OpenCode.
+
+## [0.1.0](https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.1.0) · December 18, 2026
+
+**Bring multiple AI advisors into one Orca panel.** Compare independent answers, challenge assumptions and ask an optional chairman for a recommendation.
