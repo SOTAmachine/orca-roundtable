@@ -28,21 +28,28 @@ export class Discussion extends AbortController {
     this.release?.()
     this.release=undefined
   }
-  override abort(){
-    super.abort()
+  override abort(reason?:unknown){
+    super.abort(reason)
     this.resume()
   }
-  async request<T>(send:()=>Promise<T>):Promise<T>{
+  invalidate(){
+    this.abort(Object.assign(new DOMException('Superseded','AbortError'),{superseded:true}))
+  }
+  async request<T>(send:()=>Promise<T>,completed?:(value:T)=>void):Promise<T>{
     let version:number
     do {
       while(this.waiting) await this.waiting
       this.signal.throwIfAborted()
       version=this.pauseVersion
-      if(this.canSend && !await this.interruptible(this.canSend())) this.abort()
+      if(this.canSend && !await this.interruptible(this.canSend())) this.invalidate()
       this.signal.throwIfAborted()
       // A pause and resume can both occur before the check returns.
     } while(version!==this.pauseVersion)
-    try {return await this.interruptible(send())}
+    try {
+      const value=await this.interruptible(send())
+      if(!this.signal.aborted) completed?.(value)
+      return value
+    }
     finally {
       while(this.waiting) await this.waiting
       this.signal.throwIfAborted()

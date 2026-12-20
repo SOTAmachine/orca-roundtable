@@ -4,7 +4,7 @@ import { syncBuiltinESMExports } from 'node:module'
 import { mock } from 'node:test'
 import { basename } from 'node:path'
 import { tmpdir } from 'node:os'
-import { execute, locate } from './providers.ts'
+import { execute, locate, parseOutput, stopProvider, watchProvider } from './providers.ts'
 import type { CliAgent as Agent } from './protocol.ts'
 
 // Observe process arguments and cwd inside a harmless stand-in, without calling any model.
@@ -64,5 +64,41 @@ test('Gemini refuses to launch if the turn directory no longer appears empty', a
   } finally {
     listing.mock.restore()
     syncBuiltinESMExports()
+  }
+})
+
+test('Grok strips only a known progress preamble and never slices off an answer at an embedded tag',()=>{
+  const parse=(result:string)=>parseOutput('grok',JSON.stringify({type:'result',result}),true)
+  for(const text of ['Use A. [[resolved]]','Use B. [[pass]]','Mention [[pass]] in the guide.',
+    'Keep the first sentence. [[resolved]] Keep the second.','[[pass]]','[[resolved]] Yes.']){
+    assert.deepEqual(parse(text),{text})
+  }
+  assert.deepEqual(parse('Searching the web…\n[[resolved]] Done.'),{text:'[[resolved]] Done.'})
+  assert.deepEqual(parse('Looking it up.[[pass]]'),{text:'[[pass]]'})
+})
+
+test('Windows stop and timeout only request cleanup for the owned running tree, with direct fallback',()=>{
+  const calls:string[]=[]
+  const child={pid:735,exitCode:null as number|null,signalCode:null,kill:()=>{calls.push('direct');return true}}
+  stopProvider(child,'win32',pid=>calls.push('tree '+pid))
+  stopProvider(child,'win32',(pid,fallback)=>{calls.push('tree '+pid);fallback()})
+  stopProvider(child,'win32',(_,fallback)=>{child.exitCode=0;fallback()})
+  stopProvider(child,'win32',()=>calls.push('reused'))
+  assert.deepEqual(calls,['tree 735','tree 735','direct'])
+})
+
+test('explicit cancellation and provider deadline both reach the Windows cleanup path with mocked children',async()=>{
+  for(const abort of [true,false]){
+    const controller=new AbortController()
+    const calls:string[]=[]
+    const child={pid:1001,exitCode:null,signalCode:null,kill:()=>{throw Error('unexpected direct kill')}}
+    const unwatch=watchProvider(controller.signal,abort?1000:1,'grok',reason=>{
+      stopProvider(child,'win32',pid=>calls.push(pid+' '+reason))
+    })
+    if(abort) controller.abort()
+    else await new Promise(resolve=>setTimeout(resolve,12))
+    unwatch()
+    controller.abort()
+    assert.deepEqual(calls,[abort?'1001 Stopped.':'1001 Grok timed out. Try a shorter question.'])
   }
 })

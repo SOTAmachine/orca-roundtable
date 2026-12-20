@@ -5,7 +5,7 @@ const { mobileController } = require('../src/mobile.ts')
 const { consultChair } = require('../src/chair.ts')
 const { chromium } = require('playwright')
 
-async function run() {
+async function run(recoveryOnly=false) {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.ROUNDTABLE_CHROMIUM || undefined })
   const desktop = await browser.newPage({ viewport: { width: 465, height: 820 }, colorScheme: 'dark' })
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark' })
@@ -32,10 +32,10 @@ async function run() {
   const bot = { name: 'Atlas', id: randomUUID(), agent: 'codex', paused: false, chats: { home: true } }
   const session = randomUUID(), chat = { kind: 'chat', orcaSessionId: session }
   const tasks = [], turns = [], entries = [], handlers = {}, storageListeners = []
-  let receipt
+  let receipt,botDeleted=false
   const cli = async (args) => {
     switch (args[1]) {
-      case 'list': return { bots: [bot] }
+      case 'list': return { bots: botDeleted?[]:[bot] }
       case 'chats': return { bot: bot.name, chats: [{ id: session, home: true, homeOf: 'owner', closed: false }] }
       case 'read': return { ...chat, state: entries.at(-1)?.kind === 'error' ? undefined : 'done', entries: entries.slice(-Number(args.at(-1))) }
       case 'show': return { ...chat, places: [{ ...chat, hostId: 'local', agent: 'codex', state: 'done' }] }
@@ -52,9 +52,12 @@ async function run() {
       default: throw Error('Unexpected CLI')
     }
   }
-  let holdChairSave
+  let holdChairSave,chairOverride,loseAck=false,failReplySave=false,rosterFailure=false
+  let saves=0,archiveReads=0,heldView
+  let delayedWrite,rosterGate,pollGate,passChallenges=false,holdChallenge=false,waitPending=false
   const storage = {
-    get: async key => structuredClone(records[key]),
+    get: async key => {if(key.startsWith('archive-v1-')) archiveReads++;return structuredClone(records[key])},
+    delete:async key=>{assert(key.startsWith('archive-v1-'));delete records[key]},
     set: async (key,value) => {
       if(holdChairSave && key==='meeting-v1' && value.messages.at(-1)?.by==='chair'){
         const gate=holdChairSave
@@ -62,8 +65,17 @@ async function run() {
         gate.started.resolve()
         await gate.release.promise
       }
+      if(key==='meeting-v1'){
+        if(delayedWrite && value.revision===delayedWrite.id){
+          delayedWrite.started.resolve()
+          await delayedWrite.release.promise
+        }
+        saves++
+        if(failReplySave && value.messages.at(-1)?.by!=='you') throw Error('Disk full')
+      }
       records[key] = structuredClone(value)
       storageListeners.forEach(f=>f({key}))
+      if(loseAck && key==='meeting-v1'){loseAck=false;throw Error('Acknowledgement lost')}
     },
     onDidChange: f => {storageListeners.push(f); return {dispose(){}}}
   }
@@ -84,6 +96,7 @@ async function run() {
     return {plugins:[{id:'sotamachine.roundtable',releases:[{version:'0.1.10'}]}]}
   },Date.now,async()=>{listings++;return true})
   const close = mobileController(orca, async (args) => {
+    if (args[0]==='bot') return cli(args)
     if (args[1] === 'show')
       return { tab: { worktreeId: 'test' } }
     assert.equal(args[1], 'create')
@@ -107,15 +120,32 @@ async function run() {
     await desktop.exposeFunction('keysTest', () => Object.keys(records))
     await desktop.exposeFunction('saveTest', storage.set)
     await desktop.exposeFunction('requestTest', async (n, i) => {
+      if(n==='room.commit' && delayedWrite){
+        if(!delayedWrite.id){
+          delayedWrite.id=i.writeId
+          delayedWrite.done=handlers[n](i,{panel:{contributionId:'roundtable'},signal:new AbortController().signal})
+          await delayedWrite.started.promise
+          throw Error('Panel timeout before write completed')
+        }
+        delayedWrite.retry=i.writeId
+        if(delayedWrite.second && !delayedWrite.queued){
+          delayedWrite.queued=handlers[n](i,{panel:{contributionId:'roundtable'},signal:new AbortController().signal})
+          delayedWrite.second.resolve(i.writeId)
+          throw Error('Second panel timeout while queued')
+        }
+      }
+      if(n==='room.roster' && rosterGate) await rosterGate.promise
+      if(n==='room.chairSetup' && i.action==='check' && pollGate) await pollGate.promise
       if(n==='room.pasteText'){pasteReads++;return {text:pasteText}}
       if (handlers[n])
         return handlers[n](i, { panel: { id: 'test', contributionId: 'roundtable' }, signal: new AbortController().signal })
+      if(n==='room.roster' && rosterFailure) throw Error('Timed out')
       if (n === 'room.roster')
         return roster
       if (n === 'room.chairStatus')
         return { ready: true, message: 'Ready and idle.' }
       if (n === 'room.chairSetup')
-        return { step: 'linked', enabled: true, automatic: true, available: true, bot }
+        return chairOverride ?? { step: 'linked', enabled: true, automatic: true, available: true, bot }
       if (n === 'room.page')
         return { url: i.url, text: 'PUBLIC_EXCERPT', capture: 'test-capture' }
       if (n === 'room.release') {
@@ -135,10 +165,13 @@ async function run() {
       }
       if (n === 'room.reply') {
         turns.push(i)
-        return { text: 'The library.' }
+        if(holdChallenge && i.agent==='gemini' && i.prompt.includes('Test the opening position')) return holdChallenge.promise
+        if(passChallenges && i.prompt.includes('Test the opening position')) return {text:'[[pass]].'}
+        if(heldView && i.agent==='gemini') return heldView.promise
+        return { text: 'The library.', meter: i.agent==='claude'?{usd:0.0125,tokens:25}:{tokens:10} }
       }
       if (n === 'room.chair')
-        return consultChair(i, new AbortController().signal, cli)
+        return consultChair(i, new AbortController().signal, args=>waitPending && args[1]==='wait' ? Promise.resolve({status:'timed_out'}) : cli(args))
       errors.push(n)
       throw Error(n)
     })
@@ -169,6 +202,210 @@ async function run() {
       }
     })
     await desktop.goto('http://rt.test/panel.html')
+    if(recoveryOnly){
+      await desktop.waitForSelector('body:not([inert]) #messages article')
+      const reset=async room=>{
+        records['meeting-v1']=structuredClone(room)
+        await desktop.reload()
+        await desktop.waitForSelector('body:not([inert]) #messages article')
+      }
+      const pair=async()=>{
+        await desktop.click('#phone')
+        await desktop.check('#mobileReply')
+        await desktop.click('#mobileToggle')
+        await phone.waitForSelector('#toggleRun:enabled')
+        await desktop.click('#hideMobile')
+      }
+      const stopSharing=async()=>{
+        await desktop.click('#phone')
+        await desktop.click('#mobileToggle:has-text("Stop sharing")')
+        await desktop.waitForSelector('#mobileBar',{state:'hidden'})
+      }
+      const seed=structuredClone(records['meeting-v1'])
+      const observations=[]
+      chairOverride={step:'off'}
+      roster.states.gemini='ready'
+      holdChallenge=Promise.withResolvers()
+      await reset({...seed,people:[...seed.people,'gemini']})
+      await desktop.fill('#topic','/topic Venue')
+      await desktop.click('#send')
+      await desktop.waitForSelector('#status:has-text("Challenges · 2 of 3 received")')
+      await desktop.click('#stop')
+      await desktop.waitForSelector('#again:has-text("Run missing challenges")')
+      assert.equal(turns.length,6)
+      const stopped=structuredClone(records['meeting-v1'])
+      assert.deepEqual(stopped.messages.slice(-5).map(m=>m.phase),['opening','opening','opening','challenge','challenge'])
+      holdChallenge.resolve({text:'Stale'})
+      holdChallenge=false
+      for(const removed of [false,true]){
+        roster.states.gemini=removed?'ready':'signin'
+        await reset({...stopped,people:removed?seed.people:stopped.people})
+        await pair()
+        for(const surface of ['desktop','phone']){
+          const start=turns.length
+          const label=await (surface==='desktop'?desktop:phone).innerText(surface==='desktop'?'#again':'#toggleRun')
+          if(surface==='desktop') await desktop.click('#again')
+          else {
+            const posted=phone.waitForResponse(r=>r.url().endsWith('/control'))
+            await phone.tap('#toggleRun')
+            assert.equal((await posted).status(),204)
+          }
+          await desktop.waitForSelector('#new:enabled')
+          const calls=turns.slice(start)
+          observations.push([removed?'removed':'offline',surface,label,calls.map(t=>t.agent)])
+          assert(calls.every(t=>t.prompt.includes('selected Continue') && t.prompt.includes('The library.')))
+        }
+        await stopSharing()
+      }
+      console.log('Stop after 6 requests, then explicit actions',JSON.stringify(observations))
+      roster.states.gemini='ready'
+      await reset(stopped)
+      await pair()
+      await phone.waitForSelector('#toggleRun:has-text("Run challenges")')
+      const reconnected=turns.length
+      passChallenges=true
+      await phone.tap('#toggleRun')
+      await phone.waitForSelector('#toggleRun:has-text("Continue")')
+      assert.deepEqual(turns.slice(reconnected).map(t=>t.agent),['gemini'])
+      assert(turns.at(-1).prompt.includes('Test the opening position'))
+      assert(records['meeting-v1'].messages.find(m=>m.by==='gemini').passedChallenge)
+      await stopSharing()
+      await reset(records['meeting-v1'])
+      await desktop.waitForSelector('#again:has-text("Continue")')
+      console.log('Reconnect, one challenge pass and reload',turns.length-reconnected)
+      // One unfinished challenger remains connected. Hold the mobile tap
+      // until desktop has finished to verify it can't buy an extra round.
+      roster.states.gemini='signin'
+      await reset({...stopped,messages:stopped.messages.slice(0,-1)})
+      await pair()
+      await phone.waitForSelector('#toggleRun:has-text("Run challenges")')
+      const tap=Promise.withResolvers(),release=Promise.withResolvers()
+      await phone.route('**/control',async route=>{
+        tap.resolve()
+        await release.promise
+        await route.continue()
+      },{times:1})
+      const pending=phone.waitForResponse(r=>r.url().endsWith('/control'))
+      await phone.tap('#toggleRun')
+      await tap.promise
+      const partial=turns.length
+      await desktop.click('#again:has-text("Run missing challenges")')
+      await desktop.waitForSelector('#again:has-text("Continue")')
+      release.resolve()
+      assert.equal((await pending).status(),409)
+      assert.deepEqual(turns.slice(partial).map(t=>t.agent),['claude'])
+      assert(turns.at(-1).prompt.includes('Test the opening position in #4'))
+      assert.equal(records['meeting-v1'].messages.find(m=>m.by==='claude' && m.phase==='opening').passedChallenge,true)
+      await stopSharing()
+      console.log('Partial recovery, one Claude pass and zero extra calls on stale phone tap')
+      for(const rival of [false,true]){
+        await reset(seed)
+        const before=saves
+        delayedWrite={started:Promise.withResolvers(),release:Promise.withResolvers(),second:Promise.withResolvers()}
+        for(const text of ['W1','W2']){
+          await desktop.click('#notesTab')
+          await desktop.fill('#notes',text)
+          await desktop.click('#closeSide')
+          await desktop.waitForSelector('#unsaved')
+        }
+        const second=await delayedWrite.second.promise
+        assert.notEqual(delayedWrite.id,second)
+        delayedWrite.release.resolve()
+        await delayedWrite.done
+        assert.deepEqual(await delayedWrite.queued,{changed:true})
+        if(rival) await handlers['room.commit']({expected:delayedWrite.id,room:{...seed,notes:'Other panel'}},
+          {panel:{contributionId:'roundtable'},signal:new AbortController().signal})
+        await desktop.click('#retrySave')
+        await desktop.waitForFunction(()=>document.querySelector('#unsaved').hidden || document.querySelector('#retrySave').hidden)
+        console.log('Double timeout after retry',records['meeting-v1'].notes,saves-before,'writes, conflict',await desktop.isVisible('#unsaved'))
+        assert.equal(records['meeting-v1'].notes,rival?'Other panel':'W2')
+        if(!rival) assert.equal(records['meeting-v1'].revision,second)
+        assert.equal(saves-before,2)
+        assert.equal(await desktop.isVisible('#unsaved'),rival)
+        assert.equal(await desktop.inputValue('#notes'),'W2')
+      }
+      assert.deepEqual(observations,['offline','removed'].flatMap(mode=>['desktop','phone'].map(surface=>[mode,surface,'Continue',seed.people])))
+      delayedWrite=undefined
+      passChallenges=false
+      const legacy={...seed,messages:[{by:'you',at:100,text:'Old https://old.example/'},
+        {by:'codex',text:'Earlier answer'},{by:'you',text:'/topic Budget',replyTo:1},
+        {by:'you',text:'@Board Lead new topic: Hosting',replyTo:1},
+        {by:'chair',chairName:'Board Lead',text:'Review'},
+        {by:'codex',text:'Ask @DeepSeek and @DeepSeek (OpenCode), also @OpenCode and @OpenCode Go, test@Claude.org and @Claude.\n**See [guide](https://example.org/p)**'}]}
+      await reset(legacy)
+      await pair()
+      assert.equal(await desktop.locator('#messages .boundary').count(),2)
+      assert.equal(await phone.locator('#chat .topic').count(),2)
+      assert.equal(await desktop.locator('#messages .quote').count(),0)
+      assert.equal(await phone.locator('#chat .source').count(),0)
+      assert.deepEqual(await phone.locator('#chat mark').allTextContents(),['@Board Lead','@DeepSeek','@DeepSeek (OpenCode)','@OpenCode','@OpenCode Go','@Claude'])
+      const link=phone.locator('#chat strong').filter({hasText:'See guide'})
+      assert.equal(await link.textContent(),'See guide (https://example.org/p)')
+      const samePage=phone.url()
+      await link.tap()
+      assert.equal(phone.url(),samePage)
+      assert.equal(await phone.locator('#chat a').count(),0)
+      await desktop.click('#planTab')
+      await phone.getByRole('button',{name:'Plan',exact:true}).tap()
+      for(const [page,selector] of [[desktop,'#planLead'],[phone,'aside']]){
+        assert((await page.textContent(selector)).includes(legacy.messages[3].text))
+        assert(!(await page.textContent(selector)).includes('old.example'))
+      }
+      await desktop.click('#closeSide')
+      await phone.tap('#chatTab')
+      await desktop.locator('[aria-label="Reply to Codex"]').last().click()
+      await desktop.fill('#topic','/topic Fresh')
+      await desktop.click('#send')
+      await desktop.waitForSelector('#new:enabled')
+      await phone.waitForSelector('#chat .topic:has-text("Fresh")')
+      const fresh=records['meeting-v1'].messages[legacy.messages.length]
+      assert(fresh.newTopic && !Object.hasOwn(fresh,'replyTo'))
+      assert(!turns.at(-1).prompt.includes('Hosting'))
+      assert.equal(await phone.locator('#chat .topic .source').count(),0)
+      assert.equal(await desktop.locator('#messages .boundary .quote').count(),0)
+      await stopSharing()
+      console.log('Restored dividers, Plan, quotes, longest mobile mentions and non-navigating bold link passed')
+      chairOverride={step:'linked',enabled:true,automatic:false,available:true,bot}
+      await reset({...seed,messages:[...seed.messages,{by:'codex',text:'Prior answer'}]})
+      for(const text of ['@Zed should we, new topic for the blog','@Unknown, switch gears','@Unknown: new topic','@Zed new topic: pricing']){
+        const start=turns.length
+        await desktop.fill('#topic',text)
+        await desktop.click('#send')
+        await desktop.waitForSelector('#new:enabled')
+        const boundary=text.endsWith('pricing')
+        assert.equal(records['meeting-v1'].messages.find(m=>m.text===text).newTopic,boundary)
+        const calls=turns.slice(start)
+        assert.equal(calls.length,boundary?4:2)
+        assert(calls.every(t=>t.prompt.includes('Prior answer')!==boundary))
+      }
+      assert.equal(await desktop.locator('#messages .boundary').count(),1)
+      console.log('Three contextual follow-ups, 2 calls each, and one explicit new debate, 4 calls')
+      waitPending=true
+      const check={headerId:randomUUID(),requestId:randomUUID()}
+      await reset({...seed,chairId:bot.id,messages:[...seed.messages,
+        {by:'chair',chairName:'Atlas',text:'Check',error:true,chairRetry:{purpose:'guide',botId:bot.id,check}},
+        {by:'claude',text:'New evidence'}]})
+      await pair()
+      await desktop.click('#guide:has-text("Check late reply")')
+      await desktop.waitForSelector('#notice:has-text("No verified reply yet")')
+      await desktop.waitForSelector('#new:enabled')
+      assert.equal(await desktop.textContent('#status'),'')
+      await phone.waitForSelector('#toggleRun:has-text("Check reply")')
+      waitPending=false
+      receipt={requestId:check.requestId,orcaSessionId:session}
+      entries.push({kind:'message',role:'user',text:'Parallax chair request '+check.headerId})
+      await phone.tap('#toggleRun')
+      await phone.waitForSelector('#chat .badge:has-text("Earlier review")')
+      await desktop.waitForSelector('#guide:has-text("Ask Atlas")')
+      const last=desktop.locator('#messages article').last()
+      assert.equal(await last.locator('.chairBadge').textContent(),'Earlier review')
+      assert.equal(await last.locator('.searched').count(),0)
+      assert.equal(tasks.length,0)
+      await stopSharing()
+      console.log('Pending late check and verified earlier review on phone, zero chair sends')
+      assert.deepEqual(errors,[])
+      return
+    }
     await desktop.waitForSelector('#updateNotice')
     assert.equal(await desktop.title(),'Parallax')
     assert.equal(await desktop.textContent('.mast .brand'),'Parallax')
@@ -210,6 +447,24 @@ async function run() {
       assert.notEqual(palette[1],palette[2])
     }
     await phone.fill('#opening', 'Where should we hold our book swap?')
+    records['chairman-v1']={step:'linked',enabled:true,automatic:true,bot}
+    for(const state of ['active','paused','active','deleted','active']){
+      bot.paused=state==='paused'
+      const paused=state!=='active'
+      botDeleted=state==='deleted'
+      await phone.tap('#refreshOptions')
+      await phone.waitForFunction(paused=>document.querySelector('#chair').textContent.includes('Atlas')!==paused,paused)
+      await phone.waitForSelector('#startMeeting:enabled')
+      assert.equal(await phone.inputValue('#opening'),'Where should we hold our book swap?')
+    }
+    console.log('Fixture chair refresh hides paused or deleted bots and preserves Start draft')
+    roster.states.gemini='ready'
+    await phone.tap('#refreshOptions')
+    await phone.waitForSelector('#seats input[value=gemini]')
+    assert.equal(await phone.isChecked('#seats input[value=gemini]'),false)
+    delete roster.states.gemini
+    await phone.tap('#refreshOptions')
+    await phone.waitForSelector('#seats input[value=gemini]',{state:'detached'})
     assert.equal(await phone.inputValue('#focusMode'), 'all')
     const sizes = [[320, 568], [390, 844], [594, 368], [669, 867], [951, 585], [330, 345], [814, 977], [860, 390], [1440, 960], [390, 844]]
     const resize = async (width, height) => {
@@ -249,6 +504,8 @@ async function run() {
     await phone.getByRole('button', { name: 'Plan', exact: true }).tap()
     await phone.waitForSelector('text=Next action')
     assert((await phone.textContent('.decision .nextStep')).includes('Reserve the room.'))
+    assert.equal(await phone.locator('.decision .missing').count(),3)
+    assert(await phone.locator('.decision .missing').first().evaluate(e=>getComputedStyle(e).backgroundColor==='rgba(0, 0, 0, 0)' && Number(getComputedStyle(e.querySelector('p')).fontWeight)<600))
     for (const [width, height] of sizes) {
       await resize(width, height)
       assert.equal(await phone.inputValue('#draft'), 'An unsent draft')
@@ -274,6 +531,36 @@ async function run() {
     assert.equal(tasks.length, 2)
     assert.equal(turns.length, 4)
     console.log('Rejoin without replay passed')
+    await desktop.click('#history')
+    await phone.fill('#draft','Keep this draft')
+    await phone.tap('#send')
+    await phone.waitForSelector('#feedback:has-text("dialog on desktop")')
+    assert.equal(await phone.inputValue('#draft'),'Keep this draft')
+    assert.equal(tasks.length+turns.length,6)
+    await desktop.click('#closeHistory')
+    rosterGate=Promise.withResolvers()
+    await desktop.click('#peopleTab')
+    await desktop.click('#syncPeople')
+    await phone.fill('#draft','Keep during sync')
+    await phone.tap('#send')
+    await phone.waitForSelector('#feedback:has-text("still working")')
+    assert.equal(await phone.inputValue('#draft'),'Keep during sync')
+    rosterGate.resolve()
+    rosterGate=undefined
+    await desktop.waitForSelector('#syncPeople:enabled')
+    await desktop.click('#closeSide')
+    failReplySave=true
+    await desktop.click('#notesTab')
+    await desktop.fill('#notes','Temporary local edit')
+    await desktop.click('#closeSide')
+    await desktop.waitForSelector('#unsaved')
+    await phone.tap('#toggleRun')
+    await phone.waitForSelector('#controlError:has-text("save")')
+    failReplySave=false
+    await desktop.click('#retrySave')
+    await desktop.waitForSelector('#unsaved',{state:'hidden'})
+    assert.equal(tasks.length+turns.length,6)
+    console.log('Phone distinguishes roster refresh and unsaved meeting with no new requests')
     await phone.fill('#draft', 'Normal mode')
     await phone.tap('#send')
     await phone.waitForSelector('text=Focus off')
@@ -392,9 +679,15 @@ async function run() {
     await desktop.click('#planTab')
     await desktop.click('#usagePanel summary')
     await desktop.waitForSelector('text=8 requests')
+    const usageText=await desktop.innerText('#usageRows')
+    assert.match(usageText,/2\/8 priced.*\$0.025 reported subtotal.*6 unpriced.*70 reported tokens.*Token coverage 4\/8/)
+    assert.match(usageText,/Atlas · Chair[^\n]*\n4 requests.*2 failed or interrupted.*0\/4 priced.*Token coverage 0\/4/)
+    assert.match(usageText,/Claude[^\n]*\n2 requests.*2\/2 priced.*50 reported tokens/)
     await desktop.fill('#unitCost', '0.05')
     await desktop.click('#saveRate')
-    await desktop.waitForSelector('text=$0.40 estimated')
+    await desktop.waitForSelector('text=$0.30 estimated for 6 unpriced')
+    assert.match(await desktop.innerText('#usageRows strong'),/\$0.325 combined estimate/)
+    console.log('Restored chair, advisor and meeting pricing, token coverage and separate estimates passed')
     await desktop.click('#handoff')
     const task = await desktop.inputValue('#handoffDraft')
     assert(task.includes('Library') && task.includes('Acceptance criteria') && !task.includes('Private raffle'))
@@ -600,6 +893,8 @@ async function run() {
     const { capacity } = require('../src/meeting.ts')
     const messages=Array.from({length:capacity-5},(_,i)=>({by:i%2?'codex':'you',text:'Review the proposal '+i,at:123+i}))
     const passage='Next action — Reserve the reading room for two hours. Ask the librarian whether visitors can arrive early to help with the tables and chairs.'
+    messages[2].text='@Claude hello test@Claude.org and @unknown'
+    messages[3].text='### Heading\nSee [guide](https://example.org/path)'
     messages[messages.length-2]={by:'chair',chairName:'Atlas',at:1234,text:'Before.\n\n'+passage+'\n\nAfter.'}
     const points=['Codex, the library may be too small.','The latest count includes 72 guests and the reading room seats only 40, even with the additional benches.','I would change my mind if we could use the main hall.']
     messages[messages.length-3]={by:'antigravity',phase:'challenge',at:1233,text:points.join(' ')}
@@ -657,6 +952,10 @@ async function run() {
     await desktop.click('#hideMobile')
     const dense=desktop.locator('#messages article.antigravity p')
     const paired=phone.locator('#chat article p').filter({hasText:'the library may be too small'})
+    assert.deepEqual(await phone.locator('#chat article.host mark').allTextContents(),['@Claude'])
+    assert.equal(await phone.textContent('#chat article:nth-child(4) strong'),'Heading')
+    assert.match(await phone.textContent('#chat article:nth-child(4) p'),/guide \(https:\/\/example.org\/path\)/)
+    assert.equal(await phone.locator('#chat a').count(),0)
     for(const reply of [dense,paired]){
       assert.equal(await reply.textContent(),points.join('\n\n'))
       assert.equal(await reply.locator('strong').textContent(),points[0])
@@ -684,6 +983,7 @@ async function run() {
     await desktop.click('#closeSide')
     await desktop.waitForSelector('#recipientWarning')
     assert.equal(await desktop.inputValue('#to'), 'claude')
+    assert.match(await desktop.textContent('#to option:checked'),/unavailable/)
     assert(await desktop.isDisabled('#send'))
     await desktop.press('#topic', 'Enter')
     await desktop.evaluate(() => document.querySelector('#composer').requestSubmit())
@@ -692,6 +992,7 @@ async function run() {
     await desktop.selectOption('#to', 'gemini')
     await desktop.click('#send')
     await desktop.waitForSelector('text=Retry Atlas')
+    assert(records['meeting-v1'].people.includes('claude'))
     assert.deepEqual(turns.slice(12).map(t => t.agent), ['gemini'])
     assert.equal(turns.at(-1).capture, 'test-capture')
     assert.match(turns.at(-1).prompt, /PUBLIC_EXCERPT/)
@@ -737,6 +1038,205 @@ async function run() {
     assert(!JSON.stringify(records).includes('Keep this draft'))
     assert.deepEqual(errors,[])
     console.log('Recorder visibility, navigation, playback and concurrent phone reply passed')
+    // Disposable records only. A rejected final write leaves the rendered answer available.
+    const reset=async(room)=>{
+      records['meeting-v1']=room
+      await desktop.reload()
+      await desktop.waitForSelector('body:not([inert]) #messages article')
+    }
+    const example={people:['codex','claude'],notes:'Private recovery note',web:false,format:'debate',
+      messages:[{by:'you',text:'Previous',at:990},{by:'chair',chairName:'Atlas',summary:true,text:'Supporting evidence: Test only.'}]}
+    roster.states.claude='ready'
+    rosterGate=Promise.withResolvers()
+    records['meeting-v1']=example
+    await desktop.reload()
+    await desktop.waitForSelector('body[inert] #messages article:has-text("Previous")')
+    rosterGate.resolve()
+    rosterGate=undefined
+    await desktop.waitForSelector('body:not([inert]) #messages article')
+    delayedWrite={started:Promise.withResolvers(),release:Promise.withResolvers()}
+    const preWrite=saves
+    await desktop.click('#notesTab')
+    await desktop.fill('#notes','Delayed worker write')
+    await desktop.click('#closeSide')
+    await desktop.waitForSelector('#unsaved')
+    assert.notEqual(records['meeting-v1'].revision,delayedWrite.id)
+    delayedWrite.release.resolve()
+    await delayedWrite.done
+    await desktop.click('#retrySave')
+    await desktop.waitForSelector('#unsaved',{state:'hidden'})
+    assert.equal(delayedWrite.retry,delayedWrite.id)
+    assert.equal(records['meeting-v1'].notes,'Delayed worker write')
+    assert.equal(saves,preWrite+1)
+    delayedWrite=undefined
+    console.log('Early transcript and late write after failed readback reconciled with one exact commit')
+    rosterFailure=true
+    await reset(example)
+    await desktop.click('#save')
+    assert(outs.at(-1).data.includes('Previous'))
+    assert(!outs.at(-1).data.includes('Private recovery note'))
+    await desktop.click('#planTab')
+    await desktop.waitForSelector('.finding.missing.nextStep')
+    assert(await desktop.locator('.finding.missing.nextStep').evaluate(e=>getComputedStyle(e).backgroundColor==='rgba(0, 0, 0, 0)'))
+    assert(await desktop.locator('.finding.missing').first().evaluate(e=>Number(getComputedStyle(e.querySelector('p')).fontWeight)<600))
+    rosterFailure=false
+    await reset(example)
+    await desktop.click('#notesTab')
+    const before=saves
+    loseAck=true
+    await desktop.locator('#notes').pressSequentially('Updated')
+    await desktop.click('#closeSide')
+    await desktop.waitForFunction(async()=> (await window.loadTest('meeting-v1')).notes.includes('Updated'))
+    assert.equal(saves,before+1)
+    failReplySave=true
+    await desktop.fill('#topic','/topic Choose a venue')
+    await desktop.click('#send')
+    await desktop.waitForSelector('#unsaved')
+    await desktop.waitForSelector('#new:enabled')
+    assert.equal(records['meeting-v1'].messages.at(-1).by,'you')
+    assert.equal(await desktop.locator('#messages article').count(),8)
+    await desktop.click('#exportLocal')
+    assert(outs.at(-1).data.includes('The library.') && outs.at(-1).data.includes('Updated'))
+    const requests=tasks.length+turns.length
+    failReplySave=false
+    await desktop.click('#retrySave')
+    await desktop.waitForSelector('#unsaved',{state:'hidden'})
+    assert.equal(records['meeting-v1'].messages.length,8)
+    assert.equal(tasks.length+turns.length,requests)
+    assert.deepEqual(records['meeting-v1'].messages.slice(3,7).map(m=>m.phase),['opening','opening','challenge','challenge'])
+    for(const text of ['New topic Travel','Review https://example.org/test']){
+      await desktop.fill('#topic',text)
+      await desktop.click('#send')
+      await desktop.waitForFunction(async text=>(await window.loadTest('meeting-v1')).messages.some(m=>m.text===text && m.newTopic),text)
+      await desktop.waitForSelector('#new:enabled')
+      assert.deepEqual(records['meeting-v1'].messages.slice(-5,-1).map(m=>m.phase),['opening','opening','challenge','challenge'])
+    }
+    console.log('Roster timeout export, neutral placeholders, notes flush, lost ack, final save recovery and three topic boundaries passed')
+    for(let i=0;i<24;i++) records['archive-v1-'+(9999999999900+i)+'-'+'a'.repeat(32)]={...example,name:'Preview '+i}
+    archiveReads=0
+    await desktop.click('#history')
+    await desktop.waitForSelector('#archiveList button:has-text("Load more")')
+    assert.equal(archiveReads,20)
+    await desktop.locator('#archiveList summary').first().click()
+    const count=()=>Object.keys(records).filter(key=>key.startsWith('archive-v1-')).length
+    const copies=count()
+    const del=desktop.getByRole('button',{name:'Delete copy',exact:true})
+    await del.click()
+    await desktop.getByRole('button',{name:'Cancel deletion'}).click()
+    assert.equal(count(),copies)
+    await del.click()
+    await desktop.getByRole('button',{name:'Permanently delete this saved copy'}).click()
+    await desktop.waitForFunction(()=>document.querySelectorAll('#archiveList summary').length===19)
+    assert.equal(count(),copies-1)
+    await desktop.click('#closeHistory')
+    await desktop.click('#notesTab')
+    records['meeting-v1'].revision='other-panel'
+    await desktop.fill('#notes','Keep local edit')
+    await desktop.click('#closeSide')
+    await desktop.waitForSelector('#unsaved')
+    assert(!await desktop.isVisible('#retrySave'))
+    assert.equal(records['meeting-v1'].revision,'other-panel')
+    console.log('Archive page bound, cancelled and confirmed deletion, conflicting save lockout passed')
+    await phone.waitForSelector('#opening')
+    for(const step of ['welcome','pending']){
+      chairOverride=step==='welcome'?{step}:{step,name:'Pending',automatic:false,prepared:true}
+      if(step==='pending') pollGate=Promise.withResolvers()
+      await reset({...example,messages:[{by:'you',text:'Old',at:Date.now()}]})
+      await desktop.waitForSelector('#chairSetup[open]')
+      if(pollGate) await desktop.waitForSelector('#chairPrimary:disabled')
+      await phone.fill('#opening','Start from '+step)
+      await phone.tap('#startMeeting')
+      if(pollGate){
+        assert(await desktop.isDisabled('#relinkChair'))
+        await desktop.waitForTimeout(200)
+        pollGate.resolve()
+        pollGate=undefined
+      }
+      await phone.waitForSelector('text=Continue')
+      assert(!await desktop.isVisible('#chairSetup'))
+      assert.equal(records['meeting-v1'].messages[0].text,'Start from '+step)
+      await phone.tap('#leave')
+      await phone.tap('#leave')
+      await phone.waitForSelector('#forget')
+      await phone.tap('#forget')
+      await phone.waitForSelector('#opening')
+    }
+    console.log('Untouched automatic welcome and pending chair prompts defer on phone launch')
+    await desktop.click('#new')
+    await phone.fill('#opening','Keep the phone draft')
+    await phone.tap('#startMeeting')
+    await phone.waitForSelector('#startHint:has-text("dialog on desktop")')
+    await desktop.fill('#question','Hold this question')
+    await phone.tap('#startMeeting')
+    await phone.waitForSelector('#startHint:has-text("unsent draft")')
+    assert.equal(await desktop.inputValue('#question'),'Hold this question')
+    assert.equal(await phone.inputValue('#opening'),'Keep the phone draft')
+    await desktop.click('#back')
+    chairOverride={step:'off'}
+    heldView=Promise.withResolvers()
+    await reset({...example,people:['codex','claude','gemini']})
+    await desktop.fill('#topic','/topic Independent views')
+    await desktop.click('#send')
+    await desktop.waitForSelector('#status:has-text("2 of 3 received")')
+    assert.equal(await desktop.locator('#messages article').count(),3)
+    await desktop.click('#stop')
+    await desktop.waitForSelector('#again:has-text("Resume views")')
+    assert.equal(records['meeting-v1'].messages.length,5)
+    assert.deepEqual(records['meeting-v1'].messages.slice(-2).map(m=>m.by),['codex','claude'])
+    const total=turns.length
+    heldView.resolve({text:'Ignore this late result'})
+    heldView=undefined
+    await desktop.click('#again')
+    await desktop.waitForSelector('#again:has-text("Run missing challenges")')
+    assert.deepEqual(turns.slice(total).map(t=>t.agent),['gemini'])
+    assert(!JSON.stringify(records).includes('Ignore this late result'))
+    await desktop.click('#again')
+    await desktop.waitForSelector('#again:has-text("Continue")')
+    assert.equal(turns.length,total+4)
+    console.log('Manual dialogs, desktop and phone drafts, Stop at 2/3, reloadable results and targeted recovery passed')
+    roster.states.gemini='signin'
+    const interrupted={...example,people:['codex','claude','gemini'],messages:[
+      {by:'you',text:'Choose',interrupted:['gemini'],at:995},
+      {by:'codex',phase:'opening',text:'One'},{by:'claude',phase:'opening',text:'Two'}]}
+    await reset(interrupted)
+    await desktop.click('#new')
+    await desktop.click('#inviteStatus button:has-text("Remove Gemini")')
+    await desktop.waitForSelector('#inviteStatus button',{state:'detached'})
+    await desktop.click('#back')
+    await desktop.click('#peopleTab')
+    await desktop.click('#missing button:has-text("Remove Gemini")')
+    await desktop.click('#closeSide')
+    await desktop.click('#again:has-text("Run missing challenges")')
+    await desktop.waitForSelector('#new:enabled')
+    assert.deepEqual(turns.slice(-2).map(t=>t.agent),['codex','claude'])
+    assert.deepEqual(records['meeting-v1'].people,['codex','claude'])
+    passChallenges=true
+    await desktop.fill('#topic','/topic Challenge passes')
+    await desktop.click('#send')
+    await desktop.waitForSelector('#new:enabled')
+    assert(records['meeting-v1'].messages.slice(-2).every(m=>m.passedChallenge))
+    await desktop.reload()
+    await desktop.waitForSelector('body:not([inert]) #again:has-text("Continue")')
+    const paid=turns.length
+    const restored=structuredClone(records['meeting-v1'])
+    restored.messages.push({by:'you',text:'What about backups?',dispatch:{debate:false,people:['codex','claude']}})
+    await reset(restored)
+    await desktop.click('#again')
+    await desktop.waitForSelector('#new:enabled')
+    assert.equal(turns.length,paid+2)
+    assert(turns.slice(paid).every(t=>t.prompt.includes('The library.') && t.prompt.includes('live group chat')))
+    console.log('Unanswered follow-up in restored debate uses two context-aware chat turns')
+    const countBefore=tasks.length+turns.length
+    chairOverride=undefined
+    await reset({...example,chairId:bot.id,messages:[example.messages[0],
+      {by:'chair',chairName:'Atlas',text:'Check',error:true,chairRetry:{purpose:'guide',botId:bot.id,
+        check:{requestId:randomUUID(),headerId:randomUUID()}}}]})
+    await desktop.click('#guide:has-text("Check late reply")')
+    await desktop.waitForSelector('#guide:has-text("Ask Atlas")')
+    assert.equal(tasks.length+turns.length,countBefore)
+    assert(!records['meeting-v1'].messages.at(-1).chairRetry)
+    console.log('Draft and People removal, remaining challenges, saved all-pass batch and terminal chair check passed')
+    assert.deepEqual(errors,[])
   }
   catch (e) {
     console.log('State', tasks.length, turns.length, errors, await desktop.textContent('#notice').catch(() => ''))
@@ -747,4 +1247,4 @@ async function run() {
     await browser.close()
   }
 }
-run().catch(error => { console.error(error); process.exitCode = 1; })
+run(true).then(()=>process.argv.includes('--recovery')?undefined:run()).catch(error => { console.error(error); process.exitCode = 1; })

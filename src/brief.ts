@@ -1,6 +1,6 @@
 import { speaker, type Message } from './protocol.ts'
 import { topicMessages, type Room } from './meeting.ts'
-import { meetingState, states } from './outcomes.ts'
+import { briefLabel, meetingState, states } from './outcomes.ts'
 
 export function title(room: Room) {
   if(room.name) return room.name
@@ -16,8 +16,8 @@ export function recommendation(room: Room) {
 export function decisionSections(text:string) {
   const sections:{label:string;text:string}[] = []
   for (const line of text.split('\n')) {
-    const match = /^\s*(?:[-*#]+\s*)?(recommendation|(?:supporting )?evidence|disagreements?|next (?:step|action)s?|uncertainty|research required|(?:open|unresolved) questions?)\**\s*[:–—-]\**\s*(.*)$/i.exec(line)
-    if (match) sections.push({label:match[1],text:match[2]})
+    const match = briefLabel(line)
+    if (match) sections.push({label:match[1],text:match[2]??''})
     else if (!sections.length) sections.push({label:'',text:line})
     else sections[sections.length-1].text += '\n'+line
   }
@@ -31,6 +31,10 @@ export function planResult(room:Room) {
   if(latest?.by==='chair' && !latest.error &&
     (room.state==='waiting' || meetingState({messages:room.messages})==='waiting')) return latest
   return recommendation(room)
+}
+
+export function isCurrentBrief(room:Room,result:Message){
+  return !result.earlierReview && room.messages.at(-1)===result
 }
 
 export function planSections(result:Message) {
@@ -55,7 +59,7 @@ export function handoff(room:Room,project?:string) {
   const result=planResult(room)
   const state=meetingState(room)
   const topic=topicMessages(room.messages)
-  const outdated=result && topic.at(-1)!==result
+  const outdated=result && !isCurrentBrief(room,result)
   const parts=['# '+title(room)+' · Project handoff',project?'Project · '+project:'',
     'Status · '+states[state],outdated?'Earlier brief. Review newer messages before acting.':'',
     '## Goal',topic[0]?.text??'Define the goal.']
@@ -89,7 +93,7 @@ export function brief(room: Room) {
   const parts = ['# ' + title(room), states[state], topicMessages(room.messages)[0]?.text ?? '']
   if (result) {
     const outcome=meetingState({messages:[result]})
-    const label=room.messages.at(-1)!==result ? 'Earlier brief' :
+    const label=!isCurrentBrief(room,result) ? 'Earlier brief' :
       state==='waiting' || state==='research' ? states[state] :
       outcome==='waiting' || outcome==='research' ? 'Chair review' : 'Recommendation'
     parts.push('## '+label+' · ' + speaker(result),

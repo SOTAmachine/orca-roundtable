@@ -176,12 +176,13 @@
         </div>
         <div id="planLead"></div>
         <div class="row planActions"><button id="handoff">Project handoff</button><button id="remember">Remember decision</button></div>
+        <p class="fine" id="planReason" hidden></p>
         <button class="primary" id="createPlan"><svg><use href="#sparkIcon"/></svg><span id="planAction">Get recommendation</span></button>
         <details class="planGroup" id="usagePanel"><summary>Usage &amp; cost</summary>
           <div id="usageRows"></div>
           <label for="unitCost">Estimated USD per unpriced request</label>
           <div class="row"><input id="unitCost" type="number" min="0" step="any" placeholder="Optional"><button id="saveRate">Apply</button></div>
-          <p class="fine">Per meeting, including retries and passes. Failed requests may still count. Costs and tokens appear when reported. Estimates use your local rate and may differ from your bill.</p>
+          <p class="fine">Includes chair reviews, retries, passes and failures. Coverage counts requests with provider data. Reported USD may reflect subscription use. Actual charges can differ. Estimates use your optional local rate.</p>
         </details>
         <div id="plan"></div>
         <button id="archives">Meeting history</button>
@@ -253,6 +254,7 @@
         <label for="chairName">Chairman’s name</label>
         <input id="chairName" type="text" maxlength="40" placeholder="For example, Atlas" autocomplete="off" spellcheck="false">
         <p class="fine">Parallax will use Orca’s desktop controls to fill in the name and advisory instructions. Review the bot and click Create in Orca to finish.</p>
+        <button type="button" id="relinkChair">Reconnect matching dedicated chair</button>
         <button type="button" id="manualChair">Set up manually instead</button>
       </div>
       <div id="chairCreateStep" hidden>
@@ -384,6 +386,11 @@
       <div class="end"><button class="primary" id="verify">Save key and choose model</button></div>
     </form>
   </dialog>
+  <div id="unsaved" role="alert" hidden>
+    <span id="saveFailure"></span>
+    <button id="retrySave">Retry save</button>
+    <button id="exportLocal">Export unsaved meeting and private notes</button>
+  </div>
   <p id="notice" role="alert" hidden></p>
   <script type="module" src="./panel.ts"></script>
 </body>

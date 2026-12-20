@@ -1,6 +1,6 @@
 import { chatIdentity, speaker, type Message } from './protocol.ts'
 import { topicMessages, type Room } from './meeting.ts'
-import { planSections, perspectives, planResult, splitLinks } from './brief.ts'
+import { isCurrentBrief, planSections, perspectives, planResult, splitLinks } from './brief.ts'
 import { meetingState, states } from './outcomes.ts'
 
 function node<K extends keyof HTMLElementTagNameMap>(tag:K, style:string, text='') {
@@ -17,7 +17,7 @@ export function renderPlan(room:Room, jump:(index:number)=>void, icon:(id:string
   const topic = topicMessages(room.messages)
   const outcome = meetingState(room)
   const result = planResult(room)
-  const current = result && result===topic.at(-1)
+  const current = result && isCurrentBrief(room,result)
   const blocked = outcome==='waiting' || outcome==='research'
   const expanded = new Map(Array.from(plan.querySelectorAll('details'),d=>[d.id,d.open]))
   plan.replaceChildren()
@@ -45,7 +45,7 @@ export function renderPlan(room:Room, jump:(index:number)=>void, icon:(id:string
     by.append(icon(result.by==='chair'?'logo':'sparkIcon'),speaker(result),node('span','',kind))
     card.append(by)
     for (const section of planSections(result)) {
-      const part = node('section',section.missing?'finding fine':'finding')
+      const part = node('section',section.missing?'finding fine missing':'finding')
       if (section.label && !(kind==='Recommendation' && section.label.toLowerCase()==='recommendation')) {
         const next = section.label==='Next action'
         const label = node('h4','',section.label)

@@ -89,6 +89,53 @@ test('metering counts each attempt once and separates estimates, missing prices 
   assert.deepEqual(codex,{text:'ok',meter:{tokens:13}})
 })
 
+test('attempt coverage separates missing, explicit zero, partial, failed and retried chair calls',()=>{
+  const rows:UsageRow[]=[]
+  assert.equal(usageSummary(rows),'0 requests')
+  record(rows,'Claude','')(false,{tokens:0,usd:0})
+  assert.match(usageSummary(rows),/1\/1 priced.*\$0.00 reported subtotal.*0 reported tokens.*Token coverage 1\/1/)
+  const failed=record(rows,'Atlas · Chair','codex')
+  failed(true)
+  failed(false,{tokens:123,usd:99})
+  record(rows,'Atlas · Chair','codex')(false)
+  assert.match(usageSummary([rows[1]]),/2 requests.*1 failed.*0\/2 priced.*2 unpriced.*Token coverage 0\/2/)
+  assert.ok(!usageSummary([rows[1]]).includes('$'))
+  record(rows,'Claude','')(false,{tokens:2300,usd:0.2007754})
+  record(rows,'Codex','')(false,{tokens:100})
+  assert.match(usageSummary(rows),/2\/5 priced.*\$0.2007754 reported subtotal.*3 unpriced.*2,400 reported tokens.*Token coverage 3\/5/)
+  const room=restore(JSON.parse(JSON.stringify({...original(),usage:rows})),people)
+  assert.deepEqual(room.usage,rows)
+  assert.equal(handoff(room),handoff(original()))
+  assert.equal(JSON.stringify(mobileView(room)).includes('0.2007754'),false)
+})
+
+test('legacy token totals survive new requests without inventing historical coverage',()=>{
+  const rows:UsageRow[]=[{name:'Claude',model:'',requests:4,failed:0,reported:0,priced:0,tokens:120}]
+  assert.match(usageSummary(rows),/120 reported tokens.*unknown for 4 earlier/)
+  record(rows,'Claude','')(false,{tokens:5})
+  record(rows,'Claude','')(true,{usd:0.05})
+  const saved=restore({...original(),usage:rows},people).usage!
+  assert.match(usageSummary(saved),/1\/6 priced.*125 reported tokens.*1\/2 newer.*unknown for 4 earlier/)
+  assert.deepEqual(restore({...original(),usage:[{...rows[0],tokenRequests:7}]},people).usage,[])
+})
+
+test('a terminal error retains reported metadata without exposing text or counting intermediate results',()=>{
+  const failure=parseOutput('claude',[
+    {type:'assistant',usage:{total_tokens:100}},
+    {type:'result',is_error:true,result:'private diagnostic',usage:{total_tokens:18},total_cost_usd:0.04}
+  ].map(row=>JSON.stringify(row)).join('\n'),true)
+  assert.ok('error' in failure && !JSON.stringify(failure).includes('private diagnostic'))
+  assert.deepEqual(failure.meter,{tokens:18,usd:0.04})
+})
+
+test('Gemini model totals are counted once and partial or placeholder stats stay unknown',()=>{
+  const parse=(models:unknown)=>parseOutput('gemini',JSON.stringify({response:'Yes',stats:{models}}))
+  const a={tokens:{total:123,cached:20,thoughts:3}}
+  assert.deepEqual(parse({a,b:{tokens:{total:7}}}),{text:'Yes',meter:{tokens:130}})
+  for(const total of [undefined,null,'12',-1,0,1.5]) assert.deepEqual(parse({a,b:{tokens:{total}}}),{text:'Yes'})
+  assert.deepEqual(parse({}),{text:'Yes'})
+})
+
 test('denied dictation offers Windows settings without opening them automatically or recording again',async()=>{
   const calls:string[]=[]
   const result=await localSpeech({action:'listen',id:'permission'},signal,async script=>{

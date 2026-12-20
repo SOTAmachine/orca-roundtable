@@ -24,6 +24,31 @@
   --depth:0 12px 36px light-dark(#0a30421a,#0005);
   accent-color:var(--accent);
 }
+/* Older WebKit parses custom properties without validating light-dark(). */
+@supports not (color:light-dark(white,black)) {
+  :root {
+  color-scheme:dark;
+  --bg:#020b13;
+  --surface:#071b29;
+  --bar:#04131e;
+  --card:#0b2739;
+  --ink:#d7ebf5;
+  --bright:#f0faff;
+  --sub:#a7c2d1;
+  --line:#86b9cf38;
+  --accent:#56e6f3;
+  --on:#03141f;
+  --edge:#2d5a70;
+  --wash:#0b2d40;
+  --warm:#ffb179;
+  --good:#65e4b9;
+  --green:var(--good);
+  --rim:#68e9ff;
+  --action:linear-gradient(165deg,#127190,#0a3c55 86%);
+  --haze:#0b2e4385;
+  --depth:0 12px 36px #0005;
+  }
+}
 :root.dark { color-scheme:dark }
 :root.light { color-scheme:light }
 ::selection { background:#125470; color:#e1feff }

@@ -263,6 +263,8 @@ textarea,input { display:block; width:100%; background:var(--bg); border-radius:
 #send { flex:none; border-radius:var(--radius); height:33px; width:33px; padding:5px; margin-left:3px }
 #send svg { width:19px; height:19px; stroke-width:2.2 }
 #privacy,.fine { font-size:11px; color:var(--sub); margin-top:7px }
+#unsaved { flex:none; padding:8px 12px; background:var(--card); border-top:1px solid var(--warm); font-size:12px }
+#unsaved button { color:var(--accent); padding:6px; border:1px solid var(--line); margin:4px 4px 0 0; white-space:normal }
 #notice { background:var(--card); padding:6px 12px; border-top:1px solid var(--line) }
 aside { flex:0 0 clamp(322px,36%,425px); padding:0 17px 18px; border-left:1px solid var(--line); background:var(--bar) }
 aside>div:first-child { position:sticky; top:0; z-index:1; padding:12px 0; background:var(--bar); border-bottom:1px solid var(--line); margin-bottom:16px }

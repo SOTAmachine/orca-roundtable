@@ -1,6 +1,6 @@
 import { restore, transcript, type Room } from './meeting.ts'
 import { ids, speaker } from './protocol.ts'
-import { brief, title, planResult } from './brief.ts'
+import { isCurrentBrief, brief, title, planResult } from './brief.ts'
 import { states, meetingState } from './outcomes.ts'
 
 const prefix='archive-v1-'
@@ -10,7 +10,16 @@ export function sessionId(){
 // A snapshot can succeed even when saving the archived status fails. Late
 // usage totals alone do not make the retry a new version of the discussion.
 const preserved=new WeakMap<Room,string>()
-export async function archive(room:Room,write=(key:string,value:Room)=>orca.storage.set(key,value)) {
+function version(room:Room){
+  const {archiveSource,sessionId,usage,chairId,autoChair,projectId,state,...rest}=restore(room,[...ids])
+  return JSON.stringify({...rest,state:state==='archived'?undefined:state})
+}
+export async function archive(room:Room,write=(key:string,value:Room)=>orca.storage.set(key,value),
+    read:(key:string)=>Promise<unknown>=key=>orca.storage.get(key)) {
+  if(room.archiveSource){
+    const source=await read(room.archiveSource)
+    if(source && !room.projectId && version(room)===version(restore(source,[...ids]))) return
+  }
   const contents=JSON.stringify({...room,usage:undefined})
   if(preserved.get(room)===contents) return
   await write(prefix+Date.now()+'-'+sessionId(),structuredClone(room))
@@ -28,7 +37,7 @@ export function decisionReference(room:Room){
   const result=planResult(room)
   if(!result) return ''
   const excerpt=result.text.length>1100?result.text.slice(0,1099)+'…':result.text
-  return ('Prior meeting “'+title(room)+'” ('+speaker(result)+', '+(room.messages.at(-1)===result?'brief':'earlier brief')+')\n'+excerpt)
+  return ('Prior meeting “'+title(room)+'” ('+speaker(result)+', '+(isCurrentBrief(room,result)?'brief':'earlier brief')+')\n'+excerpt)
     .replaceAll('@','＠').replace(/https:\/\//gi,'https∶//')
 }
 
@@ -47,7 +56,8 @@ export async function openHistory(current:Room,actions:Actions){
   const save=document.getElementById('saveName') as HTMLButtonElement
   const close=document.getElementById('closeHistory') as HTMLButtonElement
   close.onclick=()=>dialog.close()
-  const entries:{key:string;room:Room}[]=[]
+  const entries:{key:string;room:Room;expected:unknown}[]=[]
+  let keys:string[]=[]
   let failed=0
   async function perform(fn:()=>Promise<void>|void) {
     dialog.inert=true
@@ -76,12 +86,16 @@ export async function openHistory(current:Room,actions:Actions){
     info.textContent=(found.length?found.length+' saved '+(found.length===1?'meeting':'meetings') :
       entries.length?'No matches.':'Meetings appear here when you archive or replace them.')+
       (failed?' · '+failed+' unreadable':'')
-    for(const {key,room} of found){
+    for(const entry of found){
+      const {key,room}=entry
       const item=document.createElement('details')
       const heading=document.createElement('summary')
       const date=document.createElement('time')
       date.textContent=new Date(parseInt(key.slice(prefix.length),10)).toLocaleString()+' · '+states[meetingState(room)]
-      heading.append(title(room),date)
+      const snippet=document.createElement('div')
+      snippet.className='fine'
+      snippet.textContent=(planResult(room)?.text || room.messages[0]?.text || '').replace(/\s+/g,' ').slice(0,120)
+      heading.append(title(room),date,snippet)
       const content=document.createElement('div')
       item.append(heading,content)
       list.append(item)
@@ -101,7 +115,7 @@ export async function openHistory(current:Room,actions:Actions){
         help.className='fine'
         help.textContent='Reopen saves your current meeting first. A reference goes into an editable draft. No requests are sent.'
         content.append(help)
-        button('Reopen copy',async()=>{await actions.reopen(room);dialog.close()})
+        button('Reopen copy',async()=>{await actions.reopen({...room,archiveSource:key});dialog.close()})
         if(reference) button('Reference in new meeting',()=>{actions.insert(reference);dialog.close()})
         const rename=button('Rename',()=>{
           rename.disabled=true
@@ -113,9 +127,9 @@ export async function openHistory(current:Room,actions:Actions){
           const commit=button('Save name',async()=>{
             const value=field.value.trim()
             if(!value) throw new HistoryError('Enter a meeting name first.')
-            const original=await orca.storage.get(key)
-            if(!original || typeof original!=='object') throw new HistoryError('This copy is unavailable.')
-            await orca.storage.set(key,{...original,name:value})
+            const result=await orca.plugin.request('room.archiveEdit',{key,expected:entry.expected,name:value})
+            if(result.changed) throw new HistoryError('This copy changed. Reopen history to review it.')
+            entry.expected={...entry.expected as object,name:value}
             room.name=value
             render()
           })
@@ -130,6 +144,19 @@ export async function openHistory(current:Room,actions:Actions){
           })
           exportButton.disabled=!orca.files
         }
+        const remove=button('Delete copy',()=>{
+          remove.disabled=true
+          const confirm=button('Permanently delete this saved copy',async()=>{
+            const result=await orca.plugin.request('room.archiveEdit',{key,expected:entry.expected,confirmDelete:true})
+            if(result.changed) throw new HistoryError('This copy changed. Reopen history to review it.')
+            if(disposed) return
+            preserved.delete(current)
+            entries.splice(entries.indexOf(entry),1)
+            render()
+          })
+          const cancel=button('Cancel deletion',()=>{confirm.remove();cancel.remove();remove.disabled=false})
+          cancel.focus()
+        })
         const preview=document.createElement('div')
         preview.className='savedPreview'
         const add=(heading:string,text:string)=>{
@@ -140,7 +167,7 @@ export async function openHistory(current:Room,actions:Actions){
           preview.append(who,body)
         }
         const decision=planResult(room)
-        if(decision) add(decision===room.messages.at(-1)?'Decision brief':'Earlier brief',decision.text)
+        if(decision) add(isCurrentBrief(room,decision)?'Decision brief':'Earlier brief',decision.text)
         if(room.notes) add('Private notes',room.notes)
         room.messages.forEach((m,i)=>{
           if(m!==decision) add(speaker(m)+(m.error?' · Unavailable':'')+(room.pins.includes(i)?' · Pinned':''),m.text)
@@ -148,20 +175,37 @@ export async function openHistory(current:Room,actions:Actions){
         content.append(preview)
       }
     }
+    if(keys.length){
+      const more=document.createElement('button')
+      more.textContent='Load more · '+keys.length+' remaining'
+      more.onclick=()=>void loadPage()
+      list.append(more)
+      info.textContent+=' · Search covers loaded meetings'
+    }
+  }
+  let loading=false
+  async function loadPage(){
+    if(loading || disposed) return
+    loading=true
+    const page=keys.splice(0,20)
+    for(let i=0;i<page.length && !disposed;i+=4){
+      const rows=await Promise.all(page.slice(i,i+4).map(async key=>{
+        try{
+          const expected=await orca.storage.get(key)
+          if(!expected) throw Error()
+          return {key,expected,room:restore(expected,[...ids])}
+        }catch{failed++}
+      }))
+      if(disposed) return
+      for(const row of rows) if(row) entries.push(row)
+    }
+    loading=false
+    if(!disposed) render()
   }
   query.oninput=render
   try{
-    const keys=(await orca.storage.keys()).filter(k=>k.startsWith(prefix)).sort().reverse()
-    for(const key of keys){
-      if(disposed) return
-      try {
-        const value=await orca.storage.get(key)
-        if(disposed) return
-        if(!value) throw Error()
-        entries.push({key,room:restore(value,[...ids])})
-      } catch {failed++}
-    }
-    if(!disposed) render()
+    keys=(await orca.storage.keys()).filter(k=>k.startsWith(prefix)).sort().reverse()
+    await loadPage()
   } catch {info.textContent='Could not load your local archive.'}
 }
 

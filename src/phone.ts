@@ -1,6 +1,6 @@
 import type { OrcaWorkerApi } from 'orca/worker'
 import { chatName, ids, needsFull, selectable, validModel, freeDeepSeek, type Agent, type Catalog, type Models, type PhoneStart, type Roster } from './protocol.ts'
-import { configuredChair, local, LocalCommandError } from './chair.ts'
+import { configuredChair, listChairs, local, LocalCommandError } from './chair.ts'
 import type { Room } from './meeting.ts'
 import { defaultFocus, isFocusMode } from './focus.ts'
 
@@ -50,7 +50,7 @@ export function parseStart(body:string,options:Options,offered=new Map<Agent,Set
 const key = 'phone-launcher-v1'
 type Saved = {workspace:string;page:string;url:string}
 type Tab = {url:string;stop:()=>void;connected:()=>boolean}
-type Open = (options:Options,closed:()=>void,restorePage:(url:string)=>Promise<void>)=>Promise<Tab>
+type Open = (options:Options,closed:()=>void,restorePage:(url:string)=>Promise<void>,refresh:()=>Promise<Options>)=>Promise<Tab>
 
 // Remember where to open the blank form. The URL stored here has no ticket,
 // and a restarted worker always issues a fresh one for its own browser tab.
@@ -82,12 +82,21 @@ export function phoneLauncher(orca:OrcaWorkerApi,call:typeof local,load:()=>Prom
     }
     const selector=!workspace ? 'active' : workspace.startsWith('folder:') ? workspace : 'id:'+workspace
     stage='read the advisory board settings'
-    const [room,accounts,chair]=await Promise.all([load(),roster(),configuredChair(orca.storage)])
+    async function options(){
+      // Refresh only the selected bot. A read-only Start preview must not
+      // migrate settings, connect a different bot or reveal other names.
+      const [room,accounts,chair]=await Promise.all([load(),roster(),configuredChair(orca.storage)])
+      const listing=chair && await listChairs(signal,call)
+      signal.throwIfAborted()
+      if(listing?.error) throw Error(listing.error)
+      return phoneOptions(room,accounts,listing?.bots.find(bot=>bot.id===chair?.bot.id)?.name)
+    }
+    const initial=await options()
     signal.throwIfAborted()
     const previous=tab
     previous?.stop()
     stage='prepare the local Start page'
-    const next=await open(phoneOptions(room,accounts,chair?.bot.name),()=>{
+    const next=await open(initial,()=>{
       if(tab===next){tab=undefined;changed()}
     },async url=>{
       // Reload loses the in-memory reconnect ticket. Only navigate our exact
@@ -101,7 +110,7 @@ export function phoneLauncher(orca:OrcaWorkerApi,call:typeof local,load:()=>Prom
         return
       }
       await call(['goto','--page',target.page,'--expect-url',target.url,'--url',url],signal)
-    })
+    },options)
     tab=next
     try {
       signal.throwIfAborted()

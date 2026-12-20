@@ -127,7 +127,7 @@ async function interleavedDebate() {
               assert.equal(room.messages.length, 1)
           }
           else
-            assert.equal(reviews.length, 1)
+            assert.equal(reviews.length, openings>1 ? 1 : 0)
           assert.ok(!room.messages.some((m, i) => m.replyTo >= i))
           assert.ok(!room.messages.some(m => m.error && m.text !== 'offline'))
           count++

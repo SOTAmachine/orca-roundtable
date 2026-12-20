@@ -15,6 +15,7 @@ export function chairPanel(changed:(state:ChairSetup)=>void, finished:()=>void) 
   let state:ChairSetup = {step:'welcome'}
   let step:Step = 'welcome'
   let waiting = false
+  let polling:Promise<ChairSetup|undefined>|undefined
   let onboarding = false
   let timer:ReturnType<typeof setTimeout> | undefined
 
@@ -68,7 +69,9 @@ export function chairPanel(changed:(state:ChairSetup)=>void, finished:()=>void) 
   function watch(until:number) {
     timer = setTimeout(async ()=>{
       if (waiting || !dialog.open || step !== 'pending' || state.step !== 'pending') return
-      const result = await request({action:'check',name:state.name,automatic:state.automatic})
+      polling=request({action:'check',name:state.name,automatic:state.automatic})
+      const result=await polling
+      polling=undefined
       if (result?.step === 'linked') return close()
       if (result?.step === 'pending' && Date.now() < until) return watch(until)
       el('chairExtra').textContent = 'After creating your bot, choose Connect to finish.'
@@ -79,7 +82,7 @@ export function chairPanel(changed:(state:ChairSetup)=>void, finished:()=>void) 
     if (waiting) return
     waiting = true
     error.textContent = ''
-    primary.disabled = secondary.disabled = automatic.disabled = name.disabled = btn('manualChair').disabled = btn('closeChair').disabled = true
+    primary.disabled = secondary.disabled = automatic.disabled = name.disabled = btn('manualChair').disabled = btn('relinkChair').disabled = btn('closeChair').disabled = true
     try {
       const result = await orca.plugin.request('room.chairSetup',action,{timeoutMs:action.action === 'prepare' ? 105000 : 20000})
       if ('error' in result) throw new Error(result.error)
@@ -92,7 +95,7 @@ export function chairPanel(changed:(state:ChairSetup)=>void, finished:()=>void) 
       error.textContent = message
     } finally {
       waiting = false
-      primary.disabled = secondary.disabled = automatic.disabled = name.disabled = btn('manualChair').disabled = btn('closeChair').disabled = false
+      primary.disabled = secondary.disabled = automatic.disabled = name.disabled = btn('manualChair').disabled = btn('relinkChair').disabled = btn('closeChair').disabled = false
     }
   }
 
@@ -103,6 +106,9 @@ export function chairPanel(changed:(state:ChairSetup)=>void, finished:()=>void) 
     show(state.step === 'off' ? 'name' : state.step)
   }
 
+  // Once the host interacts, even an automatic dialog belongs to them.
+  let touched=false
+  for(const event of ['pointerdown','keydown','input']) dialog.addEventListener(event,()=>{touched=true})
   purpose.onfocus = ()=>purpose.select()
   async function prepare(manual = false) {
     if (waiting || step !== 'name') return
@@ -113,6 +119,10 @@ export function chairPanel(changed:(state:ChairSetup)=>void, finished:()=>void) 
       show('pending')
       if (!manual && !result.prepared) el('chairExtra').textContent = 'Couldn’t finish filling in Orca’s form. Check for an open draft before creating a bot.'
     } else el('chairExtra').textContent = ''
+  }
+  btn('relinkChair').onclick=async()=>{
+    if(waiting || step!=='name') return
+    if(await request({action:'relink',name:name.value,automatic:automatic.checked})) close()
   }
   btn('manualChair').onclick = ()=>prepare(true)
   btn('closeChair').onclick = close
@@ -140,5 +150,11 @@ export function chairPanel(changed:(state:ChairSetup)=>void, finished:()=>void) 
       if (await request({action:'update',id:state.bot.id,enabled:true,automatic:automatic.checked})) close()
     }
   }
-  return {open,load:()=>request({action:'status'})}
+  return {open,refresh(next:ChairSetup){if(!dialog.open) state=next},async defer(){
+    if(onboarding && !touched && polling) await polling
+    if(touched || !onboarding || waiting || !dialog.open || (step!=='pending' && step!=='welcome')) return
+    clearTimeout(timer)
+    onboarding=false
+    dialog.close()
+  },load:()=>request({action:'status'})}
 }

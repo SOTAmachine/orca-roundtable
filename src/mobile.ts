@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs'
 import { createServer, type ServerResponse } from 'node:http'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { ids, chatIdentity, needsFull, speaker, phoneControls, type Agent, type PhoneStart, type Roster, type PhoneControl, type PhoneActivity, type PhoneIssue, type PhoneLineup } from './protocol.ts'
-import { capacity, restore, topicMessages, type Room } from './meeting.ts'
-import { mentionOptions } from './mentions.ts'
-import { planSections, perspectives, planResult, title } from './brief.ts'
+import { capacity, restore, topicLayout, topicMessages, retryTargets, debateRecovery, type Room } from './meeting.ts'
+import { mentionOptions, mentions } from './mentions.ts'
+import { isCurrentBrief, planSections, perspectives, planResult, title, splitLinks } from './brief.ts'
 import { meetingState, states } from './outcomes.ts'
 import { local } from './chair.ts'
 import { openPanel } from './launcher.ts'
@@ -13,23 +13,27 @@ import { defaultFocus, focusLayout } from './focus.ts'
 import { parseStart, phoneLauncher, offeredModels, type PhoneCatalog, type Options } from './phone.ts'
 
 // Only display data crosses into the paired browser, never the worker bridge.
-export function mobileView(room:Room) {
+export function mobileView(room:Room,chair?:string) {
   const result = planResult(room)
-  const topic = topicMessages(room.messages)
+  const layout=topicLayout(room.messages)
+  const topic = room.messages.slice(layout.at(-1)?.start ?? 0)
+  const chairName=chair ?? [...room.messages].reverse().find(m=>m.by==='chair')?.chairName
   const index = (m:Room['messages'][number])=>room.messages.indexOf(m)
   return {
     title:title(room), status:states[meetingState(room)], notes:room.notes,
     requests:room.usage?.reduce((sum,row)=>sum+row.requests,0)??0,
     messages:room.messages.map((m,i)=>({
       name:speaker(m), role:m.by==='chair'?'chair':m.by==='you'?'host':'advisor',
-      icon:chatIdentity(m.by,m.model),searched:!!m.searched,
-      replyTo:m.replyTo!==undefined && Number.isInteger(m.replyTo) && m.replyTo>=0 && m.replyTo<i ? m.replyTo : undefined,
+      handles:mentions(m.text,chairName).map(h=>m.text.slice(h.start,h.end)).sort((a,b)=>b.length-a.length),
+      icon:chatIdentity(m.by,m.model),searched:!!m.searched,visual:!!m.visual,newTopic:layout[i].newTopic,
+      replyTo:layout[i].replyTo,
       ...focusLayout(m,room.focus), at:m.at, pinned:room.pins.includes(i),
-      label:m.error?'Unavailable':m.by==='chair'?'Chair':m.phase==='opening'?'Independent view':
+      label:m.error?'Unavailable':m.by==='chair'?(m.earlierReview?'Earlier review':'Chair'):m.phase==='opening'?'Independent view':
         m.phase==='challenge'?'Challenge':m.summary?'Summary':''
     })),
+    links:[...new Set(topic.filter(m=>!m.error).flatMap(m=>splitLinks(m.text).flatMap(p=>p.url?[p.url]:[])))],
     question:topic[0]?.text,
-    decision:result ? {name:speaker(result), source:index(result), earlier:topic.at(-1)!==result, sections:planSections(result)} : null,
+    decision:result ? {name:speaker(result), source:index(result), earlier:!isCurrentBrief(room,result), sections:planSections(result)} : null,
     perspectives:perspectives(room).map(index),
     challenges:topic.filter(m=>m.phase==='challenge' && !m.error).map(index)
   }
@@ -43,6 +47,7 @@ class MobileError extends Error {
 }
 type Lobby = {
   options:Options
+  refresh?:()=>Promise<Options>
   load?:()=>Promise<Room>
   models?:PhoneCatalog
   restorePage?:(url:string)=>Promise<void>
@@ -56,9 +61,9 @@ type Lobby = {
 function composer(room:Room, options:Participation) {
   // Determine handles against the full desktop lineup before hiding
   // unavailable seats. Otherwise a free model can acquire the API's handle.
-  const people = room.people.filter(id=>!options.people || options.people.includes(id))
+  const people = room.people
   const choices = mentionOptions('@',1,1,people,room.models,2000,options.chair)
-    .filter(({id})=>id==='chair' || (!needsFull(id,room.models[id]) && !options.viaOpenCode?.includes(id)))
+    .filter(({id})=>id==='chair' || ((!options.people || options.people.includes(id)) && !needsFull(id,room.models[id]) && !options.viaOpenCode?.includes(id)))
   const mentions=choices.map(({name,insert,id})=>({name,insert,chair:id==='chair'}))
   // A displayed name can change when another connection joins. Keep reply
   // buttons tied to the original seat and identity, without exposing model IDs.
@@ -66,7 +71,19 @@ function composer(room:Room, options:Participation) {
     (row.id==='chair'?row.name===m.chairName:row.identity===chatIdentity(m.by,m.model))))
   const blocked = meetingState(room)==='archived' ? 'Reopen this meeting on desktop to reply.'
     : room.messages.length+2>capacity ? 'Meeting full. Start a new meeting on desktop.' : ''
-  return {mentions,authors,blocked,web:room.web,focus:room.focus??defaultFocus,project:!!room.projectId}
+  const retries=options.control ? retryTargets(room).flatMap(({agent})=>{
+    const index=room.messages.map(m=>m.by).lastIndexOf(agent)
+    return index>=0 && choices.some(c=>c.id===agent)?[{index,name:speaker(room.messages[index])}]:[]
+  }) : []
+  const advisors=choices.flatMap(c=>c.id==='chair'?[]:[c.id])
+  const recovery=debateRecovery(room,advisors)
+  const resume=recovery.action==='resumeViews'?'Resume views':recovery.action==='challenges'?'Run challenges':undefined
+  const canBrief=room.messages.length<capacity && meetingState(room)!=='archived' &&
+    (room.chairId ? !!options.chair : choices.some(c=>c.id!=='chair')) &&
+    topicMessages(room.messages).some(m=>m.by!=='you' && !m.error)
+  const management=options.control?{retries,resume,action:recovery.action,canBrief,canAdd:room.messages.length<capacity,
+    incomplete:!recovery.canRun}:{}
+  return {mentions,authors,blocked,...management,web:room.web,focus:room.focus??defaultFocus,project:!!room.projectId}
 }
 
 // Orca streams the desktop browser. The one-use URL admits one stream. Only
@@ -100,12 +117,26 @@ export async function openViewer(initial:Room|undefined, ended:()=>void, lifetim
     currentRoom=room
     const editor = participation && composer(room,participation)
     blocked = !!editor?.blocked
-    return JSON.stringify({...mobileView(room),editor,canLeave:!!lobby,
+    return JSON.stringify({...mobileView(room,participation?.chair),editor,canLeave:!!lobby,
       receipt:editor?lastReceipt:undefined,
       activity:participation?.control ? participation.activity : undefined})+'\n'
   }
-  const form=JSON.stringify({setup:lobby?.options})+'\n'
-  let snapshot = initial ? serialize(initial) : form
+  const form=()=>JSON.stringify({setup:lobby?.options})+'\n'
+  let snapshot = initial ? serialize(initial) : form()
+  async function refreshOptions(){
+    if(!lobby?.refresh || first || closed) return false
+    const connection=viewer
+    const next=await lobby.refresh()
+    if(first || closed || viewer!==connection) throw new MobileError('changed')
+    if(JSON.stringify(next)===JSON.stringify(lobby.options)) return false
+    const changed=next.chair!==lobby.options.chair || JSON.stringify(next.people.map(p=>[p.id,p.name]))!==
+      JSON.stringify(lobby.options.people.map(p=>[p.id,p.name]))
+    lobby.options=next
+    for(const id of offered.keys()) if(!next.people.some(p=>p.id===id)) offered.delete(id)
+    snapshot=form()
+    viewer?.write(snapshot)
+    return changed
+  }
   let viewer:ServerResponse|undefined
   let closed = false
   let host = ''
@@ -120,13 +151,14 @@ export async function openViewer(initial:Room|undefined, ended:()=>void, lifetim
       res.writeHead(403).end()
       return
     }
+    const refreshing=!!lobby?.refresh && !first && req.url==='/refresh'
     const starting=!!lobby && !first && req.url==='/start'
     const returning=!!lobby && parked && (req.url==='/rejoin' || req.url==='/forget')
     const leaving=!!lobby && !!first && !parked && req.url==='/leave'
     const picking=!!lobby?.models && !first && req.url==='/models'
     const controlling=!!participation?.control && req.url==='/control'
-    if (req.method==='POST' && (req.url==='/message' || starting || leaving || picking || controlling || returning)) {
-      if ((parked && !returning) || (!participation && !starting && !picking && !returning && !leaving) || !viewer || !grant || req.headers.origin!=='http://'+host ||
+    if (req.method==='POST' && (req.url==='/message' || starting || refreshing || leaving || picking || controlling || returning)) {
+      if ((parked && !returning) || (!participation && !refreshing && !starting && !picking && !returning && !leaving) || !viewer || !grant || req.headers.origin!=='http://'+host ||
           req.headers.authorization!=='Bearer '+grant || req.headers['content-type']!=='text/plain;charset=UTF-8') {
         res.writeHead(403).end()
         return
@@ -150,6 +182,11 @@ export async function openViewer(initial:Room|undefined, ended:()=>void, lifetim
         req.setEncoding('utf8')
         for await (const chunk of req) body+=chunk
         if (closed || connection!==viewer || viewer.destroyed || res.destroyed || first!==previous) { res.writeHead(409).end(); return }
+        if(refreshing){
+          await refreshOptions()
+          res.writeHead(204).end()
+          return
+        }
         if (picking && lobby?.models) {
           const id=lobby.options.people.find(row=>row.id===body)?.id
           if(!id){res.writeHead(400).end();return}
@@ -161,8 +198,12 @@ export async function openViewer(initial:Room|undefined, ended:()=>void, lifetim
           return
         }
         if(controlling && participation?.control){
-          const action=phoneControls.find(value=>body===value)
-          if(!action){res.writeHead(400).end();return}
+          const action:PhoneControl|undefined=phoneControls.find(value=>body===value) ??
+            (currentRoom && /^retryAdvisor:\d{1,2}$/.test(body) &&
+              composer(currentRoom,participation).retries?.some(r=>'retryAdvisor:'+r.index===body) ? body as PhoneControl : undefined)
+          if(!action || (action==='brief' && (!currentRoom || !composer(currentRoom,participation).canBrief))){
+            res.writeHead(400).end();return
+          }
           res.writeHead(await participation.control(action)?204:409).end()
           return
         }
@@ -188,6 +229,7 @@ export async function openViewer(initial:Room|undefined, ended:()=>void, lifetim
           return
         }
         if (starting && lobby) {
+          if(await refreshOptions()) throw new MobileError('options')
           const input=parseStart(body,lobby.options,offered)
           if (!input) {res.writeHead(400).end();return}
           const started=await lobby.start(input)
@@ -326,9 +368,10 @@ export async function openViewer(initial:Room|undefined, ended:()=>void, lifetim
     latestAttempt=undefined
     currentRoom=undefined
     blocked=false
-    snapshot=form
+    snapshot=form()
     viewer?.write(snapshot)
     lobby.left()
+    void refreshOptions().catch(()=>{})
   }
   function stop() {
     if (closed) return
@@ -490,7 +533,7 @@ export function mobileController(orca:OrcaWorkerApi, launch=local, roster?:()=>P
   }
   const subscription = orca.storage.onDidChange(({key})=>{if(key==='meeting-v1') refresh()})
   const phoneChanged=()=>orca.panels.post('room.phoneChanged',{})
-  const closePhone=roster && phoneLauncher(orca,launch,load,roster,async(options,closed,restorePage)=>{
+  const closePhone=roster && phoneLauncher(orca,launch,load,roster,async(options,closed,restorePage,refreshForm)=>{
     let stopped=false
     function left(){
       if(current!==tab) return
@@ -498,7 +541,7 @@ export function mobileController(orca:OrcaWorkerApi, launch=local, roster?:()=>P
       manager=undefined
       current=undefined
       pending?.finish()
-      orca.panels.post('room.mobileEnded')
+      orca.panels.post('room.mobileEnded',{})
     }
     const tab=await openViewer(undefined,()=>{
       stopped=true
@@ -507,7 +550,7 @@ export function mobileController(orca:OrcaWorkerApi, launch=local, roster?:()=>P
       left()
       closed()
     },undefined,undefined,{
-      options,models,restorePage,load,ready:phoneChanged,left,
+      options,models,restorePage,refresh:refreshForm,load,ready:phoneChanged,left,
       disconnected(){
         // An already claimed message may still be saving. Keep its one
         // acknowledgement alive across a brief disconnect, up to its deadline.
@@ -562,7 +605,7 @@ export function mobileController(orca:OrcaWorkerApi, launch=local, roster?:()=>P
         pending?.finish()
         manager=undefined
         current = undefined
-        orca.panels.post('room.mobileEnded')
+        orca.panels.post('room.mobileEnded',{})
       },undefined,permission)
       current = viewer
       const id = ++revision

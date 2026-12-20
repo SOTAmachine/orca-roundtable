@@ -1,7 +1,9 @@
 import { assert, test } from 'orca/testing'
 import { capacity, chairDiscussion, discuss, makePrompt, restore, startsTopic, website } from './meeting.ts'
+import { title, brief, handoff } from './brief.ts'
 import { ids, maxPrompt, type Message } from './protocol.ts'
 import { projectEvidence } from './project.ts'
+import { mobileView } from './mobile.ts'
 
 const chair={id:'test',name:'Atlas',agent:'codex'}
 
@@ -79,4 +81,52 @@ test('a topic command after multiple or qualified handles isolates human links a
   assert.ok(startsTopic('@Board Lead @Claude /topic Discuss fees','Board Lead'))
   assert.ok(!startsTopic('@Claude explain @Codex /topic'))
   assert.ok(!startsTopic('@Claude/topic'))
+})
+
+test('ordinary chair questions never hide context or links through legacy topic detection',()=>{
+  for(const text of ['@Atlas should we switch gears?', '@Atlas what about a new topic for the blog?',
+    '@Atlas can you switch topics for us','@team the new topic sentence needs work','@Board Lead should we switch gears?']){
+    assert.ok(!startsTopic(text,'Atlas') && !startsTopic(text))
+    const room=restore({messages:[{by:'you',text:'Original https://example.org/'},
+      {by:'codex',text:'Evidence'},{by:'you',text},{by:'you',text:'Check the website'}]},[])
+    assert.equal(website(room.messages),'https://example.org/')
+    for(const view of [title(room),brief(room),handoff(room),chairDiscussion(room.messages),makePrompt('codex',room.messages,false)])
+      assert.ok(view.includes('Original'))
+  }
+  assert.ok(startsTopic('@Board Lead new topic: Hosting','Board Lead'))
+  assert.ok(startsTopic('@My Board Lead: new topic: Hosting'))
+  assert.ok(startsTopic('@Board Lead /topic Hosting'))
+})
+
+test('unknown handles need an explicit subject, not a comma in prose',()=>{
+  for(const chairName of [undefined,'Atlas']){
+    for(const text of ['@Zed should we, new topic for the blog','@Zed should we, new topic: pricing?',
+      '@Unknown, switch gears','@Unknown: new topic','@Unknown: new topic for the blog',
+      '@Unknown new topic for the blog','@Zed should we switch gears?']){
+      assert.equal(startsTopic(text,chairName),false,text)
+    }
+    for(const text of ['@Zed new topic: pricing','@Atlas new topic: pricing','@Bob, New Topic: Pricing',
+      '@Grand Chair Atlas: switch gears to pricing','@Board Lead new topic: Hosting','@Unknown /topic Plans']){
+      assert.ok(startsTopic(text,chairName),text)
+    }
+  }
+})
+
+test('restored host commands align the phone, plan, links and prompts without changing stored quote indexes',()=>{
+  for(const text of ['/topic Hosting','New topic: Hosting','@Board Lead new topic: Hosting','@board lead switch gears']){
+    const room=restore({messages:[{by:'you',text:'Old question https://old.example/'},{by:'codex',text:'Old answer'},
+      {by:'you',text,newTopic:false,replyTo:1},{by:'chair',chairName:'Board Lead',text:'Review',replyTo:2},
+      {by:'you',text:'Check the website',replyTo:1}]},[])
+    const view=mobileView(room)
+    assert.equal(title(room),text)
+    assert.equal(view.question,text)
+    assert.equal(view.messages[2].newTopic,true)
+    assert.deepEqual(view.messages.map(m=>m.replyTo),[undefined,undefined,undefined,2,undefined])
+    assert.equal(room.messages[2].replyTo,1)
+    assert.deepEqual(view.links,[])
+    assert.equal(website(room.messages),undefined)
+    for(const value of [brief(room),handoff(room),chairDiscussion(room.messages),makePrompt('codex',room.messages,false)]){
+      assert.ok(!value.includes('Old answer') && !value.includes('old.example') && !value.includes('in reply to #'))
+    }
+  }
 })

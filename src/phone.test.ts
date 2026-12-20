@@ -409,3 +409,24 @@ test('persistent phone setup is opt-in, reuses its own workspace tab and revokes
     assert.deepEqual(host.data().storage['meeting-v1'],old)
   } finally {close();await plugin.deactivate()}
 })
+
+test('refresh updates an existing Start grant, rejects stale selections and never enables Full tools',async()=>{
+  let starts=0
+  let available=options
+  const viewer=await openViewer(undefined,()=>{},5000,undefined,{
+    options,ready(){},joined(){},left(){},refresh:async()=>available,async start(){starts++;return undefined}
+  })
+  try{
+    const {read,post}=await connect(new URL(viewer.url))
+    assert.deepEqual((await read()).setup,options)
+    available=phoneOptions(old,{...roster,states:{...roster.states,claude:'signin',gemini:'ready'}},'New chair')
+    assert.equal(await (await post('start',1)).text(),'options')
+    assert.deepEqual((await read()).setup,available)
+    assert.equal((await post('start',2)).status,400)
+    assert.equal((await post('start',3,JSON.stringify({...input,people:['codex','cursor']}))).status,400)
+    assert.equal(starts,0)
+    available=options
+    assert.equal((await post('refresh',4,'refresh')).status,204)
+    assert.deepEqual((await read()).setup,options)
+  }finally{viewer.stop()}
+})

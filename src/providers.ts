@@ -191,6 +191,34 @@ export function freeLimit(stdout:string) {
 }
 
 
+// Only target our still-running direct child's tree. Never use process
+// names or a shell. Fall back to the direct child if taskkill is unavailable.
+export function stopProvider(child:Pick<import('node:child_process').ChildProcess,'pid'|'exitCode'|'signalCode'|'kill'>,
+    platform=process.platform, terminate=(pid:number,fallback:()=>void)=>{
+      const root=process.env.SystemRoot
+      if(!root) return fallback()
+      execFile(join(root,'System32','taskkill.exe'),['/PID',String(pid),'/T','/F'],
+        {windowsHide:true,shell:false,timeout:3000},error=>{if(error) fallback()})
+    }){
+  const alive=()=>child.exitCode===null && child.signalCode===null
+  const fallback=()=>{if(alive()) child.kill('SIGKILL')}
+  if(!alive()) return
+  if(platform==='win32' && child.pid && Number.isInteger(child.pid) && child.pid>0){
+    try{terminate(child.pid,fallback)}catch{fallback()}
+  }else fallback()
+}
+
+export function watchProvider(signal:AbortSignal, timeout:number, agent:Agent, stop:(reason:string)=>void){
+  const cancel=()=>stop('Stopped.')
+  const timer=setTimeout(()=>stop(names[agent]+' timed out. Try a shorter question.'),timeout)
+  signal.addEventListener('abort',cancel,{once:true})
+  if(signal.aborted) cancel()
+  return ()=>{
+    clearTimeout(timer)
+    signal.removeEventListener('abort',cancel)
+  }
+}
+
 export function parseOutput(id: Agent, stdout: string, events = false): Answer {
   let usage:ReturnType<typeof meter>={}
   let text = stdout.trim()
@@ -221,6 +249,14 @@ export function parseOutput(id: Agent, stdout: string, events = false): Answer {
       const json = JSON.parse(text)
       text = typeof json.response === 'string' && !json.error ? json.response.trim() : ''
       searched = json.stats?.tools?.byName?.google_web_search?.success > 0
+      // Gemini's per-model total includes subtotals such as cached and
+      // reasoning tokens. Never add those again or count default zero stats.
+      const models=json.stats?.models
+      if(models && typeof models==='object' && !Array.isArray(models)){
+        const totals=Object.values(models).map((m:any)=>m?.tokens?.total)
+        if(totals.length && totals.every(n=>Number.isSafeInteger(n) && n>0))
+          usage=meter({total_tokens:totals.reduce((sum,n)=>sum+n,0)})
+      }
     } catch {
       text = ''
     }
@@ -248,16 +284,18 @@ export function parseOutput(id: Agent, stdout: string, events = false): Answer {
             if (item?.type === 'tool_result' && !item.is_error && searchCalls.has(item.tool_use_id)) searched = true
           }
         }
-        if (row?.type === 'result' && !row.is_error && typeof row.result === 'string') {
+        if (row?.type === 'result') {
           usage=meter(row.usage,row.total_cost_usd)
+          if(row.is_error || typeof row.result!=='string'){text='';continue}
           text = row.result.trim()
           // Grok can concatenate a pre-search progress update with the final answer.
-          if (id === 'grok') text = text.slice(Math.max(0, text.lastIndexOf('[[resolved]]'), text.lastIndexOf('[[pass]]')))
+          if (id === 'grok') text = text.replace(
+            /^(?:looking (?:it|that|this) up|searching(?: the web)?|checking (?:now|sources)|let me (?:check|search|look (?:it|that|this) up))[.!…\s]*(?=\[\[(?:resolved|pass)\]\])/i,'')
         }
       }
     }
   }
-  if (!text) return { error: names[id] + ' returned no answer. Check its CLI sign-in and try again.' }
+  if (!text) return { error: names[id] + ' returned no answer. Check its CLI sign-in and try again.',...usage }
   if (text.length > maxReply) text = text.slice(0, maxReply - 15) + '… [shortened]'
   return {text,...usage,...(searched?{searched:true}:{})}
 }
@@ -325,11 +363,9 @@ export async function execute(id: Agent, command: Command, prompt: string, signa
       const stop = (reason: string) => {
         if (failure) return
         failure = reason
-        child.kill('SIGKILL')
+        stopProvider(child)
       }
-      const cancel = () => stop('Stopped.')
-      const timer = setTimeout(() => stop(names[id] + ' timed out. Try a shorter question.'), timeout)
-      signal.addEventListener('abort', cancel, { once: true })
+      const unwatch=watchProvider(signal,timeout,id,stop)
       child.stdin.on('error', () => { /* Early exit is reported by close. */ })
       let completed = false
       let size = 0
@@ -352,8 +388,7 @@ export async function execute(id: Agent, command: Command, prompt: string, signa
       })
       child.once('error', () => { failure ||= 'Could not start ' + names[id] + '. Check its installation.' })
       child.once('close', code => {
-        clearTimeout(timer)
-        signal.removeEventListener('abort', cancel)
+        unwatch()
         if (failure) return resolve({ error: failure })
         if (restricted) {
           const limit = freeLimit(stdout)
@@ -367,9 +402,11 @@ export async function execute(id: Agent, command: Command, prompt: string, signa
           : /sign.in|login|log in|authenticat|unauthorized|401/i.test(diagnostic) ? 'Sign in through its CLI first.'
           : /unknown option|unexpected argument|unknown argument/i.test(diagnostic) ? 'This CLI version does not support the requested options.'
           : 'Check the CLI in a terminal and try again.'
-        resolve({ error: names[id] + ' exited (' + (code ?? 'interrupted') + '). ' + hint })
+        // A failed terminal result may still report usage. Never expose its text.
+        const usage=command.events ? parseOutput(id,stdout,true).meter : undefined
+        resolve({ error: names[id] + ' exited (' + (code ?? 'interrupted') + '). ' + hint,...(usage?{meter:usage}:{}) })
       })
-      if (!acp) child.stdin.end(stdin, 'utf8')
+      if(!signal.aborted && !acp) child.stdin.end(stdin, 'utf8')
     })
   } finally {
     if (restricted) {

@@ -26,20 +26,24 @@ export function linkedProviders(list:any) {
     if (typeof id==='string') known.add(id)
     else if (typeof id?.id==='string') known.add(id.id)
   }
-  return apiIds.filter(id=>known.has(integrations[id]))
+  return [...apiIds,'glm' as const].filter(id=>known.has(integrations[id]))
 }
 
 export async function openCodeAccounts(signal:AbortSignal) {
   const command = locate('opencode')
-  if (!command) return []
+  if (!command) throw Error('OpenCode unavailable')
   const {stdout} = await promisify(execFile)(command.file,['auth','list','--format','json'],{
     cwd:tmpdir(), signal, windowsHide:true, shell:false, timeout:3000, maxBuffer:256000, encoding:'utf8'
   })
-  return linkedProviders(JSON.parse(stdout))
+  const list=JSON.parse(stdout)
+  if(!Array.isArray(list) && !Array.isArray(list?.accounts ?? list?.integrations ?? list?.providers))
+    throw Error('Unrecognized OpenCode login list')
+  return linkedProviders(list)
 }
 
-export function applyLogins(roster:Roster, logins:ApiAgent[]) {
+export function applyLogins(roster:Roster, logins:(ApiAgent|'glm')[]) {
   if (!roster.synced || !['ready','local'].includes(roster.states.opencode)) return
+  if(['unknown','signin','ready'].includes(roster.states.glm)) roster.states.glm=logins.includes('glm')?'ready':'signin'
   // Keep intentionally saved direct connections stable. No automatic billing switch.
   roster.viaOpenCode = apiIds.filter(id=>logins.includes(id) && roster.states[id]==='connect')
   for (const id of roster.viaOpenCode) roster.states[id]='ready'

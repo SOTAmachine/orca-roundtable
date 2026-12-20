@@ -1,6 +1,6 @@
 # Parallax changes
 
-## 0.1.6 · Unreleased
+## [0.1.6](https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.1.6) · December 19, 2026
 
 **Roundtable is now Parallax.** Update your existing plugin to keep your meetings, notes, saved boards and chairman connection.
 
@@ -8,8 +8,11 @@
 - **Phone** · Look for **Parallax · Start** or **Parallax · Mobile** in the paired workspace.
 - **Meeting setup** · Choose advisors right after entering your question. The same navy and cyan design carries through to the phone.
 - **Chat and Plan** · Hover over a reply or focus it with the keyboard to reveal its actions. Touch devices keep them visible. The decision brief highlights the next action.
+- **Debate** · Advisors get shorter directions. When replies exceed the chair’s reading limit, Parallax keeps short replies intact where possible and shares remaining space among longer replies. Full messages stay in chat and exports.
+- **Usage** · Desktop Plan shows which attempts reported costs and tokens. Missing prices stay unknown and estimates appear separately.
+- **Recovery and history** · Retry individual replies, check an outstanding chair response and rename archived meetings. Deleting an archive requires confirmation.
 
-The GitHub repository and Orca plugin ID still use `roundtable`.
+The GitHub repository and Orca plugin ID still use `roundtable`. No new plugin permissions are required.
 
 ## [0.1.5](https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.1.5) · December 19, 2026
 

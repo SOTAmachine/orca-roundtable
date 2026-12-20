@@ -64,8 +64,7 @@ export function toolsPanel(hooks:{
       const entry=document.createElement('div')
       const detail=document.createElement('small')
       entry.textContent=row.name+' · '+(row.model||'Default model')
-      detail.textContent=usageSummary([row],library.rate)+(row.failed?' · '+row.failed+' failed or interrupted':'')+
-        (row.tokens?' · '+row.tokens.toLocaleString()+' reported tokens':'')
+      detail.textContent=usageSummary([row],library.rate)
       entry.append(detail)
       output.append(entry)
     }

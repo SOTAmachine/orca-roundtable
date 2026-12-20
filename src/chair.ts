@@ -109,7 +109,7 @@ export async function setupChair(storage:Store, input:ChairAction, signal:AbortS
       await storage.set(setupKey,{step:'off'})
       return {step:'off'}
     }
-    if (input?.action === 'begin' || input?.action === 'prepare' || input?.action === 'check' || input?.action === 'connect') {
+    if (input?.action === 'relink' || input?.action === 'begin' || input?.action === 'prepare' || input?.action === 'check' || input?.action === 'connect') {
       const name = typeof input.name === 'string' ? input.name.trim().normalize('NFC') : ''
       if (!/^[\p{L}\p{N}][\p{L}\p{M}\p{N} _-]{0,39}$/u.test(name) || typeof input.automatic !== 'boolean') {
         return {error:'Use 1–40 letters or numbers, with spaces, hyphens or underscores between them.'}
@@ -120,6 +120,17 @@ export async function setupChair(storage:Store, input:ChairAction, signal:AbortS
       const {bots} = await call(['bot','list'],signal)
       const localBots = bots.filter((b:any)=>!b.server && !b.client)
       const matches = localBots.filter((b:any)=>b.name?.trim().normalize('NFC').toLowerCase() === name.toLowerCase())
+      if(input.action==='relink'){
+        // Explicit opt-in only. A name, meter or partial specialty is never proof.
+        const candidate=matches.length===1 ? matches[0] : undefined
+        const bot=candidate && activeBot(candidate)
+        if(!bot || bot.name!==name || candidate.specialty!==chairIdentity(name) ||
+          !Array.isArray(candidate.linked) || candidate.linked.length || !await ownerChat(bot,signal,call))
+          return {error:'No unique active dedicated Parallax chair with that exact name, identity, no projects and an owner Home Chat was verified.'}
+        const linked={step:'linked' as const,bot,enabled:true,automatic:input.automatic}
+        await storage.set(setupKey,linked)
+        return {...linked,available:true}
+      }
       if (input.action === 'begin' || input.action === 'prepare') {
         if (matches.length) return {error:'That name is already in use in Orca. Choose a new name for your dedicated chairman.'}
         const pending = {step:'pending' as const,name,automatic:input.automatic}
@@ -216,8 +227,9 @@ function chairPrompt(request: ChairRequest) {
 
 const codexConflict='Another Codex window, terminal or chat has this conversation open.'
 function conflictAfterRequest(history:any, prompt?:string) {
-  const error=history.entries?.at(-1)
-  const previous=history.entries?.at(-2)
+  const entries=history.entries?.filter((entry:any)=>entry.kind!=='status' && entry.kind!=='notice')
+  const error=entries?.at(-1)
+  const previous=entries?.at(-2)
   if(error?.kind!=='error' || !error.text?.startsWith(codexConflict) ||
      previous?.kind!=='message' || previous.role!=='user' || typeof previous.text!=='string') return false
   const header=previous.text.split(/\r?\n/,1)[0]
@@ -232,7 +244,7 @@ function conflictAfterRequest(history:any, prompt?:string) {
 async function checkChair(bot:Bot,session:string,signal:AbortSignal,call:Call) {
   const unavailable={error:'The selected bot’s Home Chat is not idle. Check it in Orca first.'}
   const codex=bot.agent==='codex'
-  const before=await call(['agent','read',session,'--limit',codex?'2':'1'],signal)
+  const before=await call(['agent','read',session,'--limit',codex?'8':'1'],signal)
   if(before.kind!=='chat' || before.orcaSessionId!==session) return unavailable
   if(before.state!=='done' && !(codex && before.state===undefined && conflictAfterRequest(before))) return unavailable
   if(!codex) return
@@ -271,48 +283,85 @@ export async function consultChair(request:ChairRequest, signal:AbortSignal, cal
     return {error:'Invalid chair request.'}
   }
   const id = request.botId
-  if (busy.has(id)) return {error:'The chair is already responding.'}
+  if (busy.has(id)) return {error:'The chair is already responding.',...(request.check?{check:request.check}:{})}
   busy.add(id)
+  let check=request.check
   let sent = false
+  const unconfirmed=()=>({error:'No verified reply yet. Check again without sending another request.',check})
+  const terminal=()=>({error:'Could not verify a reply to this request. Check the chair’s Home Chat before asking again.'})
   try {
-    const target=await chairTarget(id,signal,call)
-    if('error' in target) return {...target,notSent:true}
-    const {bot,session}=target
+    let bot:Bot,session:string
+    if(check!==undefined){
+      if(!check || !uuid.test(check.headerId) || !uuid.test(check.requestId)) return {error:'Invalid reply check.'}
+      const listing=await listChairs(signal,call)
+      if(listing.error) return unconfirmed()
+      const selected=listing.bots.find(b=>b.id===id)
+      const home=selected && await ownerChat(selected,signal,call)
+      if(!selected || !home) return {error:'The original chair or Home Chat is unavailable. Check Chairman in People.'}
+      bot=selected
+      session=home
+    }else{
+      const target=await chairTarget(id,signal,call)
+      if('error' in target) return {...target,notSent:true}
+      bot=target.bot
+      session=target.session
+      signal.throwIfAborted()
+      const prompt = chairPrompt(request)
+      sent = true
+      const delivery = await call(['agent','send',session,prompt],signal)
+      const receipt = delivery?.receipt
+      if (delivery?.status !== 'accepted' || receipt?.orcaSessionId !== session || !uuid.test(receipt?.requestId)) throw Error()
+      check={requestId:receipt.requestId,headerId:prompt.split('\n',1)[0].slice(chairHeader.length)}
+    }
+    const {requestId,headerId}=check
+    let missingReceipt=false
+    const wait=(seconds:string)=>call(['agent','wait',requestId,'--timeout',seconds],signal).catch(error=>{
+      // Only explicit lookup failures are evidence of a lost receipt.
+      // A transport error, an empty read or a timeout alone proves nothing.
+      const code=error?.code ?? error?.message
+      missingReceipt=typeof code==='string' &&
+        /^(?:(?:agent_)?(?:request|receipt)_(?:unknown|not_found|expired)|unknown_(?:request|receipt)|not_found|expired)$/.test(code)
+      return null
+    })
+    let end=await wait(request.check?'5':'80')
     signal.throwIfAborted()
-    const prompt = chairPrompt(request)
-    sent = true
-    const delivery = await call(['agent','send',session,prompt],signal)
-    const receipt = delivery?.receipt
-    if (delivery?.status !== 'accepted' || receipt?.orcaSessionId !== session || !uuid.test(receipt?.requestId)) throw Error()
-    const wait=(seconds:string)=>call(['agent','wait',receipt.requestId,'--timeout',seconds],signal).catch(()=>null)
-    let end=await wait('80')
-    signal.throwIfAborted()
-    // A late receipt or interrupted wait can be polled, never resubmitted.
-    if(!end || end.status==='timed_out') end=await wait('5')
+    if(!request.check && (!end || end.status==='timed_out')) end=await wait('5')
     signal.throwIfAborted()
     const read=()=>call(['agent','read',session,'--limit','18'],signal)
     let history = await read().catch(()=>null)
     const verified=end?.status==='done' && end.outcome==='success' && end.turn==='own' &&
-      end.orcaSessionId===session && end.requestId===receipt.requestId
+      end.orcaSessionId===session && end.requestId===requestId
     if(verified && (!history || (history.kind==='chat' && history.orcaSessionId===session && history.state==='working'))){
       await new Promise(resolve=>setTimeout(resolve,250))
       signal.throwIfAborted()
-      history=await read()
+      history=await read().catch(()=>null)
     }
-    if (history.kind !== 'chat' || history.orcaSessionId !== session) throw Error()
-    const tail=history.entries.at(-1)
-    if(bot.agent==='codex' && conflictAfterRequest(history,prompt)){
+    const pending=!end || (end.status==='timed_out' || end.status==='working') &&
+      end.outcome!=='failed' && end.turn!=='shared'
+    if(!history) return pending || verified ? unconfirmed() : terminal()
+    if (history.kind !== 'chat' || history.orcaSessionId !== session || !Array.isArray(history.entries)) return terminal()
+    const tail=history.entries.findLast((e:any)=>e.kind!=='notice' && e.kind!=='status')
+    if(bot.agent==='codex' && conflictAfterRequest(history,chairHeader+headerId)){
       return {conflict:true,error:'Codex reported that the chair’s conversation was open elsewhere. Retry the chair once it’s idle. If this repeats, check for another open copy.'}
     }
-    if (history.state !== 'done' || !verified || tail?.kind==='error') throw Error()
+    if((!pending && !verified) || tail?.kind==='error') return terminal()
     const messages = history.entries.filter((e:any) => e.kind === 'message')
+    if(!end && missingReceipt && history.state==='done' && !messages.length) return terminal()
     const start = messages.findLastIndex((e:any) => e.role === 'user')
     const last = messages.at(-1)
     // Never import an older answer or a response to a concurrent Home Chat message.
-    if (start < 0 || messages[start].text?.split(/\r?\n/,1)[0]!==prompt.split('\n',1)[0] ||
-        last?.role !== 'assistant' || typeof last.text !== 'string' || !last.text.trim()) throw Error()
+    const matches=start>=0 && typeof messages[start].text==='string' &&
+      messages[start].text.split(/\r?\n/,1)[0]===chairHeader+headerId
+    // A newer user entry supersedes even a pending receipt. A read during
+    // startup can still be empty or show only the preceding conversation.
+    if(!matches && ((start>=0 && history.state==='done') || messages.some((m:any)=>m.role==='user' &&
+        typeof m.text==='string' && m.text.split(/\r?\n/,1)[0]===chairHeader+headerId))) return terminal()
+    if(pending || history.state==='working') return unconfirmed()
+    if(history.state!=='done' || !verified || !matches ||
+        last?.role !== 'assistant' || typeof last.text !== 'string' || !last.text.trim()) return terminal()
     return {name:bot.name,text:last.text.trim().slice(0,maxReply)}
   } catch {
+    if(check && (request.check || signal.aborted)) return unconfirmed()
     return sent ? {error:'Could not confirm the chair’s reply. Check the bot’s Home Chat before trying again.'}
       : {notSent:true,error:'Could not reach the selected chair. Check the bot in Orca.'}
   } finally { busy.delete(id) }

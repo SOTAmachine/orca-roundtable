@@ -3,6 +3,7 @@ import { brief, handoff, matchingMessages, planResult, planSections, title } fro
 import { mobileView } from './mobile.ts'
 import { archive, decisionReference, matchesArchive } from './archives.ts'
 import { restore } from './meeting.ts'
+import { briefLabel, chairResult } from './outcomes.ts'
 import type { Message } from './protocol.ts'
 
 const messages:Message[] = [
@@ -92,4 +93,66 @@ test('plans retain legacy evidence, distinguish gaps and lead with unresolved bl
   assert.equal(waiting[0].label,'Unresolved questions')
   assert.equal(waiting[0].text,'How many seats?')
   assert.equal(waiting[1].missing,true)
+})
+
+test('an unchanged reopened archive survives reload without duplication, while edited copies are preserved',async()=>{
+  const key='archive-v1-123-'+ 'a'.repeat(32)
+  const initial=restore({messages,sessionId:'first',projectId:'private'},[])
+  const copy=restore({...initial,sessionId:'second',projectId:undefined,archiveSource:key},[])
+  let writes=0
+  const persist=()=>archive(copy,async()=>{writes++},async id=>id===key?initial:null)
+  await persist()
+  assert.equal(writes,0)
+  copy.notes='New notes'
+  await persist()
+  assert.equal(writes,1)
+})
+
+test('a late chair verdict based on older evidence cannot override an advisor retry',()=>{
+  const room=restore({messages:[{by:'you',text:'Choose'},
+    {by:'claude',text:'New evidence'},
+    {by:'chair',chairName:'Atlas',text:'Recommendation — North',outcome:'decided',earlierReview:true,summary:true}]},[])
+  assert.equal(mobileView(room).status,'Open discussion')
+  assert.equal(mobileView(room).decision?.earlier,true)
+  assert.match(brief(room),/Earlier brief/)
+  assert.match(handoff(room),/Review newer messages/)
+})
+
+test('bullets and standalone headings share labels and blocker status across all brief views',()=>{
+  for(const prefix of ['- ','* ','### ','']) for(const separator of [' — ',': ','\n']){
+    const question='Which region do you deploy to?'
+    const text=['Recommendation','Supporting evidence','Disagreements','Uncertainty','Next action']
+      .map((label,i)=>prefix+'**'+label+'**'+separator+['Choose A','Observed','Cost',question,'Confirm'][i]).join('\n')
+    const result=chairResult('[[settled]] '+text)
+    assert.equal(result.outcome,'waiting')
+    const room=restore({messages:[{by:'you',text:'Deploy?'},{by:'chair',chairName:'Atlas',...result}]},[])
+    const fields=planSections(room.messages[1])
+    assert.deepEqual(fields.map(f=>f.text),[question,'Choose A','Observed','Cost','Confirm'])
+    assert.deepEqual(mobileView(room).decision?.sections,fields)
+    for(const view of [brief(room),handoff(room)]) for(const field of fields)
+      assert.ok(view.includes(field.label+'\n\n'+field.text))
+    assert.equal(chairResult('[[settled]] '+text.replace(question,'Optional: '+question)).outcome,'decided')
+    assert.equal(chairResult('[[ask-host]] '+text.replace(question,'Optional: '+question)).outcome,'waiting')
+    assert.equal(chairResult('[[settled]] '+text.replace('Uncertainty','Unresolved questions')).outcome,'waiting')
+  }
+  assert.equal(chairResult('[[settled]] Recommendation — Proceed.\nUncertainty — What is the long-term risk?').outcome,'decided')
+})
+
+test('hyphenated prose stays in its section and settled decisions distinguish direct blockers from optional questions',()=>{
+  assert.equal(briefLabel('Evidence-based view'),null)
+  assert.equal(briefLabel('Evidence -Observed')?.[2],'Observed')
+  const sections=planSections({by:'chair',text:'Recommendation - Library\nEvidence-based view\nEvidence - Room size'})
+  assert.equal(sections[0].text,'Library\nEvidence-based view')
+  assert.equal(sections[1].text,'Room size')
+  const brief='Recommendation — Library\nUnresolved questions — '
+  for(const q of ['Do you prefer Saturday or Sunday?','Do you want the hall or the library?','Do you have a budget?',
+    'Would you prefer an evening slot?','Can you confirm attendance?']){
+    assert.equal(chairResult('[[settled]] '+brief+q).outcome,'waiting')
+    for(const prefix of ['Optional: ','Non-blocking — ','Does not block: '])
+      assert.equal(chairResult('[[settled]] '+brief+prefix+q).outcome,'decided')
+    assert.equal(chairResult('[[research]] '+brief+q).outcome,'research')
+    assert.equal(chairResult('[[ask-host]] '+brief+'Optional: '+q).outcome,'waiting')
+  }
+  for(const q of ['Do you have any questions?','Do you want more details?','Will parking be available?'])
+    assert.equal(chairResult('[[settled]] '+brief+q).outcome,'decided')
 })

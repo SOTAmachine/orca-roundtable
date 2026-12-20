@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { openCodeExecutable } from './providers.ts'
 import { applyLogins, linkedProviders, openAccounts, openCodeModel } from './accounts.ts'
-import { directory } from './roster.ts'
+import { directory, discover } from './roster.ts'
+import { selectable } from './protocol.ts'
 import { catalog } from './catalog.ts'
 import { discuss, restore } from './meeting.ts'
 import { apiIds, type Turn } from './protocol.ts'
@@ -123,5 +124,31 @@ test('account navigation stops on the account list and refuses ambiguous menus o
     assert.equal(calls.length,mode==='ready'?4:2)
     assert.ok(calls.every(args=>args.includes('--no-screenshot') && !args.includes('--restore-window')))
     if (ok) assert.deepEqual(calls.slice(1).map(args=>args[args.indexOf('--element-index')+1]),['31','61','37'])
+  }
+})
+
+test('a saved seat survives absence and only a linked Z.AI Coding Plan enables GLM',()=>{
+  const room=restore({people:['claude','glm','invalid'],models:{glm:'glm-test'}},['claude'])
+  assert.deepEqual(room.people,['claude','glm'])
+  assert.equal(restore(JSON.parse(JSON.stringify(room)),['claude','glm']).models.glm,'glm-test')
+  const {roster}=directory(installed,accounts,[],()=>true)
+  applyLogins(roster,linkedProviders([{id:'zai-coding-plan',connections:[]},{provider:'opencode'}]))
+  assert.equal(roster.states.glm,'signin')
+  applyLogins(roster,linkedProviders([{id:'zai-coding-plan',connections:[{type:'api'}]}]))
+  assert.equal(roster.states.glm,'ready')
+})
+
+test('GLM distinguishes a failed login check from a verified empty account list',async()=>{
+  for(const mode of ['sync','timeout','command','empty','linked']){
+    const result=await discover([],signal,async args=>{
+      if(args[0]==='account' && mode==='sync') throw Error()
+      return args[0]==='account'?accounts:installed
+    },async()=>{
+      if(mode==='command' || mode==='timeout') throw Error(mode)
+      return mode==='empty'?[]:['glm']
+    },()=>true)
+    const state=result.roster.states.glm
+    assert.equal(state,mode==='empty'?'signin':mode==='linked'?'ready':'unknown')
+    assert.equal(selectable(state),mode==='linked')
   }
 })

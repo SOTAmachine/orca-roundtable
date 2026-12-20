@@ -123,15 +123,15 @@ test('a mention directs the first response, then a peer can ask another AI direc
   assert.ok(!transcript(room.messages).includes('[[resolved]]'))
 })
 
-test('passes and exact duplicate answers stay out of the transcript and do not loop', async () => {
+test('two matching answers credit both authors without asking either to repeat', async () => {
   const room = fresh()
   let calls = 0
   await discuss(room, job, signal(), async () => {
     calls++
     return calls <= 2 ? { text: 'Trees!' } : pass
   }, () => {})
-  assert.equal(room.messages.length, 2)
-  assert.equal(calls, 5)
+  assert.deepEqual(room.messages.map(m=>m.by),['you','codex','claude'])
+  assert.equal(calls, 3)
   assert.ok(!transcript(room.messages).includes('[[pass]]'))
 })
 
@@ -141,6 +141,38 @@ test('a fully quiet chat ends without extra requests', async () => {
   await discuss(room, job, signal(), async () => { calls++; return pass }, () => {})
   assert.equal(calls, 3)
   assert.equal(room.messages.length, 1)
+})
+
+test('each matching open-chat author speaks once, regardless of arrival order',async()=>{
+  for(const order of [[1,0],[0,1],[2,0,1],[0,2,1],[1,2,0]]){
+    const seats=people.slice(0,order.length),room=fresh()
+    room.people=seats
+    const results=seats.map(()=>deferred())
+    const calls:Agent[]=[]
+    const run=discuss(room,{people:seats,summary:false},signal(),async t=>{
+      calls.push(t.agent)
+      return calls.length>seats.length ? {text:'Unexpected reaction'} : results[seats.indexOf(t.agent)].waiting
+    },()=>{})
+    for(const index of order){
+      results[index].finish({text:'Use Postgres.'})
+      await new Promise(resolve=>setTimeout(resolve,0))
+    }
+    await run
+    assert.deepEqual(calls,seats)
+    assert.deepEqual(room.messages.slice(1).map(m=>m.by),order.map(i=>seats[i]))
+  }
+})
+
+test('edge controls preserve substance and literal examples without posting pass punctuation',async()=>{
+  for(const [answer,expected] of [['[[pass]].',''],['[[pass]] — nothing to add.',''],['[[pass]] - nothing to add.',''],
+    ['Use A. [[resolved]]','Use A.'],['Use B. [[pass]]','Use B.'],['[[pass]] Here is evidence.','Here is evidence.'],
+    ['Mention [[pass]] in the guide.','Mention [[pass]] in the guide.'],['Use the tag [[resolved]]','Use the tag [[resolved]]']]){
+    const room=fresh()
+    let calls=0
+    await discuss(room,{...job,people:people.slice(0,2)},signal(),async()=>++calls===1?{text:answer}:pass,()=>{})
+    assert.deepEqual(room.messages.slice(1).map(m=>m.text),expected?[expected]:[])
+    if(!expected || answer==='Use A. [[resolved]]' || answer==='Use B. [[pass]]') assert.equal(calls,2)
+  }
 })
 
 test('one provider failure stays out of future prompts and is not retried', async () => {
@@ -156,6 +188,46 @@ test('one provider failure stays out of future prompts and is not retried', asyn
   assert.equal(room.messages.filter(m => m.error).length, 1)
   assert.equal(calls.length, job.limit)
   assert.match(calls.at(-1)!.prompt, /clear recommendation/)
+})
+
+test('stacked and bare trailing controls end invitations without swallowing literal marker discussion',async()=>{
+  for(const [raw,body] of [['Yes [[resolved]]','Yes'],['Agreed [[PASS]]','Agreed'],
+    ['[[resolved]] [[pass]]',''],['[[pass]]\n[[pass]]',''],['[[pass]] [[resolved]].',''],
+    ['[[pass]] Keep this [[resolved]]','Keep this'],['Useful [[resolved]] [[pass]]','Useful']]){
+    const room=fresh()
+    let calls=0
+    await discuss(room,{...job,people:people.slice(0,2)},signal(),async()=>++calls===1?{text:raw}:pass,()=>{})
+    assert.equal(calls,2,raw)
+    assert.deepEqual(room.messages.slice(1).map(m=>m.text),body?[body]:[])
+  }
+  for(const raw of ['Return [[pass]]','Return only [[pass]]','The marker is [[resolved]]','Use the tag [[resolved]]',
+    'He wrote "[[pass]]"','`[[resolved]]`',
+    '[[pass]] means skip.','[[resolved]] or [[pass]] are tags','Mark it with [[resolved]]','A [[pass]] inside.']){
+    const room=fresh()
+    let calls=0
+    await discuss(room,{...job,people:people.slice(0,2)},signal(),async()=>++calls===1?{text:raw}:pass,()=>{})
+    assert.equal(room.messages[1].text,raw)
+    assert.equal(calls,3)
+  }
+})
+
+test('two matching authors and one dissent still permit a response',async()=>{
+  const room=fresh()
+  room.people=people
+  let calls=0
+  await discuss(room,job,signal(),async t=>++calls>3?pass:{text:t.agent==='gemini'?'B':'A'},()=>{})
+  assert.deepEqual(room.messages.slice(1).map(m=>m.text),['A','A','B'])
+  assert.ok(calls>3 && calls<=job.limit)
+})
+
+test('a stacked resolution suppresses reactions but keeps an already dispatched answer',async()=>{
+  const room=fresh()
+  let calls=0
+  await discuss(room,{...job,people:people.slice(0,2)},signal(),async()=>({
+    text:++calls===1?'[[resolved]] [[pass]]':'A substantive answer.'
+  }),()=>{})
+  assert.equal(calls,2)
+  assert.deepEqual(room.messages.slice(1).map(m=>m.text),['A substantive answer.'])
 })
 
 test('interrupting a conversation discards late answers from every provider', async () => {
@@ -242,6 +314,8 @@ test('a post has only one transcript entry even when it is also a topic, reply t
 
 test('Continue and reactions identify the trigger without inventing host messages',async()=>{
   const room=fresh('Describe the garden.')
+  room.people=[...people]
+  room.messages.push({by:'gemini',text:'Garden idea.'})
   const turns:Turn[]=[]
   await discuss(room,{...job,continuing:true},signal(),async turn=>{
     turns.push(turn)

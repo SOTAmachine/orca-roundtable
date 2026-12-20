@@ -1,5 +1,5 @@
 import { assert, test, mountWorker, mockHost } from 'orca/testing'
-import { chairStatus, configuredChair, consultChair, listChairs, setupChair } from './chair.ts'
+import { chairStatus, configuredChair, consultChair, listChairs, LocalCommandError, setupChair } from './chair.ts'
 import * as worker from './worker.ts'
 import { restore, chairDiscussion, chairRetry, makePrompt, transcript, discuss } from './meeting.ts'
 import { brief, perspectives } from './brief.ts'
@@ -119,7 +119,7 @@ test('one verified idle owner chat recovers from a Codex conflict without changi
   const {call,commands}=simulate()
   const answer=await consultChair(question,signal,async args=>{
     const data=await call(args)
-    if(args[1]==='read' && args.at(-1)==='2') return {...data,state:undefined,entries:failedTurn}
+    if(args[1]==='read' && args.at(-1)==='8') return {...data,state:undefined,entries:failedTurn}
     return data
   })
   assert.deepEqual(answer,{name:bot.name,text:'Focus on risk.'})
@@ -134,7 +134,7 @@ for(const name of ['Parallax','Ariadne’s Wake']) test(name+' chair requests re
   const entries=[{...failedTurn[0],text:name+' chair request '+requestId},failedTurn[1]]
   const answer=await consultChair(question,signal,async args=>{
     const data=await call(args)
-    return args[1]==='read' && args.at(-1)==='2'?{...data,state:undefined,entries}:data
+    return args[1]==='read' && args.at(-1)==='8'?{...data,state:undefined,entries}:data
   })
   assert.deepEqual(answer,{name:bot.name,text:'Focus on risk.'})
 })
@@ -566,6 +566,7 @@ test('repeated open-chat answers go straight to a single chairman review without
   assert.equal(calls,2)
   assert.equal(reviews.length,1)
   assert.equal(reviews[0].remaining,0)
+  assert.equal(reviews[0].discussion.split(/north\s+park/i).length,3)
   assert.equal(room.messages.at(-1)?.outcome,'research')
 })
 
@@ -606,5 +607,112 @@ test('a chair failure or pass does not stall peer discussion or leak control mar
     assert.equal(calls,3)
     assert.equal(room.messages.filter(m=>m.by==='chair').length,failing?1:0)
     assert.ok(!/private diagnostic|\[\[pass/.test(transcript(room.messages)))
+  }
+})
+
+test('the original receipt can recover after 85 seconds without another send or accepting another turn',async()=>{
+  for(const wrong of [false,true]){
+    const {call,commands}=simulate({wrong})
+    let waits=0
+    const slow=async(args:string[])=>{
+      const response=await call(args)
+      if(args[1]==='wait' && waits++<2) return {status:'timed_out'}
+      return response
+    }
+    const first=await consultChair(question,signal,slow)
+    assert.ok('error' in first && first.check)
+    if(!('error' in first)) throw Error()
+    const second=await consultChair({...question,check:first.check},signal,slow)
+    assert.equal('text' in second,!wrong)
+    assert.deepEqual(commands.filter(c=>c[1]==='wait').map(c=>c[2]),[requestId,requestId,requestId])
+    assert.equal(commands.filter(c=>c[1]==='send').length,1)
+  }
+})
+
+test('chair conflict ignores status notices but never crosses another message',async()=>{
+  for(const kind of ['status','notice','message']){
+    const {call}=simulate()
+    const result=await consultChair(question,signal,async args=>{
+      const data=await call(args)
+      if(args[1]==='read' && args.at(-1)==='18')
+        return {...data,entries:[data.entries![1],{kind,role:'user',text:'Other'},failedTurn[1]]}
+      return data
+    })
+    assert.ok('error' in result && !!result.conflict===(kind!=='message'))
+  }
+})
+
+test('receipt checks preserve transient waits and stop on definitive failures without resending',async()=>{
+  const pending=['working','timeout','read failure','list failure']
+  for(const scenario of [...pending,'deleted','failed','shared','wrong','other user','error tail','wrong header']){
+    const {call,commands}=simulate()
+    let checking=false
+    const run=async(args:string[])=>{
+      const data=await call(args)
+      if(!checking) return args[1]==='wait'?{status:'timed_out'}:data
+      if(args[1]==='list' && scenario==='deleted') return {bots:[]}
+      if(args[1]==='list' && scenario==='list failure') throw Error()
+      if(args[1]==='wait'){
+        if(scenario==='failed') return {...data,outcome:'failed'}
+        if(scenario==='shared') return {...data,turn:'shared'}
+        if(scenario==='wrong') return {...data,requestId:chat}
+        if(scenario==='timeout') return {status:'timed_out'}
+      }
+      if(args[1]==='read'){
+        if(scenario==='working') return {...data,state:'working'}
+        if(scenario==='read failure') throw Error()
+        if(scenario==='wrong header') return {...data,entries:[{kind:'message',role:'user',text:'private'}]}
+        if(scenario==='other user') return {...data,entries:[...data.entries!,{kind:'message',role:'user',text:'private'},
+          {kind:'message',role:'assistant',text:'private answer'}]}
+        if(scenario==='error tail') return {...data,entries:[...data.entries!,{kind:'error',text:'private'},{kind:'notice'}]}
+      }
+      return data
+    }
+    const first=await consultChair(question,signal,run)
+    if(!('error' in first) || !first.check) throw Error('missing receipt')
+    checking=true
+    const answer=await consultChair({...question,check:first.check},signal,run)
+    if(!('error' in answer)) throw Error(scenario)
+    assert.deepEqual(answer.check,pending.includes(scenario)?first.check:undefined)
+    assert.ok(!answer.error.includes('private'))
+    assert.equal(commands.filter(args=>args[1]==='send').length,1)
+  }
+})
+
+test('explicit reconnect requires an exact dedicated identity, unique local match, no projects and verified home',async()=>{
+  for(const state of ['ok','duplicate','private','linked','closed','unknown']){
+    const storage=store()
+    const {call}=simulate({closed:state==='closed'})
+    const candidate={...bot,specialty:state==='private'?'unrelated':chairIdentity(bot.name),
+      linked:state==='unknown'?undefined:state==='linked'?['project']:[]}
+    const roster=async(args:string[])=>args[1]==='list'?{bots:state==='duplicate'?[candidate,candidate]:[candidate]}:call(args)
+    const input={name:bot.name,automatic:false}
+    assert.ok('error' in await setupChair(storage,{...input,action:'begin'},signal,roster))
+    assert.equal(await configuredChair(storage),undefined)
+    const result=await setupChair(storage,{...input,action:'relink'},signal,roster)
+    assert.equal('error' in result,state!=='ok')
+    assert.equal(!!await configuredChair(storage),state==='ok')
+  }
+})
+
+test('only a definite lost receipt with empty, idle history ends a failed lookup',async()=>{
+  for(const kind of ['not_found','request_expired','unknown_request','network','runtime_unavailable','working','read failure','timeout']){
+    const {call,commands}=simulate()
+    const check={headerId:id,requestId}
+    const answer=await consultChair({...question,check},signal,async args=>{
+      if(args[1]==='wait'){
+        if(kind==='timeout') return {status:'timed_out'}
+        if(kind==='not_found' || kind==='network') throw Error(kind)
+        throw new LocalCommandError(kind==='working' || kind==='read failure'?'request_not_found':kind)
+      }
+      if(args[1]==='read'){
+        if(kind==='read failure') throw Error()
+        return {kind:'chat',orcaSessionId:chat,state:kind==='working'?'working':'done',entries:[]}
+      }
+      return call(args)
+    })
+    if(!('error' in answer)) throw Error(kind)
+    assert.deepEqual(answer.check,['not_found','request_expired','unknown_request'].includes(kind)?undefined:check)
+    assert.ok(!commands.some(args=>args[1]==='send'))
   }
 })

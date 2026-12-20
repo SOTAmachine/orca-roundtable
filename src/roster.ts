@@ -55,6 +55,7 @@ export function directory(installed:any, accounts:any, connected:Connected,
       states[id] = 'signin'
     }
   }
+  if(states.glm!=='missing' && states.glm!=='profile') states.glm='unknown'
   const saved = typeof connected==='boolean' ? (connected ? ['deepseek'] : []) : connected
   for (const id of apiIds) states[id] = saved.includes(id) ? (id==='deepseek'?'ready':'unverified') : 'connect'
   const usageOnly:Agent[] = []
@@ -96,10 +97,10 @@ export async function discover(connected:Connected, signal:AbortSignal, call = l
   }
   if (roster.synced && ['ready','local'].includes(roster.states.opencode)) {
     const [logins, catalog] = await Promise.all([
-      apiIds.some(id=>roster.states[id]==='connect') ? list(signal).catch(()=>[]) : [],
+      list(signal).catch(()=>null),
       call(['agent','models','--agent','opencode'],AbortSignal.any([signal,AbortSignal.timeout(3500)])).catch(()=>null)
     ])
-    applyLogins(roster,logins)
+    if(logins) applyLogins(roster,logins)
     roster.freeDeepSeekListed = Array.isArray(catalog?.models) && catalog.models.some((m:any)=>m?.id===freeDeepSeek)
   }
   return result

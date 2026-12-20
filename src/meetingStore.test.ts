@@ -91,3 +91,34 @@ test('the worker saves a full transcript and private notes without returning eit
     assert.deepEqual(worker.host.data().storage[key],{...room,revision:result.revision})
   } finally {await worker.deactivate()}
 })
+
+test('only the same commit can recover a lost acknowledgement, and a later write still wins',async()=>{
+  const worker=await mountWorker({default:registerMeetingStore})
+  try{
+    const writeId='a'.repeat(32)
+    const input={writeId,expected:null,room:meeting()}
+    assert.deepEqual(await worker.request('room.commit',input,panel),{revision:writeId})
+    assert.deepEqual(await worker.request('room.commit',input,panel),{revision:writeId})
+    const edit={...input,room:{...input.room,notes:'New notes'}}
+    assert.deepEqual(await worker.request('room.commit',edit,panel),{changed:true})
+    await worker.request('room.commit',{expected:writeId,room:edit.room},panel)
+    assert.deepEqual(await worker.request('room.commit',input,panel),{changed:true})
+  }finally{await worker.deactivate()}
+})
+
+test('archive deletion requires explicit confirmation and rejects a changed preview or live key',async()=>{
+  const archive='archive-v1-123-'+ 'a'.repeat(32)
+  const expected=meeting()
+  const host=mockHost({storage:{[archive]:expected,[key]:expected}})
+  const worker=await mountWorker({default:registerMeetingStore},{host})
+  try{
+    const request={key:archive,expected}
+    const edit=(input:typeof request & {confirmDelete?:true;name?:string})=>worker.request('room.archiveEdit',input,panel)
+    assert.ok(await edit(request).then(()=>false,()=>true))
+    assert.ok(await edit({...request,key,confirmDelete:true}).then(()=>false,()=>true))
+    assert.deepEqual(await edit({...request,name:'New'}),{changed:false})
+    assert.deepEqual(await edit({...request,confirmDelete:true}),{changed:true})
+    assert.deepEqual(await edit({...request,expected:{...expected,name:'New'},confirmDelete:true}),{changed:false})
+    assert.deepEqual(host.data().storage,{[key]:expected})
+  }finally{await worker.deactivate()}
+})

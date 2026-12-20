@@ -11,7 +11,7 @@ __BRAND_CSS__
 :root { --pad:clamp(12px,3.6vw,28px) }
 body {
   --scale:1; zoom:var(--scale); container-type:size;
-  margin:0; height:calc(100dvh / var(--scale)); width:auto; overflow:hidden;
+  margin:0; height:calc(100vh / var(--scale)); height:calc(100dvh / var(--scale)); width:auto; overflow:hidden;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   display:flex; flex-direction:column;
   font:15px/1.55 'Segoe UI',system-ui,sans-serif; overflow-wrap:anywhere;
@@ -86,6 +86,8 @@ article.chair { padding-left:55px }
 .decision .recommendation p { font-weight:600; color:var(--bright) }
 .decision .missing p { font-size:13px; color:var(--sub) }
 .decision .source { display:inline-block; margin-top:12px }
+article.topic::before { content:'New topic';display:block;color:var(--sub);border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:8px;font-size:12px }
+#refreshOptions, .planControl {color:var(--accent);border:1px solid var(--line);margin:4px}
 mark { color:var(--accent); background:var(--wash); padding:0 2px; font-weight:600; border-radius:4px }
 h2 { margin:18px 0 7px; font-size:15px; letter-spacing:-.25px }
 h3 { margin:14px 0 3px; font-size:13px; color:var(--accent) }
@@ -230,7 +232,7 @@ dialog p { font-size:14px; color:var(--sub); margin:8px 0 }
   <textarea id="opening" rows="3" maxlength="2000" autocomplete="off" placeholder="Ask a question or describe a decision…"></textarea>
   <div id="chair"></div>
   </div>
-  <fieldset><legend>Invite advisors</legend><small>Choose at least two. Tap the model beside a name to change it.</small><div id="seats"></div></fieldset>
+  <fieldset><legend>Invite advisors</legend><button id="refreshOptions">Refresh advisors and chair</button><small>Choose at least two. Tap the model beside a name to change it.</small><div id="seats"></div></fieldset>
   <div class="settings">
   <div class="modes">
     <label>Format<select id="format"><option value="debate">Debate</option><option value="chat">Open chat</option></select></label>
@@ -284,6 +286,8 @@ const picker=byId('modelPicker'), search=byId('modelSearch'), endDialog=byId('en
 const runButton=byId('toggleRun'), finish=byId('finish')
 const chosen=new Map()
 const issues={
+  options:'The available advisors or chair changed. Review the updated list before starting.',
+  dialog:'Close the open dialog on desktop, then try again.',
   uncertain:'No confirmation. Check the chat first. Edit the draft to send a new message.',
   unclaimed:'Desktop didn’t receive this message. Tap Send to retry.',
   busy:'The board is still working. Wait for the current discussion to finish.',
@@ -296,7 +300,7 @@ const issues={
   changed:'The meeting changed. Check its latest status before trying again.',
   tools:'Switch out of Full tools on the desktop before continuing.',
   shared:'Another mobile session is sharing a meeting. Stop sharing that meeting first.',
-  save:'Desktop couldn’t save this message. No AI requests were sent. Your draft is here to retry.',
+  save:'Desktop couldn’t save the meeting. Retry the local save on desktop before continuing.',
   unavailable:'The desktop panel didn’t confirm. Check that Orca is awake and connected before retrying.'
 }
 async function failure(response){
@@ -311,8 +315,8 @@ function meetingControls(){
   const state=data?.activity
   const blocked=!online || sending || state==='full'
   byId('actions').hidden=!state || state==='archived' || !!data?.setup
-  runButton.textContent=state==='paused'?'Resume':state==='running'?'Pause':state==='retryChair'?'Retry chair':'Continue'
-  runButton.disabled=blocked || (state==='idle' && !!data?.editor?.blocked)
+  runButton.textContent=state==='paused'?'Resume':state==='running'?'Pause':state==='checkChair'?'Check reply':state==='retryChair'?'Retry chair':data?.editor?.resume || 'Continue'
+  runButton.disabled=blocked || (state==='idle' && ((!data?.editor?.resume && !!data?.editor?.blocked) || data?.editor?.incomplete))
   finish.disabled=blocked
   leave.disabled=!online || sending
   if(state==='archived' || !state) endDialog.close()
@@ -329,7 +333,7 @@ async function control(action){
   } catch {controlError('No confirmation. Check the meeting status before retrying.')}
   finally {sending=false;meetingControls();editor()}
 }
-runButton.onclick=()=>control(data.activity==='paused'?'resume':data.activity==='running'?'pause':data.activity==='retryChair'?'retryChair':'continue')
+runButton.onclick=()=>control(data.activity==='paused'?'resume':data.activity==='running'?'pause':['retryChair','checkChair'].includes(data.activity)?data.activity:data.editor.action)
 finish.onclick=()=>endDialog.showModal()
 byId('cancelEnd').onclick=()=>endDialog.close()
 byId('confirmEnd').onclick=()=>{endDialog.close();void control('end')}
@@ -421,14 +425,19 @@ function setup(options){
   // question. Keep that separate form in this page until it is submitted.
   const key=JSON.stringify(options)
   if(preparedOptions===key){hint();return}
+  const keep=preparedOptions!==undefined
+  const prior=new Map([...byId('seats').querySelectorAll('input')].map(box=>[box.value,box.checked]))
+  const labels=new Map([...byId('seats').querySelectorAll('.seat')].map(seat=>[seat.querySelector('input').value,seat.querySelector('button').textContent]))
   preparedOptions=key
-  chosen.clear()
-  opening.value=''
+  for(const id of chosen.keys()) if(!options.people.some(row=>row.id===id)) chosen.delete(id)
+  if(!keep){chosen.clear();opening.value=''}
   byId('chair').textContent=options.chair?'Chairman · '+options.chair:''
   if(options.chair) byId('chair').prepend(icon('logo'))
-  byId('format').value=options.format
-  byId('focusMode').value=options.focus
-  byId('tools').value=options.web?'web':'chat'
+  if(!keep){
+    byId('format').value=options.format
+    byId('focusMode').value=options.focus
+    byId('tools').value=options.web?'web':'chat'
+  }
   const seats=byId('seats')
   seats.replaceChildren()
   for(const {id,name,selected} of options.people){
@@ -436,12 +445,13 @@ function setup(options){
     const label=add(seat,'label','')
     const box=add(label,'input','')
     box.type='checkbox'
-    box.checked=selected
+    box.checked=keep?!!prior.get(id):selected
     box.value=id
     label.append(icon(id==='opencode'?'deepseek':id),name)
     const model=add(seat,'button',id==='opencode'?'DeepSeek Free':'Desktop ›')
+    if(chosen.has(id)) model.textContent=labels.get(id)
     model.setAttribute('aria-label',name+' model, '+model.textContent)
-    model.disabled=!selected || id==='opencode'
+    model.disabled=!box.checked || id==='opencode'
     box.onchange=()=>{model.disabled=!box.checked || id==='opencode'}
     model.onclick=()=>chooseModel(id,name,model)
   }
@@ -463,6 +473,17 @@ function post(path,body){
   return fetch(path,{method:'POST',body,credentials:'omit',redirect:'error',signal:AbortSignal.timeout(path==='/start'?37000:20000),
     headers:{Authorization:'Bearer '+grant,'X-Roundtable-Sequence':String(++sequence),'Content-Type':'text/plain;charset=UTF-8',
       ...(path==='/message'?{'X-Roundtable-Message':pendingMessage.id}:{})}})
+}
+byId('refreshOptions').onclick=async()=>{
+  if(!online || sending || modelBusy || !grant || !data?.setup || data.rejoin) return
+  sending=true
+  hint('Checking available advisors…')
+  let error=''
+  try{
+    const result=await post('/refresh','refresh')
+    if(!result.ok) error=await failure(result)
+  }catch{error='Could not refresh. Your question is still here.'}
+  finally{sending=false;if(data?.setup) hint(error)}
 }
 launch.onclick=async()=>{
   if(sending || !grant || !data?.setup || launch.disabled) return
@@ -655,8 +676,35 @@ function source(parent,index,label='View in chat ↗'){
   b.onclick=()=>jumpToMessage(index)
   return b
 }
+function appendText(parent,text,handles=[]){
+  // Text nodes only. Keep the full HTTPS target selectable without creating
+  // a navigation action, loading an image or interpreting arbitrary HTML.
+  const plain=(node,value)=>{
+    let cursor=0
+    for(const match of value.matchAll(/(?:^|[\s,])@/g)){
+      const start=match.index+match[0].length-1
+      const handle=handles.find(h=>value.startsWith(h,start) && !/^[\p{L}\p{M}\p{N}_-]/u.test(value.slice(start+h.length)))
+      if(!handle) continue
+      node.append(value.slice(cursor,start))
+      add(node,'mark',handle)
+      cursor=start+handle.length
+    }
+    node.append(value.slice(cursor))
+  }
+  let cursor=0
+  for(const match of text.matchAll(/\x60([^\x60\n]+)\x60|\*\*([^*\n]+)\*\*|^#{1,6} +([^\n]+)$|\[([^\]\n]{1,180})\]\((https:\/\/[^\s()<>]+)\)/gim)){
+    plain(parent,text.slice(cursor,match.index))
+    if(match[1]) add(parent,'code',match[1])
+    else if(match[3]) appendText(add(parent,'strong',''),match[3],handles)
+    else if(match[2]) appendText(add(parent,'strong',''),match[2],handles)
+    else parent.append(match[4]+' ('+match[5]+')')
+    cursor=match.index+match[0].length
+  }
+  plain(parent,text.slice(cursor))
+}
 function message(parent,m,option) {
   const card=add(parent,'article','',m.role)
+  if(m.newTopic && parent===chat) card.classList.add('topic')
   const by=add(card,'div','','by')
   if(option){
     const author=add(by,'button',m.name,'author')
@@ -680,18 +728,13 @@ function message(parent,m,option) {
     const name=data.messages[m.replyTo].name
     source(by,m.replyTo,'↩ '+name).setAttribute('aria-label','Go to the message from '+name)
   }
+  if(m.visual) add(by,'small','Desktop + mobile','badge')
   if(m.searched) add(by,'small','Searched web','searched')
   if(m.pinned) add(by,'small','Pinned','pinned')
   if(m.at) add(by,'time',new Date(m.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))
   const body=add(card,'p','')
-  function appendText(parent,text){
-    for(const part of text.split(/((?<![\p{L}\p{N}_.])@[\p{L}\p{M}\p{N}_-]+)/gu)){
-      if(part.startsWith('@')) add(parent,'mark',part)
-      else parent.append(part)
-    }
-  }
-  if(m.lead) appendText(add(body,'strong',''),m.text.slice(0,m.lead))
-  appendText(body,m.text.slice(m.lead??0))
+  if(m.lead) appendText(add(body,'strong',''),m.text.slice(0,m.lead),m.handles)
+  appendText(body,m.text.slice(m.lead??0),m.handles)
   if(parent===details) source(card,data.messages.indexOf(m))
   return card
 }
@@ -786,10 +829,26 @@ function render(){
         const part=add(card,'section','',section.missing?'missing':
           section.label==='Next action'?'nextStep':section.label==='Recommendation'?'recommendation':'')
         if(section.label) add(part,'h3',section.label)
-        add(part,'p',section.text)
+        appendText(add(part,'p',''),section.text)
       }
       source(card,d.source)
     } else add(details,'p','The decision brief will appear here when it’s ready.','hint')
+    if(data.activity && ['idle','retryChair','checkChair'].includes(data.activity) && grant && data.editor){
+      function command(label,action){
+        const button=add(details,'button',label,'planControl')
+        button.onclick=()=>control(action)
+      }
+      if(data.editor.canAdd){
+        for(const retry of data.editor.retries??[]) command('Retry '+retry.name,'retryAdvisor:'+retry.index)
+        if(data.editor.canBrief)
+          command(d?'Refresh brief':'Create brief','brief')
+      }
+    }
+    if(data.editor?.incomplete) add(details,'p','Retry an unavailable opening to proceed with challenges.','hint')
+    if(data.links?.length){
+      add(details,'h2','Shared links')
+      for(const link of data.links) add(details,'p',link)
+    }
     for(const [label,rows] of [['Perspectives',data.perspectives],['Challenges',data.challenges]]){
       if(rows.length) add(details,'h2',label)
       rows.forEach(i=>message(details,data.messages[i]))

@@ -154,6 +154,7 @@ export default function activate(orca: OrcaWorkerApi) {
     const {roster,homes,codex} = found
     const state = roster.states[agent]
     if(state==='incompatible') return {error:roster.codexIssue ?? 'Check Codex CLI compatibility in People.'}
+    if (state === 'unknown') return {error:'Could not verify the Z.AI login in OpenCode. Refresh People before retrying.'}
     if (state === 'signin') return {error:'Sign in to ' + names[agent] + ' and refresh People.'}
     if (state === 'profile') return {error:'Could not match the selected Orca account. Check People.'}
     if (state === 'missing') return {error:names[agent] + ' is unavailable. Refresh People.'}

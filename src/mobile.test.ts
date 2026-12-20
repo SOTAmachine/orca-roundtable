@@ -281,3 +281,59 @@ test('an unused viewer times out and releases its listener',async()=>{
   const viewer = await openViewer(example(),finish,25)
   try { await ended } finally { viewer.stop() }
 })
+
+test('the phone shares only current-topic HTTPS links and visual and topic indicators',()=>{
+  const room=example()
+  room.messages[0].text='Old https://old.example/'
+  room.messages.push({by:'you',text:'Review [site](https://new.example/)',newTopic:true},
+    {by:'claude',text:'**Main point** https://new.example/ http://other.example/',visual:true})
+  const view=mobileView(room)
+  assert.deepEqual(view.links,['https://new.example/'])
+  assert.ok(view.messages.at(-2)?.newTopic && view.messages.at(-1)?.visual)
+})
+
+test('a participating manager can retry only the current failed eligible seat or request a brief',async()=>{
+  const room=example()
+  room.messages.push({by:'claude',text:'offline',error:true})
+  const actions:string[]=[]
+  const viewer=await openViewer(room,()=>{},undefined,{activity:'idle',chair:'Atlas',send:async()=>true,
+    control:async action=>{actions.push(action);return true}})
+  try{
+    const url=new URL(viewer.url)
+    const response=await fetch(url.origin+'/live',{headers:{Authorization:'Bearer '+url.hash.slice(1)}})
+    const grant=response.headers.get('x-roundtable-send')
+    const reader=response.body!.pipeThrough(new TextDecoderStream()).getReader()
+    const view=JSON.parse((await reader.read()).value!)
+    assert.deepEqual(view.editor.retries,[{index:4,name:'Claude'}])
+    const send=(body:string,n:number)=>fetch(url.origin+'/control',{method:'POST',body,
+      headers:{Origin:url.origin,Authorization:'Bearer '+grant,'Content-Type':'text/plain;charset=UTF-8','X-Roundtable-Sequence':String(n)}})
+    assert.equal((await send('retryAdvisor:1',1)).status,400)
+    assert.equal((await send('retryAdvisor:4',2)).status,204)
+    room.messages.push({by:'you',text:'New question'})
+    viewer.update(room)
+    assert.equal((await send('retryAdvisor:4',3)).status,400)
+    assert.equal((await send('brief',4)).status,204)
+    assert.deepEqual(actions,['retryAdvisor:4','brief'])
+  }finally{viewer.stop()}
+})
+
+test('phone brief requires a usable chair or eligible chat fallback and labels earlier reviews',async()=>{
+  for(const mode of ['missing','linked','full','offline','chat']){
+    const room=example()
+    room.messages[3].earlierReview=true
+    room.messages[0].text='@Claude email me at test@Claude.org'
+    if(!['missing','linked'].includes(mode)) room.chairId=''
+    if(mode==='full') room.people=['glm','cursor']
+    const viewer=await openViewer(room,()=>{},undefined,{activity:'idle',chair:mode==='linked'?'Atlas':undefined,
+      people:mode==='offline'?[]:room.people,send:async()=>true,control:async()=>true})
+    try{
+      const url=new URL(viewer.url)
+      const response=await fetch(url.origin+'/live',{headers:{Authorization:'Bearer '+url.hash.slice(1)}})
+      const reader=response.body!.pipeThrough(new TextDecoderStream()).getReader()
+      const view=JSON.parse((await reader.read()).value!)
+      assert.equal(view.editor.canBrief,['linked','chat'].includes(mode))
+      assert.equal(view.messages[3].label,'Earlier review')
+      assert.deepEqual(view.messages[0].handles,['@Claude'])
+    }finally{viewer.stop()}
+  }
+})
