@@ -194,6 +194,21 @@ async function run() {
     await phone.waitForSelector('#opening')
     assert.equal(await phone.title(),'Parallax · Start')
     assert((await phone.textContent('.brand')).includes('Parallax'))
+    // Both pages use the same palette even though the phone has a standalone CSP.
+    const theme=page=>page.evaluate(()=>{
+      const paint=el=>getComputedStyle(el)
+      return [paint(document.querySelector('header')).backgroundColor,
+        paint(document.querySelector('.brand')).color,paint(document.querySelector('.brand svg')).color]
+    })
+    const dark=await theme(desktop)
+    for(const colorScheme of ['light','dark']){
+      await Promise.all([desktop,phone].map(page=>page.emulateMedia({colorScheme})))
+      const palette=await theme(desktop)
+      assert.deepEqual(palette,await theme(phone))
+      assert.equal(palette[0]===dark[0],colorScheme==='dark')
+      assert(!palette.includes('rgba(0, 0, 0, 0)'))
+      assert.notEqual(palette[1],palette[2])
+    }
     await phone.fill('#opening', 'Where should we hold our book swap?')
     assert.equal(await phone.inputValue('#focusMode'), 'all')
     const sizes = [[320, 568], [390, 844], [594, 368], [669, 867], [951, 585], [330, 345], [814, 977], [860, 390], [1440, 960], [390, 844]]
@@ -233,6 +248,7 @@ async function run() {
     await phone.fill('#draft', 'An unsent draft')
     await phone.getByRole('button', { name: 'Plan', exact: true }).tap()
     await phone.waitForSelector('text=Next action')
+    assert((await phone.textContent('.decision .nextStep')).includes('Reserve the room.'))
     for (const [width, height] of sizes) {
       await resize(width, height)
       assert.equal(await phone.inputValue('#draft'), 'An unsent draft')
@@ -591,6 +607,14 @@ async function run() {
     await desktop.reload()
     await desktop.waitForSelector('#topic:enabled')
     const chair=desktop.locator('#messages article.chair')
+    await desktop.locator('#messages article').first().scrollIntoViewIfNeeded()
+    await desktop.waitForSelector('#latest')
+    assert(await desktop.evaluate(()=>document.querySelector('#latest').getBoundingClientRect().top>=
+      document.querySelector('main').getBoundingClientRect().bottom-1),'Latest obscures the discussion')
+    await desktop.click('#latest')
+    await desktop.waitForSelector('#latest',{state:'hidden'})
+    await chair.locator('[aria-label="Copy message"]').focus()
+    assert.equal(await chair.locator('[aria-label="Copy message"]').evaluate(b=>getComputedStyle(b).opacity),'1')
     const point=await chair.locator('p').evaluate((p,text)=>{
       p.scrollIntoView({block:'center'})
       const node=p.firstChild, range=document.createRange()

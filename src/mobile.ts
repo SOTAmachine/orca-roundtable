@@ -76,7 +76,9 @@ export async function openViewer(initial:Room|undefined, ended:()=>void, lifetim
   let first=initial?.messages[0]
   // Reuse the desktop vector icons without sending the panel or its bridge.
   const symbols = readFileSync(new URL('./panel.html',import.meta.url),'utf8').match(/<defs>[\s\S]*?<\/defs>/)?.[0]??''
-  const html = readFileSync(new URL('./mobile.html',import.meta.url),'utf8').replace('__SYMBOLS__',()=>symbols)
+  const brand = readFileSync(new URL('./brand.css',import.meta.url),'utf8')
+  const html = readFileSync(new URL('./mobile.html',import.meta.url),'utf8')
+    .replace('__BRAND_CSS__',()=>brand).replace('__SYMBOLS__',()=>symbols)
   const nonce = randomBytes(18).toString('base64')
   let ticket = randomBytes(32).toString('hex')
   let grant=''

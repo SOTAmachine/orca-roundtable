@@ -6,6 +6,8 @@
 
 - **Desktop** · Choose **Open Parallax** in the status bar or command palette.
 - **Phone** · Look for **Parallax · Start** or **Parallax · Mobile** in the paired workspace.
+- **Meeting setup** · Choose advisors right after entering your question. The same navy and cyan design carries through to the phone.
+- **Chat and Plan** · Hover over a reply or focus it with the keyboard to reveal its actions. Touch devices keep them visible. The decision brief highlights the next action.
 
 The GitHub repository and Orca plugin ID still use `roundtable`.
 

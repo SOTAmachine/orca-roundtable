@@ -36,7 +36,7 @@
     "panels": [{
       "id": "roundtable",
       "title": "Parallax",
-      "icon": { "path": "M21 11a9 9 0 0 1-9 9c-1.4 0-2.7-.3-4-.9L3 21l1.6-5A9 9 0 1 1 21 11ZM8 11h.1M12 11h.1M16 11h.1" },
+      "icon": { "path": "M2 12 15 3h15L17 12zM2 15h12L2 29zM18 15 30 6v10l-12 9H9z", "viewBox": "0 0 32 32", "mode": "fill" },
       "entry": "src/panel.html",
       "ui": "html",
       "whenHidden": "keep"
