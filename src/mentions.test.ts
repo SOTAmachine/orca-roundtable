@@ -16,13 +16,13 @@ test('the linked chair can be selected by name, including custom and multi-word 
     assert.ok(mentionsChair(row.insert+'question?',name))
   }
   assert.equal(options('@at').length,0)
-  assert.ok(!mentionsChair('email@atlas.com @AtlasOne @Atlas-2','Atlas'))
+  assert.ok(!mentionsChair('email@atlas.example.org @AtlasOne @Atlas-2','Atlas'))
   assert.ok(!mentionsChair('@Claude','Claude'))
   assert.ok(mentionsChair('@Chair','Claude'))
 })
 
 test('highlight spans preserve punctuation, casing, email addresses and qualified names',()=>{
-  const text = 'Hi @ATLAS, ask @Claude and @DeepSeek (OpenCode). me@atlas.com @unknown'
+  const text = 'Hi @ATLAS, ask @Claude and @DeepSeek (OpenCode). me@atlas.example.org @unknown'
   assert.deepEqual(mentions(text,'Atlas').map(m=>[m.id,text.slice(m.start,m.end)]),[
     ['chair','@ATLAS'],['claude','@Claude'],['opencode','@DeepSeek (OpenCode)']
   ])

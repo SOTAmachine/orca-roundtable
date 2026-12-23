@@ -5,7 +5,7 @@ import { configuredChair, local } from './chair.ts'
 import { restore, topicMessages, type Room } from './meeting.ts'
 import { planResult } from './brief.ts'
 import { libraryFrom, libraryKey } from './project.ts'
-import { destination, draftProblem, executionPlan, payload, type Delivery, type Receipt, type Review, type Target, type Version } from './execution.ts'
+import { destination, draftProblem, sendPlan, payload, type Delivery, type Receipt, type Review, type Target, type Version } from './execution.ts'
 
 const uuid=/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
 const changed='Meeting changed. Reopen Nexus and review the latest plan.'
@@ -13,7 +13,7 @@ const unavailable='Chat changed, closed or busy. Check Orca and refresh the list
 const expired='Review expired. Reopen the plan and choose a chat again.'
 const label=(value:unknown)=>typeof value==='string'?value.replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,' ').trim():''
 type Candidate={target:Target;pane:string;instance:string;updated:number}
-type Offer={ticket:string;expires:number;version:Version;key:string;choices:Candidate[]}
+type Offer={draft:string;signature:string;ticket:string;expires:number;version:Version;key:string;choices:Candidate[]}
 
 // Only the metadata below crosses the panel bridge. Never cache or log
 // agent previews, worktree prompts, transcripts, or raw command errors.
@@ -88,7 +88,7 @@ export function registerExecution(orca:OrcaWorkerApi,serialize:<T>(work:()=>Prom
     try{
       const room=await current(version)
       if(!room) return {draft,problem:changed}
-      const plan=executionPlan(room)
+      const plan=sendPlan(room)
       draft=plan.draft
       if(!draft && plan.problem) return plan
       const key=receiptKey(room)
@@ -104,7 +104,7 @@ export function registerExecution(orca:OrcaWorkerApi,serialize:<T>(work:()=>Prom
       signal.throwIfAborted()
       if(loading.get(panel.id)!==ticket) return {draft:'',problem:expired}
       for(const [id,offer] of offers) if(offer.expires<Date.now()) offers.delete(id)
-      offers.set(panel.id,{ticket,version,key,choices,expires:Date.now()+15*60000})
+      offers.set(panel.id,{draft,signature:createHash('sha256').update(JSON.stringify([room,draft])).digest('hex'),ticket,version,key,choices,expires:Date.now()+15*60000})
       return {...plan,ticket,targets:choices.map(c=>c.target)}
     }catch{return {draft,problem:'Could not verify local storage or list Orca project chats. Check Orca and the linked chair, then refresh.'}}
     finally{if(loading.get(panel.id)===ticket) loading.delete(panel.id)}
@@ -117,6 +117,10 @@ export function registerExecution(orca:OrcaWorkerApi,serialize:<T>(work:()=>Prom
     if(!chosen || chosen.target.busy || input.approved!==true) return {error:'Review the plan and choose an idle chat.'}
     const problem=draftProblem(input.draft)
     if(problem) return {error:problem}
+    // Changed text is accepted only as the host's own edit, approved after the
+    // change. It is sent marked as edited.
+    const edited=input.draft!==offer.draft
+    if(edited!==(input.edited===true)) return {error:'The text changed. Review it and approve it again.'}
     const {target}=chosen
     try{
       const room=await current(offer.version)
@@ -132,18 +136,20 @@ export function registerExecution(orca:OrcaWorkerApi,serialize:<T>(work:()=>Prom
     // Share the commit lock only through the final revision check, durable
     // reservation and CLI invocation. Never block saves waiting for a reply.
     const {key}=offer
-    const pending:Receipt={state:'pending',destination:destination(target),time:Date.now()}
+    const pending:Receipt={state:'pending',destination:destination(target),time:Date.now(),...(edited?{edited:true as const}:{})}
     try{
       const reserved=await serialize(async()=>{
         const room=await current(offer.version)
-        if(!room || key!==receiptKey(room) || executionPlan(room).problem) return {error:changed}
+        if(!room || key!==receiptKey(room)) return {error:changed}
+        const currentPlan=sendPlan(room)
+        if(currentPlan.problem || currentPlan.draft!==offer.draft || offer.signature!==createHash('sha256').update(JSON.stringify([room,offer.draft])).digest('hex')) return {error:changed}
         const receipt=await previous(key)
         if(receipt) return {receipt}
         signal.throwIfAborted()
         await orca.storage.set(key,pending)
         // A lost panel, transport error or restart after this point cannot
         // prove the message failed. Leave the reservation in place.
-        return {delivery:call(['agent','send',target.id,payload(input.draft)],signal).catch(()=>null)}
+        return {delivery:call(['agent','send',target.id,payload(input.draft,edited)],signal).catch(()=>null)}
       })
       if('error' in reserved && reserved.error) return {error:reserved.error}
       if('receipt' in reserved && reserved.receipt) return {receipt:reserved.receipt}

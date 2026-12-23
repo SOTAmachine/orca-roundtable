@@ -16,7 +16,7 @@ function example() {
 
 test('the mobile view includes notes, pins, chat and the current brief but omits connection settings',()=>{
   const view = mobileView(example())
-  assert.equal(view.status,'Decision reached')
+  assert.equal(view.status,'Done')
   assert.equal(view.notes,'Bring chairs')
   assert.ok(view.messages[1].pinned)
   assert.equal(view.decision?.name,'Atlas')
@@ -321,7 +321,7 @@ test('phone brief requires a usable chair or eligible chat fallback and labels e
   for(const mode of ['missing','linked','full','offline','chat']){
     const room=example()
     room.messages[3].earlierReview=true
-    room.messages[0].text='@Claude email me at test@Claude.org'
+    room.messages[0].text='@Claude email me at test@Claude.example.org'
     if(!['missing','linked'].includes(mode)) room.chairId=''
     if(mode==='full') room.people=['glm','cursor']
     const viewer=await openViewer(room,()=>{},undefined,{activity:'idle',chair:mode==='linked'?'Atlas':undefined,

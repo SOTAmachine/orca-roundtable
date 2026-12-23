@@ -23,7 +23,7 @@ test('search defaults on, passes follow-up context, and keeps private notes loca
     assert.equal(t.access, 'web')
     assert.match(t.prompt, /Node releases/)
     assert.match(t.prompt, /Look that up/)
-    assert.match(t.prompt, textAdvisor(t.agent) ? /Web search is off/ : /Public web search is enabled/)
+    assert.match(t.prompt, textAdvisor(t.agent) ? /Web search is ON for this turn: this seat has no tools/ : /Public web search is enabled/)
     assert.ok(!t.prompt.includes('local secret'))
   }
   assert.ok(room.messages.at(-1)?.searched)
@@ -36,7 +36,7 @@ test('search defaults on, passes follow-up context, and keeps private notes loca
   assert.equal(calls[0].access, 'chat')
   room.web = false
   await run()
-  assert.ok(calls.every(t => t.access === 'chat' && t.prompt.includes('Web search is off')))
+  assert.ok(calls.every(t => t.access === 'chat' && t.prompt.includes('Web search is OFF for this turn:')))
   assert.ok(!brief(room).includes('local secret'))
   assert.ok(!transcript(room.messages).includes('local secret'))
 })

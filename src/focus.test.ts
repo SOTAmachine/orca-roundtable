@@ -3,14 +3,14 @@ import { focusCommand, defaultFocus, focusLayout } from './focus.ts'
 import { discuss, makePrompt, restore } from './meeting.ts'
 import { ids, type Agent, type ChairRequest, type Turn } from './protocol.ts'
 
-test('all providers get separate objection, evidence and test blocks in focused challenges',()=>{
-  const peer={by:'codex' as const,text:'Choose Monday.'}
+test('all providers get one block for each answer and one for the gaps in focused reviews',()=>{
+  const peer={by:'codex' as const,phase:'opening' as const,text:'Choose Monday.'}
   for(const id of ids){
     for(const mode of ['all','off','chair',undefined] as const){
-      const prompt=makePrompt(id,[{by:'you',text:'When?'},peer],false,false,[id],'chat',undefined,false,{},'challenge',peer,mode)
+      const prompt=makePrompt(id,[{by:'you',text:'When?'},peer],false,false,[id],'chat',undefined,false,{},'challenge',undefined,mode)
       const on=mode===undefined || mode==='all'
-      assert.equal(prompt.includes('three short blocks separated by blank lines'),on)
-      assert.equal(prompt.includes('three conversational sentences'),!on)
+      assert.equal(prompt.includes('short blocks separated by blank lines, one for each answer and one for the gaps'),on)
+      assert.equal(prompt.includes('clear paragraphs'),!on)
     }
   }
 })

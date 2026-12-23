@@ -8,7 +8,7 @@ import type { Images } from './capture.ts'
 import { tmpdir, homedir } from 'node:os'
 import { delimiter, isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { freeDeepSeek, maxReply, modelDefaults, names, textAdvisor, tuningFor, type Access, type CliAgent as Agent, type Answer, type Tuning } from './protocol.ts'
+import { advisorsName, freeDeepSeek, capReply, modelDefaults, names, textAdvisor, tuningFor, type Access, type CliAgent as Agent, type Answer, type Tuning } from './protocol.ts'
 
 export type Command = { file: string; args: string[]; events?: boolean; accountHome?:string }
 const windows = process.platform === 'win32'
@@ -271,7 +271,8 @@ export function parseOutput(id: Agent, stdout: string, events = false): Answer {
       if (id === 'codex') {
         if(row?.type==='turn.completed') usage=meter(row.usage)
         if (row?.type !== 'item.completed') continue
-        if (row.item?.type === 'web_search') searched = true
+        if (row.item?.type === 'web_search' && !row.item.error &&
+            (row.item.status===undefined || row.item.status==='completed')) searched = true
         if (row.item?.type === 'agent_message' && typeof row.item.text === 'string') text = row.item.text.trim()
       } else {
         if (id === 'grok' && row?.type === 'tool_call' && row.subtype === 'completed') {
@@ -280,8 +281,9 @@ export function parseOutput(id: Agent, stdout: string, events = false): Answer {
         }
         if (id === 'claude' && Array.isArray(row?.message?.content)) {
           for (const item of row.message.content) {
-            if (item?.type === 'tool_use' && item.name === 'WebSearch' && item.id) searchCalls.add(item.id)
-            if (item?.type === 'tool_result' && !item.is_error && searchCalls.has(item.tool_use_id)) searched = true
+            // A page read is web use as much as a search is. Both are tool events, never the advisor's own words.
+            if (item?.type === 'tool_use' && (item.name === 'WebSearch' || item.name === 'WebFetch') && item.id) searchCalls.add(item.id)
+            if (item?.type === 'tool_result' && !row.is_error && !item.is_error && searchCalls.has(item.tool_use_id)) searched = true
           }
         }
         if (row?.type === 'result') {
@@ -295,9 +297,8 @@ export function parseOutput(id: Agent, stdout: string, events = false): Answer {
       }
     }
   }
-  if (!text) return { error: names[id] + ' returned no answer. Check its CLI sign-in and try again.',...usage }
-  if (text.length > maxReply) text = text.slice(0, maxReply - 15) + '… [shortened]'
-  return {text,...usage,...(searched?{searched:true}:{})}
+  if (!text) return { error: names[id] + ' returned no answer. Check its CLI sign-in and try again.',...usage,...(searched?{searched:true}:{}) }
+  return {text:capReply(text),...usage,...(searched?{searched:true}:{})}
 }
 
 export async function execute(id: Agent, command: Command, prompt: string, signal: AbortSignal,
@@ -312,7 +313,7 @@ export async function execute(id: Agent, command: Command, prompt: string, signa
       try {
         args = await advisorArgs(command.file,cwd,signal)
       } catch {
-        return {error:signal.aborted ? 'Stopped.' : 'Could not verify text-only permissions for DeepSeek Free. Check OpenCode 2 in People.'}
+        return {error:signal.aborted ? 'Stopped.' : 'Could not verify text-only permissions for DeepSeek Free. Check OpenCode 2 in '+advisorsName+'.'}
       }
       if (signal.aborted) return {error:'Stopped.'}
     } else if (id === 'antigravity') {
@@ -397,9 +398,9 @@ export async function execute(id: Agent, command: Command, prompt: string, signa
         if (completed || code === 0) return resolve(parseOutput(id, stdout, command.events))
         // Provider diagnostics can contain private input. Only surface a category.
         const diagnostic = stderr + stdout
-        const hint = /model.{0,60}(not found|not available|unavailable|unsupported|not supported|does not exist)|invalid.model/i.test(diagnostic) ? 'Select this advisor in People to check the model ID or use the provider default.'
+        const hint = /model.{0,60}(not found|not available|unavailable|unsupported|not supported|does not exist)|invalid.model/i.test(diagnostic) ? 'Select this advisor in '+advisorsName+' to check the model ID or use the provider default.'
           : /quota|rate.limit|usage limit|429/i.test(diagnostic) ? 'Usage limit reached. Try later.'
-          : /sign.in|login|log in|authenticat|unauthorized|401/i.test(diagnostic) ? 'Sign in through its CLI first.'
+          : /sign.in|login|log in|authenticat|unauthorized|401/i.test(diagnostic) ? 'Sign in to '+names[id]+' again, then retry.'
           : /unknown option|unexpected argument|unknown argument/i.test(diagnostic) ? 'This CLI version does not support the requested options.'
           : 'Check the CLI in a terminal and try again.'
         // A failed terminal result may still report usage. Never expose its text.

@@ -1,9 +1,10 @@
+import {scenario,examples} from '../qa/passages.ts'
 import { assert, test } from 'orca/testing'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { randomUUID } from 'node:crypto'
 import { registerMeetingStore } from './meetingStore.ts'
 import { pendingQuestion } from './outcomes.ts'
-import { draftProblem, executionPlan, payload } from './execution.ts'
+import { sendPlan, draftProblem, executionPlan, payload } from './execution.ts'
 import { restore } from './meeting.ts'
 import type { Message } from './protocol.ts'
 
@@ -17,7 +18,7 @@ function meeting(){
     {by:'you',text:'Only in May'},decision]},[])
 }
 
-test('waiting needs a current chair ask, not an optional issue, stale turn or manual label',()=>{
+test('waiting needs a current chair ask, not an optional issue, stale turn or saved label',()=>{
   const waiting=(...messages:Message[])=>pendingQuestion({state:'waiting',messages})
   assert.equal(waiting(chair),question)
   assert.equal(waiting({...chair,outcome:undefined}),question)
@@ -28,7 +29,9 @@ test('waiting needs a current chair ask, not an optional issue, stale turn or ma
     {by:'you' as const,text:'Monday'},{by:'you' as const,text:'/topic Change plans',newTopic:true}]){
     assert.equal(waiting(chair,message),'')
   }
-  assert.equal(pendingQuestion({messages:[chair],state:'open'}),'')
+  // A label saved by an older version cannot hide a real question. Archiving closes it.
+  for(const state of ['open','research','decided','ready'] as const) assert.equal(pendingQuestion({messages:[chair],state}),question,state)
+  assert.equal(pendingQuestion({messages:[chair],state:'archived'}),'')
 })
 
 test('execution uses the current brief only, flags unresolved issues and blocks missing or stale plans',()=>{
@@ -36,7 +39,13 @@ test('execution uses the current brief only, flags unresolved issues and blocks 
   const {draft}=executionPlan(room)
   assert.ok(draft.includes('Find a date') && draft.includes('Only in May') && draft.includes('Check the calendar'))
   assert.ok(!/PRIVATE|Previous topic|Hidden pin|Full transcript marker/.test(draft))
-  for(const state of ['waiting','research','archived'] as const) assert.ok(executionPlan({...room,state}).problem)
+  assert.ok(executionPlan({...room,state:'archived'}).problem)
+  // A saved label neither creates a hold nor clears a real one.
+  for(const state of ['open','waiting','research','decided','ready'] as const){
+    assert.deepEqual(sendPlan({...room,state}),sendPlan(room),state)
+    assert.deepEqual(executionPlan({...room,state}),executionPlan(room),state)
+    assert.ok(sendPlan({...room,state,messages:[...room.messages,chair]}).problem,state)
+  }
   for(const message of [chair,{...chair,outcome:'research' as const},{...decision,earlierReview:true},
     {by:'you' as const,text:'Updated constraint'},{by:'you' as const,text:'/topic New',newTopic:true}]){
     assert.ok(executionPlan({...room,state:'ready',messages:[...room.messages,message]}).problem)
@@ -159,5 +168,50 @@ test('unknown delivery or mismatched receipt stays locked without automatic retr
     f.restart()
     assert.equal((await f.review()).receipt.state,'pending')
     assert.equal(f.sent.length,1)
+  }
+})
+
+test('checked delivery reaches the final validator once for each discussion format',async()=>{
+  const {room}=await scenario(examples[0])
+  for(const mode of ['adaptive','fixed','chat']){
+    const f=fixture()
+    const copy=structuredClone(room)
+    if(mode!=='adaptive'){
+      delete copy.review
+      delete copy.adaptive
+      copy.format=mode==='chat'?'chat':'debate'
+      copy.length='fixed'
+      copy.pageReview=copy.factCheck
+      delete copy.factCheck
+    }
+    Object.assign(f.room,copy,{state:'open'})
+    const offer=await f.review()
+    assert.ok(offer.ticket,mode+' '+offer.problem)
+    assert.equal(draftProblem(offer.draft),'')
+    assert.equal(offer.sources.length,2)
+    assert.ok(offer.warning.includes('may be wrong'))
+    assert.equal((await f.confirm(offer)).receipt.state,'sent')
+    assert.ok((await f.confirm(offer)).error)
+    assert.deepEqual(f.sent,[['agent','send',f.id,payload(offer.draft)]])
+  }
+})
+test('approval binds text, evidence, topic and the last reviewed contribution',async()=>{
+  const {room}=await scenario(examples[0])
+  for(const change of ['text','same revision','earlier','follow-up','summary','conflict','failed','missing']){
+    const f=fixture()
+    Object.assign(f.room,structuredClone(room),{state:'open'})
+    const offer=await f.review()
+    assert.ok(offer.ticket)
+    const pages=f.room.factCheck!.pages!
+    if(change==='text')offer.draft+=' Extra unverified claim.'
+    if(change==='same revision')pages.rows[0].before='Changed context'
+    if(change==='earlier')f.room.messages[0].text='Another topic'
+    if(change==='follow-up')f.room.messages.push({by:'claude',text:'Extra storage costs $8.'})
+    if(change==='summary')f.room.messages.push({...decision,text:'Recommendation — Storage costs $8.'})
+    if(change==='conflict')pages.rows[0].verdict='contradicts'
+    if(change==='failed')pages.stop='review'
+    if(change==='missing')pages.rows.pop()
+    assert.ok((await f.confirm(offer)).error,change)
+    assert.equal(f.sent.length,0)
   }
 })

@@ -14,7 +14,7 @@ body {
   margin:0; height:calc(100vh / var(--scale)); height:calc(100dvh / var(--scale)); width:auto; overflow:hidden;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   display:flex; flex-direction:column;
-  font:15px/1.55 'Segoe UI',system-ui,sans-serif; overflow-wrap:anywhere;
+  font:15px/1.55 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif; overflow-wrap:anywhere;
 }
 p,h1,h2,h3 { margin:0 }
 svg { width:17px; height:17px; stroke:currentColor; stroke-width:1.8; fill:none; stroke-linecap:round; stroke-linejoin:round; flex:none }
@@ -22,26 +22,29 @@ button,textarea,select,input { font:inherit; color:inherit; background:none; min
 button { cursor:pointer; font-size:14px; font-weight:550; min-height:44px; padding:0 10px }
 button:disabled { opacity:.5; cursor:default }
 button:enabled:hover { background:var(--card) }
-small,time,.hint,#status { color:var(--sub); font-size:12px; font-weight:450 }
-header { padding:10px var(--pad) 0; flex:none }
-.brand,.by,nav,#status,#actions,.bar,.controls,#startBar { display:flex; align-items:center; gap:8px }
-.brand { font-size:17px }
-.brand svg { width:25px; height:25px }
-#live { margin-left:auto; color:var(--green); font-size:12px; letter-spacing:0; font-weight:500 }
-#size { color:var(--sub); font-size:15px; min-height:34px; padding:4px 7px; border:1px solid var(--line) }
+small,time,.hint { color:var(--sub); font-size:12px; font-weight:450 }
+header { padding:8px var(--pad) 0; flex:none }
+.mast,.brand,.by,nav,nav button,#bar,#status,#actions,.bar,.controls,#startBar { display:flex; align-items:center; gap:8px }
+.brand { font-size:18px; flex:none }
+.brand svg { width:26px; height:26px }
+.outcome { font-size:12px }
+.outcome:empty { display:none }
+#live { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; text-align:right; white-space:nowrap; color:var(--sub); font-size:12px }
+#size { flex:none; color:var(--sub); font-size:15px; min-width:44px; margin-right:-8px }
 #displaySize .sizes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px }
 #displaySize .sizes button { border:1px solid var(--line); padding:3px }
 #displaySize .sizes button[aria-pressed=true] { background:var(--wash); border-color:var(--accent); color:var(--accent) }
-h1 { font-size:16px; font-weight:600; letter-spacing:-.25px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin:6px 0 0 }
-nav { gap:clamp(8px,4vw,26px) }
-nav button { border-radius:0; padding-inline:2px; min-width:42px; color:var(--sub); border-bottom:2px solid transparent }
-nav button[aria-pressed=true] { color:var(--accent); border-color:var(--accent) }
-#leave { margin-left:auto }
-#status { min-width:0; min-height:28px }
-#outcome { font-weight:550 }
-#actions { gap:6px; margin-left:auto }
-#actions button { color:var(--accent); font-size:13px; padding-inline:9px; border:1px solid var(--line); min-height:36px; margin-block:4px }
-#actions #finish { color:var(--sub) }
+h1 { font-size:17px; font-weight:600; letter-spacing:-.25px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+h1.quiet { font-size:12px; font-weight:450; letter-spacing:0; color:var(--sub) }
+#bar { flex-wrap:wrap; justify-content:space-between; gap:0 12px }
+nav { gap:clamp(12px,4vw,28px) }
+nav button { min-width:44px; padding:0; justify-content:center }
+nav svg { width:15px; height:15px }
+/* Pause, End and Leave are quiet words. The answer below is what the page is for. */
+#status,#actions { gap:0 }
+#status { margin:0 -8px 0 auto }
+#status button { min-width:44px; padding:0 8px; color:var(--sub); font-size:13px; font-weight:500 }
+#status #toggleRun { color:var(--ink) }
 #connection,#controlError { color:var(--warm); padding:6px var(--pad); font-size:13px }
 #connection button { color:var(--accent) }
 main { display:flex; flex:1; min-height:0 }
@@ -50,36 +53,40 @@ main { display:flex; flex:1; min-height:0 }
 #chat,aside,#setup,#returnBar { overflow:auto; overscroll-behavior:contain; overflow-anchor:none; scrollbar-width:thin; scrollbar-color:var(--line) transparent }
 #chat,aside { padding:0 var(--pad) 16px; height:100% }
 aside { flex:1; min-width:0 }
-#discussion:not([hidden]) + aside { border-left:1px solid var(--line); background:var(--surface) }
+#discussion:not([hidden]) + aside { border-left:1px solid var(--line) }
 #discussion:has(+ aside:not([hidden])) { flex:0 0 56% }
-#latest { color:var(--accent); background:var(--bar); border-top:1px solid var(--line); min-height:36px; border-radius:0; flex:none }
-.source { color:var(--accent); padding:3px 0; font-size:13px; min-height:36px; text-align:left }
-.by .source { min-height:28px; color:var(--sub); font-size:12px; font-weight:450 }
+#latest { color:var(--accent); font-size:13px; font-weight:600; align-self:center; flex:none }
+.source { color:var(--accent); padding:3px 0; font-size:13px; text-align:left }
+.by .source { color:var(--sub); font-size:12px; font-weight:450 }
+/* Names and reply references keep their small line. The area that takes a tap is taller. */
+.by button { position:relative; min-height:28px }
+.by button::before { content:''; position:absolute; inset:-8px -7px }
 .source:hover,.author:hover { text-decoration:underline; text-underline-offset:3px }
-.by .author { padding:0; font-weight:650; min-height:29px }
+.by .author { padding:0; font-weight:600 }
 .source,.author { overflow-wrap:anywhere }
 #chat article.highlighted { outline:2px solid var(--accent); outline-offset:4px; border-radius:var(--radius) }
 #receipt { color:var(--green); font-weight:600 }
 #receipt:not(:empty)::after { content:' · ' }
-#leave.confirm { color:var(--warm) }
-article { position:relative; margin:20px 0 }
-article p { line-height:1.6; white-space:pre-wrap }
-article.advisor { padding-left:43px }
-.by { font-size:14px; font-weight:650; flex-wrap:wrap; gap:2px 8px; margin-bottom:4px; min-height:24px }
+#status #leave.confirm { color:var(--warm) }
+/* Replies are flowing text under a small name. Only the host's own message sits in a bubble. */
+article { position:relative; margin:28px 0 }
+article p { font-size:16px; line-height:1.6; white-space:pre-wrap }
+.by { font-size:14px; font-weight:600; flex-wrap:wrap; gap:2px 8px; margin-bottom:5px; min-height:26px; color:var(--bright) }
 time { font-size:11px; margin-left:auto; font-variant-numeric:tabular-nums }
-.by .icon { position:absolute; left:0; top:0; width:33px; height:33px; padding:7px; background:color-mix(in srgb,currentColor 11%,var(--bg)); border-radius:var(--radius) }
+.by .icon { width:17px; height:17px; color:var(--sub) }
 .codex,.copilot,.searched { color:var(--green) }
+.searched.claimed { color:var(--warm) }
 .claude,.unavailable { color:var(--warm) }
 .gemini,.antigravity,.kimi,.deepseek { color:#6d91f7 }
 .minimax { color:#ef5475 }
-.host { max-width:86%; width:fit-content; margin-left:auto; padding:10px 14px }
+.host { max-width:86%; width:fit-content; margin-left:auto; padding:10px 16px }
 .host .by { display:none }
-.host .by:has(.pinned,.source) { display:flex }
-.chair,.decision { padding:14px }
-article.chair { padding-left:55px }
+.host .by:has(.pinned,.source,.noteBadge) { display:flex }
+.host.note { border:1px dashed var(--edge) }
+.decision { padding:14px }
 .chair .by,.decision .by { color:var(--accent) }
-.chair .by .icon { left:12px; top:13px; color:var(--on); background:var(--accent) }
-.by .badge { color:var(--accent); font-size:11px }
+.chair .by .icon { color:var(--accent) }
+.by .badge { color:var(--sub); font-size:12px; font-weight:450 }
 .decision section + section { margin-top:12px; padding-top:10px; border-top:1px solid var(--line) }
 .decision h3 { margin:0 0 4px; font-weight:600 }
 .decision .by { margin-bottom:10px }
@@ -87,7 +94,7 @@ article.chair { padding-left:55px }
 .decision .missing p { font-size:13px; color:var(--sub) }
 .decision .source { display:inline-block; margin-top:12px }
 article.topic::before { content:'New topic';display:block;color:var(--sub);border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:8px;font-size:12px }
-#refreshOptions, .planControl {color:var(--accent);border:1px solid var(--line);margin:4px}
+#refreshOptions,.planControl { color:var(--accent); border:1px solid var(--line); margin:4px 4px 4px 0 }
 mark { color:var(--accent); background:var(--wash); padding:0 2px; font-weight:600; border-radius:4px }
 h2 { margin:18px 0 7px; font-size:15px; letter-spacing:-.25px }
 h3 { margin:14px 0 3px; font-size:13px; color:var(--accent) }
@@ -95,23 +102,34 @@ h3 { margin:14px 0 3px; font-size:13px; color:var(--accent) }
 .notes { padding:12px; border:1px solid var(--line); background:var(--bg); border-radius:var(--radius) }
 aside>small { display:block; margin-top:14px }
 .hint { margin-top:16px; font-size:14px }
-#composer { position:relative; margin:6px var(--pad) 12px; padding:10px 12px 8px }
-#draft { display:block; width:100%; padding:0; resize:none; outline:none; height:46px; max-height:20dvh; font:16px/1.4 'Segoe UI',system-ui,sans-serif }
-#draft::placeholder { color:var(--sub); font-size:14px }
+#composer { position:relative; margin:6px var(--pad) 12px; padding:13px 14px 8px }
+#composer .controls { flex-wrap:wrap; gap:0 7px; color:var(--sub) }
+#composer .controls small { order:3; flex-basis:100% }
+.typeHint { font-size:12px; line-height:1.4; color:var(--sub) }
+.chip { display:inline-flex; align-items:center; gap:6px; flex:none; min-height:32px; padding:0 11px; font-size:12.5px; white-space:nowrap }
+.chip svg { width:15px; height:15px }
+#writingNow { padding:0 var(--pad) 8px }
+#history[hidden] + #writingNow { display:none }
+#draft { display:block; width:100%; padding:0; resize:none; outline:none; height:46px; max-height:20dvh; font-size:16px; line-height:1.5 }
 #feedback { line-height:1.25 }
-#mention { font-size:18px; color:var(--accent); padding:0 6px; flex:none; min-width:38px }
-#send { display:grid; place-items:center; flex:none; margin-left:auto; width:40px; min-height:40px; border-radius:var(--corner) }
-#send svg { width:21px; height:21px }
+#webRow { margin:4px 0 0; font-size:12px; color:var(--sub) }
+#webBack { font-size:12px; padding:2px 8px }
+/* The pill is as low as the one beside it. The button around it is a full tap target. */
+#mention { position:relative; min-width:44px; font-size:15px }
+#mention:enabled:hover { background:none }
+#mention::before { content:''; position:absolute; inset:6px 0; border:1px solid var(--line); border-radius:999px }
+#send { display:grid; place-items:center; flex:none; margin-left:auto; padding:0; width:44px }
+#send svg { width:20px; height:20px; stroke-width:2.2 }
 #mentions { position:absolute; left:0; bottom:calc(100% + 6px); display:grid; min-width:min(230px,100%); max-width:100%; max-height:34dvh; overflow:auto; padding:4px; border-radius:var(--radius); background:var(--surface); border:1px solid var(--line); box-shadow:0 6px 24px #0002 }
 #mentions button { text-align:left; color:var(--accent) }
 #mentions button[aria-selected=true] { background:var(--wash) }
-body.setting main,body.setting nav,body.setting #status,body:not(.setting) #startBar,body:not(.setting) #returnBar { display:none }
-body.setting header { padding-block:14px; background-image:linear-gradient(108deg,var(--wash),var(--bar) 75%) }
-body.setting h1 { font-size:21px; letter-spacing:-.6px; margin-top:8px }
+body.setting main,body.setting #bar,body:not(.setting) #startBar,body:not(.setting) #returnBar { display:none }
+body.setting header { padding-bottom:10px }
+body.setting h1 { font-size:19px; letter-spacing:-.55px }
 #setup { flex:1; min-height:0; padding:18px var(--pad) 24px; width:100%; display:grid; gap:16px; grid-template-columns:minmax(0,1fr); align-content:start }
 #setup label,#setup legend { font-size:14px; font-weight:600 }
 #setup small { display:block; margin-top:6px }
-#setup fieldset { margin:0; padding:0; border:0; min-width:0 }
+#setup fieldset,#setup legend { margin:0; padding:0; border:0; min-width:0 }
 #setup textarea,#setup select,.seat,#modelSearch { border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); padding:10px; width:100% }
 #setup textarea,#setup select,#modelSearch { display:block; margin-top:6px; font-size:16px; font-weight:400 }
 #setup textarea { resize:vertical; min-height:94px; line-height:1.45 }
@@ -141,6 +159,59 @@ dialog p { font-size:14px; color:var(--sub); margin:8px 0 }
 #models { max-height:48dvh; overflow:auto }
 #models button { display:block; width:100%; text-align:left; border-bottom:1px solid var(--line) }
 #models button[aria-pressed=true]::before { content:'✓  ' }
+/* Concise brief above the chat. It only restates what this tab already receives. */
+#brief { flex:none; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--line) transparent; padding:12px var(--pad) 4px; border-bottom:1px solid var(--line) }
+#brief:not(.full) { max-height:32cqh }
+#brief.full { flex:1 1 0; padding-bottom:0; border-bottom:0 }
+#history[hidden] { display:none }
+.briefHead { display:flex; align-items:baseline; gap:10px }
+.briefLabel { flex:none }
+#briefChip,.briefKind { font-size:11px; font-weight:650; padding:2px 7px; border-radius:5px; color:var(--accent); background:var(--wash) }
+#briefChip { flex:none; margin-left:auto }
+#briefChip:empty { display:none }
+#brief[data-kind=question] .briefKind { color:var(--warm); background:color-mix(in srgb,var(--warm) 13%,transparent) }
+#briefGoal { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; white-space:normal; font-size:15px; font-weight:450; line-height:1.4; letter-spacing:0; color:var(--ink) }
+#brief:not(.full) #briefGoal { -webkit-line-clamp:2 }
+.briefStatus { display:flex; gap:7px; align-items:baseline; margin-top:6px; font-size:13px; color:var(--sub) }
+.briefStatus::before { content:''; flex:none; width:6px; height:6px; border-radius:50%; background:var(--sub); transform:translateY(-1px) }
+.briefStatus.running::before { background:var(--green) }
+.briefBy { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; margin-bottom:4px; font-size:13px; color:var(--bright) }
+.briefBy svg { width:20px; height:20px; padding:3px; border-radius:var(--corner); color:var(--on); background:var(--accent) }
+.briefQuiet,.briefNote { font-size:12px; color:var(--sub) }
+.briefNote { margin-top:6px }
+.fullText { overflow-wrap:anywhere }
+.fullText+.fullText { margin-top:7px }
+.briefEvidence { margin-top:6px; font-size:13px; color:var(--sub) }
+.briefLink { margin:1px 0 0; font-size:12px; color:var(--sub); overflow-wrap:anywhere; user-select:text; -webkit-user-select:text }
+a.briefLink { font-size:inherit; color:var(--accent); text-underline-offset:2px }
+.briefText { font-weight:600; line-height:1.5; color:var(--bright) }
+.briefText,.briefPart p,.briefPart li { white-space:pre-wrap }
+.briefPart { margin-top:9px }
+.briefPart p,.briefPart li { font-size:14px; line-height:1.5 }
+.briefPart .warn { color:var(--warm); font-weight:600 }
+.briefPart .missing { color:var(--sub); font-size:13px }
+/* A quiet tint marks the next step. No border or colored heading competes with the answer. */
+.briefNext { padding:8px 10px; border-radius:var(--corner); background:color-mix(in srgb,var(--green) 6%,transparent) }
+.briefActions { display:flex; flex-wrap:wrap; gap:0 18px; margin-top:4px; position:sticky; bottom:0; z-index:1; background:var(--bg) }
+#brief:not(.full) .briefActions { bottom:-4px }
+#brief.full .briefActions { margin-top:12px; border-top:1px solid var(--line) }
+#brief.full .briefStatusMore + .briefActions { margin-top:0 }
+#brief.full .briefFull { padding-bottom:14px }
+.briefMore,#briefTalk { display:inline-flex; align-items:center; gap:4px; padding:0; color:var(--accent); font-size:13px }
+#briefTalk { font-weight:600 }
+.briefFull { border-top:1px solid var(--line) }
+:is(.briefFull,.briefStatusMore) h3 { margin-top:12px }
+.briefCheck.warn { color:var(--warm) }
+.briefStatusMore { margin-top:14px; border-top:1px solid var(--line); font-size:13px; color:var(--sub) }
+.briefStatusLine { overflow-wrap:anywhere }
+.briefFoot { padding:12px 0; overflow-wrap:anywhere; list-style:none; cursor:pointer }
+.briefFoot::-webkit-details-marker { display:none }
+.briefOpenAll { margin-top:12px }
+.briefStatusLine.warn { color:var(--warm) }
+.briefFlag { margin:0 0 3px; font-size:12px; font-weight:600; color:var(--warm) }
+.briefChange { margin-top:5px; font-size:13px; line-height:1.5; color:var(--sub) }
+.briefChange strong { color:var(--bright); font-weight:600 }
+.briefClaims { margin-top:12px }
 @container (min-width:620px) {
   #setup { grid-template-columns:minmax(0,1fr) minmax(0,1.08fr); gap:20px clamp(20px,4vw,46px) }
   #setup fieldset { grid-column:2; grid-row:1/3; border-left:1px solid var(--line); padding-left:var(--pad) }
@@ -153,39 +224,52 @@ dialog p { font-size:14px; color:var(--sub); margin:8px 0 }
   #startMeeting { width:100% }
   #usage { text-align:center; width:100% }
 }
-@container (min-width:540px) {
-  body:not(.setting) header { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:14px }
-  .brand,h1 { grid-column:1/-1 }
-  #status { grid-column:1 }
-  nav { grid-column:2; gap:12px }
-  #actions { margin-left:6px }
+@container (max-width:370px) {
+  .modes { grid-template-columns:1fr }
+  .brand { font-size:15px; gap:5px }
+  .brand svg { width:20px; height:20px }
+  #bar { column-gap:4px }
+  nav { gap:8px }
+  nav svg { display:none }
+  #status { margin-right:-4px }
+  #status button { padding-inline:4px }
 }
-@container (max-width:370px){ .modes { grid-template-columns:1fr } nav { gap:10px } }
 @container (max-height:460px) {
-  header,body.setting header { padding-block:4px }
-  .brand { font-size:14px }
-  body:not(.setting) h1 { display:none }
-  body.setting h1 { margin:0; font-size:16px }
+  header,body.setting header { padding-block:0 }
+  h1.quiet { display:none }
+  body.setting h1 { font-size:16px }
   #startBar { padding-block:5px; gap:4px }
-  #composer { margin-block:2px 5px; padding:6px 8px }
-  #draft { height:26px; max-height:14dvh }
-  #actions button,nav button,#mention { min-height:34px }
-  #send { min-height:34px; width:34px }
-  #actions button { padding-inline:5px }
+  #composer { margin-block:2px 5px; padding:2px 10px 4px }
+  #draft { height:44px; padding-block:10px; max-height:14dvh; min-height:44px }
+  #briefGoal,#brief:not(.full) #briefGoal { -webkit-line-clamp:1 }
+  #brief.full .briefActions { position:static }
+  #brief:not(.full) { max-height:20cqh; padding-top:4px }
   #feedback { font-size:11px }
+  /* The smallest screens keep the room for the answer. */
+  .typeHint { display:none }
   #setup { padding-block:10px }
+}
+/* A phone on its side: one header row, and the message box keeps its hint beside the buttons. */
+@container (min-width:640px) and (max-height:460px) {
+  body:not(.setting) header { display:flex; align-items:center; gap:9px }
+  body:not(.setting) .mast { display:contents }
+  #bar { flex-wrap:nowrap; margin-left:10px }
+  nav { gap:12px }
+  nav svg { display:none }
+  #live,#size { order:2 }
+  #composer .controls small { order:0; flex:1 1 0 }
+  .typeHint { display:block }
 }
 @container (min-width:620px) and (max-height:600px) {
   body.setting header { display:flex; align-items:center; gap:16px; padding-block:7px }
-  body.setting .brand { display:contents }
-  body.setting .brand svg { margin-right:-8px }
-  body.setting h1 { margin:0; font-size:16px; border-left:1px solid var(--line); padding-left:16px }
+  body.setting .mast { display:contents }
+  body.setting h1 { font-size:16px; border-left:1px solid var(--line); padding-left:16px }
   #live,#size { order:2 }
   #setup { padding-block:10px; gap:10px 20px }
   #setup textarea { min-height:76px; height:80px }
   #setup small { line-height:1.35; margin-top:4px }
   #seats { gap:5px }
-  #seats label,.seat button { min-height:41px }
+  #seats label { min-height:44px }
   #formatInfo { margin-bottom:6px }
   #chair { margin-top:5px }
   #startBar { padding-block:6px }
@@ -193,14 +277,14 @@ dialog p { font-size:14px; color:var(--sub); margin:8px 0 }
 </style>
 </head>
 <body>
-<svg class="defs" aria-hidden="true">__SYMBOLS__</svg>
+<svg class="defs" aria-hidden="true">__SYMBOLS__<symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol></svg>
 <header>
-  <div class="brand"><svg aria-hidden="true"><use href="#roundtable"/></svg>Nexus<span id="live" role="status">Connecting…</span><button id="size" aria-label="Display size" aria-haspopup="dialog">Aa</button></div>
+  <div class="mast"><div class="brand"><svg aria-hidden="true"><use href="#roundtable"/></svg>Nexus</div><span class="outcome" id="outcome" role="status" aria-label="Meeting status"></span><span id="live" role="status">Connecting…</span><button id="size" aria-label="Display size" aria-haspopup="dialog">Aa</button></div>
   <h1 id="title">Meeting</h1>
-  <div id="status"><span id="outcome" role="status"></span>
-    <div id="actions" hidden><button id="toggleRun">Pause</button><button id="finish" aria-label="End meeting">End</button></div>
+  <div id="bar">
+    <nav aria-label="Meeting"><button id="chatTab" aria-pressed="true"><svg aria-hidden="true"><use href="#chatIcon"/></svg>Chat</button><button aria-pressed="false"><svg aria-hidden="true"><use href="#notesIcon"/></svg>Notes</button><button aria-pressed="false"><svg aria-hidden="true"><use href="#planIcon"/></svg>Plan</button></nav>
+    <div id="status"><div id="actions" hidden><button id="toggleRun">Pause</button><button id="finish" aria-label="End meeting">End</button></div><button id="leave" hidden>Leave</button></div>
   </div>
-  <nav aria-label="Meeting"><button id="chatTab" aria-pressed="true">Chat</button><button aria-pressed="false">Notes</button><button aria-pressed="false">Plan</button><button id="leave" hidden>Leave</button></nav>
 </header>
 <div id="connection" role="status" hidden><span id="connectionHint"></span><button id="retry" hidden>Reconnect</button></div>
 <p id="controlError" role="alert" hidden></p>
@@ -230,12 +314,13 @@ dialog p { font-size:14px; color:var(--sub); margin:8px 0 }
   <div class="question">
   <label for="opening">What should the board discuss?</label>
   <textarea id="opening" rows="3" maxlength="2000" autocomplete="off" placeholder="Ask a question or describe a decision…"></textarea>
+  <small>No keyboard? Tap the keyboard icon in Orca’s bottom bar.</small>
   <div id="chair"></div>
   </div>
   <fieldset><legend>Invite advisors</legend><button id="refreshOptions">Refresh advisors and chair</button><small>Choose at least two. Tap the model beside a name to change it.</small><div id="seats"></div></fieldset>
   <div class="settings">
   <div class="modes">
-    <label>Format<select id="format"><option value="debate">Debate</option><option value="chat">Open chat</option></select></label>
+    <label>Format<select id="format"><option value="adaptive">Adaptive debate</option><option value="debate">Debate</option><option value="chat">Open chat</option></select></label>
     <label>Tools<select id="tools"><option value="chat">Chat only</option><option value="web">Web search</option></select></label>
   </div>
   <small id="formatInfo"></small>
@@ -252,29 +337,38 @@ dialog p { font-size:14px; color:var(--sub); margin:8px 0 }
 </div>
 <main>
   <section id="discussion" aria-label="Discussion">
+    <section id="brief" aria-label="Meeting brief" hidden>
+      <div class="briefHead"><span class="briefLabel">Goal</span><h1 id="briefGoal"></h1><span id="briefChip"></span></div>
+      <div id="briefBody"></div>
+    </section>
     <div id="history">
-      <div id="chat" tabindex="0"></div>
+      <div id="chat"></div>
     </div>
+    <p id="writingNow" aria-hidden="true" hidden><svg><use href="#roundtable"/></svg>Writing…</p>
     <button id="latest" hidden>Latest ↓</button>
     <div id="composer" hidden>
       <div id="mentions" role="listbox" aria-label="Mention a participant" hidden></div>
       <textarea id="draft" aria-label="Message" aria-autocomplete="list" aria-controls="mentions" rows="1" maxlength="2000" autocomplete="off" placeholder="Message the room or @mention someone…"></textarea>
       <div class="controls">
-        <button id="mention" aria-label="Mention a participant" aria-expanded="false" aria-controls="mentions">@</button>
+        <button id="mention" class="target" aria-label="Mention a participant" aria-expanded="false" aria-controls="mentions">@</button>
+        <span id="webChip" class="chip" aria-hidden="true"><svg><use href="#globe"/></svg><span id="webState"></span></span>
         <small role="status"><span id="receipt"></span><span id="feedback"></span></small>
         <button id="send" aria-label="Send" disabled><svg aria-hidden="true"><use href="#arrow"/></svg></button>
       </div>
+      <p class="typeHint">No keyboard? Tap the keyboard icon in Orca’s bottom bar.</p>
+      <p id="webRow" hidden><span id="webLine" role="status"></span> <button type="button" id="webBack" class="planControl" hidden>Turn web search back on</button></p>
     </div>
   </section>
-  <aside aria-label="Meeting details" tabindex="0" hidden></aside>
+  <aside aria-label="Meeting details" hidden></aside>
 </main>
 <script nonce="__NONCE__">
+__REVEAL_JS__
+__BLOCKS_JS__
 const byId=id=>document.getElementById(id)
 const chat=byId('chat')
 const details=document.querySelector('aside')
 let split=false, displaySize='auto'
-let chatOnly=false
-const tabs=[...document.querySelectorAll('nav button:not(#leave)')]
+const tabs=[...document.querySelectorAll('nav button')]
 let data, tab=0, companion=2, ended=false
 const positions=[null,null,null]
 const draft=byId('draft'), send=byId('send'), menu=byId('mentions'), mention=byId('mention')
@@ -291,6 +385,11 @@ const issues={
   uncertain:'No confirmation. Check the chat first. Edit the draft to send a new message.',
   unclaimed:'Desktop didn’t receive this message. Tap Send to retry.',
   busy:'The board is still working. Wait for the current discussion to finish.',
+  meeting:'Not sent. It would end the running meeting. A new topic or an @mention during a meeting needs the desktop.',
+  full:'Note not added. The meeting is almost full. It keeps running.',
+  long:'Note not added. It is longer than 1,200 characters. Shorten it and send it again.',
+  notes:'Note not added. This meeting’s notes are full. The meeting keeps running with the notes it has.',
+  ended:'Note not added. That meeting finished or changed before your note arrived. Nothing was sent. Tap Send to send it as a new message.',
   capacity:'There isn’t room for everyone you mentioned. Choose fewer names or start a new meeting.',
   draft:'There’s an unsent draft or open dialog on desktop. Finish it before replacing this meeting.',
   advisors:'Check the invited advisors and @mentions. At least two advisors must be available.',
@@ -307,15 +406,24 @@ async function failure(response){
   const code=await response.text()
   return Object.hasOwn(issues,code)?issues[code]:issues.unavailable
 }
+// The page's own heading. In a meeting it is quiet, and the brief hides it when the goal says the same.
+function heading(text,quiet=false){
+  const title=byId('title')
+  title.textContent=text
+  title.className=quiet?'quiet':''
+  title.hidden=false
+}
 function controlError(text=''){
   byId('controlError').textContent=text
   byId('controlError').hidden=!text
 }
 function meetingControls(){
-  const state=data?.activity
+  // A read-only page knows what the meeting is doing and has no controls.
+  const state=data?.editor?.stamp && data.activity
   const blocked=!online || sending || state==='full'
   byId('actions').hidden=!state || state==='archived' || !!data?.setup
-  runButton.textContent=state==='paused'?'Resume':state==='running'?'Pause':state==='checkChair'?'Check reply':state==='retryChair'?'Retry chair':data?.editor?.resume || 'Continue'
+  runButton.textContent=state==='paused'?'Resume':state==='running'?'Pause':state==='checkChair'?'Check reply':state==='retryChair'?'Retry chair':data?.editor?.resume || ''
+  runButton.hidden=!runButton.textContent
   runButton.disabled=blocked || (state==='idle' && ((!data?.editor?.resume && !!data?.editor?.blocked) || data?.editor?.incomplete))
   finish.disabled=blocked
   leave.disabled=!online || sending
@@ -328,7 +436,8 @@ async function control(action){
   meetingControls()
   editor()
   try{
-    const res=await post('/control',action)
+    // Every control says which topic and which web restriction it was pressed under. The desktop refuses a stale one.
+    const res=await post('/control',action+'#'+(data.editor?.stamp ?? ''))
     if(!res.ok) controlError(await failure(res))
   } catch {controlError('No confirmation. Check the meeting status before retrying.')}
   finally {sending=false;meetingControls();editor()}
@@ -385,12 +494,16 @@ const opening=byId('opening'), launch=byId('startMeeting'), leave=byId('leave')
 const selected=()=>Array.from(byId('seats').querySelectorAll('input:checked'),node=>node.value)
 function hint(error=''){
   const count=selected().length
-  byId('usage').textContent=count+' invited · '+(byId('format').value==='debate'?'Up to two replies per advisor':'Advisors may reply more than once')+' · Uses quota'
+  const adaptive=byId('format').value==='adaptive'
+  const budget=data?.setup?.budgets?.[count]
+  byId('usage').textContent=count+' invited · '+(adaptive && budget?'Up to '+(budget.requests+Number(byId('tools').value==='web'))+' requests · '+budget.minutes+' min limit':byId('format').value==='debate'?'Up to '+(count*2+1+(byId('tools').value==='web'?8:0))+' requests including the chair'+(byId('tools').value==='web'?', search and checks':''):'Advisors may reply more than once')+' · Uses quota'
   byId('rejoin').disabled=byId('forget').disabled=!online || sending
   byId('startHint').classList.toggle('error',!!error)
-  byId('startHint').textContent=error || (count<2?'Select two available advisors to begin.':'')
-  byId('formatInfo').textContent=byId('format').value==='debate'?'Advisors answer independently, then challenge each other.':'Advisors respond as soon as they have something to add.'
-  launch.disabled=!online || sending || modelBusy || count<2 || !opening.value.trim()
+  byId('startHint').textContent=error || ((data?.setup?.people.length ?? 2)<2?'Fewer than two advisors are ready for phone meetings. On your computer, open Nexus, choose New meeting and connect two. Then tap Refresh advisors and chair.':count<2?'Choose at least two advisors.':'')
+  byId('formatInfo').textContent=adaptive?'Advisors compare evidence, review each other’s answers without names and give final positions. Up to two rounds check key gaps automatically.':byId('format').value==='debate'?'Advisors answer independently, then review each other’s answers without names.':'Advisors respond as soon as they have something to add. A web brief can use up to 7 checking requests.'
+  if(byId('tools').value==='web') byId('formatInfo').textContent+=' Nexus can read up to six cited pages or seven release records. Checks stay within the displayed Adaptive limit.'
+  document.querySelector('#setup fieldset').disabled=!online
+  launch.disabled=!online || sending || modelBusy || count<2 || !opening.value.trim() || (adaptive && !budget)
 }
 let preparedOptions
 function setup(options){
@@ -403,7 +516,7 @@ function setup(options){
   byId('setup').hidden=byId('startBar').hidden=!!data.rejoin
   byId('returnBar').hidden=!data.rejoin
   byId('returnError').textContent=''
-  byId('title').textContent=data.rejoin?'Shared meeting':'New meeting'
+  heading(data.rejoin?'Shared meeting':'New meeting')
   if(data.rejoin) byId('returnInfo').textContent=(data.canReply?'Replies allowed':'Read only')+' · Shared until '+new Date(data.deadline).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
   byId('live').textContent='● Ready'
   byId('outcome').textContent=feedback=draft.value=''
@@ -413,13 +526,16 @@ function setup(options){
   resetLeave()
   draft.style.height=''
   byId('composer').hidden=leave.hidden=true
+  renderBrief()
+  briefTalk=undefined
+  byId('briefBody').replaceChildren()
+  byId('briefGoal').textContent=''
   chat.replaceChildren()
   details.replaceChildren()
   menu.replaceChildren()
   picking=false
   tab=0
   companion=2
-  chatOnly=false
   positions.fill(null)
   // A desktop invitation can arrive while the host is composing a new
   // question. Keep that separate form in this page until it is submitted.
@@ -459,6 +575,12 @@ function setup(options){
   hint()
 }
 byId('setup').oninput=()=>hint()
+// Orca's phone app clicks by script, which never opens a dropdown. There each tap moves to the next choice.
+for(const id of ['format','tools','focusMode']) byId(id).onclick=({isTrusted,currentTarget:list})=>{
+  if(isTrusted) return
+  list.selectedIndex=(list.selectedIndex+1)%list.length
+  hint()
+}
 for(const id of ['rejoin','forget']) byId(id).onclick=async()=>{
   if(!online || !grant || sending || !data?.rejoin) return
   sending=true
@@ -472,7 +594,7 @@ for(const id of ['rejoin','forget']) byId(id).onclick=async()=>{
 function post(path,body){
   return fetch(path,{method:'POST',body,credentials:'omit',redirect:'error',signal:AbortSignal.timeout(path==='/start'?37000:20000),
     headers:{Authorization:'Bearer '+grant,'X-Roundtable-Sequence':String(++sequence),'Content-Type':'text/plain;charset=UTF-8',
-      ...(path==='/message'?{'X-Roundtable-Message':pendingMessage.id}:{})}})
+      ...(path==='/message'?{'X-Roundtable-Message':pendingMessage.id,...(pendingMessage.note!==undefined?{'X-Roundtable-Note':String(pendingMessage.note)}:{})}:{})}})
 }
 byId('refreshOptions').onclick=async()=>{
   if(!online || sending || modelBusy || !grant || !data?.setup || data.rejoin) return
@@ -572,11 +694,22 @@ function editor(){
   mention.disabled=draft.readOnly || !mentions.length
   send.disabled=draft.readOnly || !draft.value.trim()
   byId('feedback').textContent=blocked || (sending?'Working…':feedback) ||
-    (web?'Web search':'Chat only')+(data.editor.project?' · Project memory on':'')+
-    (data.activity==='paused'?' · Sending starts a new round':data.activity==='running'?' · Sending interrupts pending replies':
+    (web?'Web search':data.editor.webLine?'Web search off':'Chat only')+(data.editor.project?' · Project memory on':'')+
+    (data.activity && data.activity!=='idle' && data.editor.guiding?(data.activity==='paused'?' · Sending adds a note for the next step. The meeting stays paused':' · Sending adds a note for the next step. The meeting keeps running'):
+      data.activity==='paused'?' · Sending starts a new round':data.activity==='running'?' · Sending interrupts pending replies':
       ' · Focus '+({chair:'on chair & briefs',all:'on everyone',off:'off'}[data.editor.focus]))
+  // Web search for this topic: the fixed line, and the way back when a note turned it off.
+  // The same words as the line below, as a chip beside the input. Hidden from screen readers, which get the line.
+  byId('webState').textContent=web?'Web search on':data.editor.webLine?'Web search off':'Chat only'
+  byId('webChip').dataset.web=web?'on':'off'
+  const webLine=blocked?'':data.editor.webLine || ''
+  byId('webLine').textContent=webLine
+  byId('webRow').hidden=!webLine
+  byId('webBack').hidden=!data.editor.webBack || !webLine
+  byId('webBack').disabled=!online || sending
   choices()
 }
+byId('webBack').onclick=()=>control('webOn')
 mention.onclick=()=>{picking=!picking;selectedMention=0;choices()}
 draft.oninput=()=>{
   resetLeave()
@@ -611,9 +744,11 @@ function acknowledge(id){
     byId('latest').click()
   }
   pendingMessage.confirm?.()
+  const pendingText=pendingMessage.text
   pendingMessage=undefined
   clearTimeout(receiptTimer)
-  byId('receipt').textContent=sameDraft?'✓ Delivered':'✓ Previous message delivered'
+  const noted=pendingText && Array.isArray(data?.messages) && data.messages.some(m=>m.note && m.text===pendingText)
+  byId('receipt').textContent=noted?(data?.activity==='paused'?'✓ Note added. The meeting stays paused':'✓ Note added. The meeting keeps running'):sameDraft?'✓ Delivered':'✓ Previous message delivered'
   receiptTimer=setTimeout(()=>{byId('receipt').textContent=''},4500)
 }
 send.onclick=async()=>{
@@ -627,6 +762,8 @@ send.onclick=async()=>{
     const text=draft.value.trim()
     if(pendingMessage?.text!==text) pendingMessage={id:crypto.randomUUID(),text}
     const id=pendingMessage.id
+    // Offered as a note for the meeting on screen. If that meeting is over when it arrives, the desktop refuses it.
+    pendingMessage.note=data?.activity && data.activity!=='idle' && data.editor?.guiding && Number.isFinite(data.editor.run)?data.editor.run:undefined
     // A stream receipt also unlocks the composer if the HTTP response stalls.
     const delivered=new Promise(resolve=>{pendingMessage.confirm=()=>resolve(null)})
     const response=await Promise.race([post('/message',text),delivered])
@@ -659,6 +796,7 @@ function icon(id){
 function jumpToMessage(index){
   if(!data?.messages?.[index]) return
   if(byId('discussion').hidden) byId('chatTab').click()
+  if(byId('history').hidden){briefTalk=true;renderBrief()}
   const target=chat.children[index]
   if(!target) return
   chat.querySelector('.highlighted')?.classList.remove('highlighted')
@@ -677,6 +815,9 @@ function source(parent,index,label='View in chat ↗'){
   return b
 }
 function appendText(parent,text,handles=[]){
+  renderBlocks(parent,text,(target,value)=>inlineText(target,value,handles))
+}
+function inlineText(parent,text,handles=[]){
   // Text nodes only. Keep the full HTTPS target selectable without creating
   // a navigation action, loading an image or interpreting arbitrary HTML.
   const plain=(node,value)=>{
@@ -695,8 +836,8 @@ function appendText(parent,text,handles=[]){
   for(const match of text.matchAll(/\x60([^\x60\n]+)\x60|\*\*([^*\n]+)\*\*|^#{1,6} +([^\n]+)$|\[([^\]\n]{1,180})\]\((https:\/\/[^\s()<>]+)\)/gim)){
     plain(parent,text.slice(cursor,match.index))
     if(match[1]) add(parent,'code',match[1])
-    else if(match[3]) appendText(add(parent,'strong',''),match[3],handles)
-    else if(match[2]) appendText(add(parent,'strong',''),match[2],handles)
+    else if(match[3]) inlineText(add(parent,'strong',''),match[3],handles)
+    else if(match[2]) inlineText(add(parent,'strong',''),match[2],handles)
     else parent.append(match[4]+' ('+match[5]+')')
     cursor=match.index+match[0].length
   }
@@ -723,13 +864,24 @@ function message(parent,m,option) {
     }
   }else by.append(m.name)
   if(m.role!=='host') by.prepend(icon(m.role==='chair'?'logo':m.icon))
+  if(m.note){
+    card.classList.add('note')
+    const live=data.activity==='running' || data.activity==='paused'
+    add(by,'small',m.note==='used'?'Your note · shared with the advisors':m.note==='pending' && (live || !data.activity)?
+      (live?'Your note · will guide the next step':'Your note'):m.note==='dropped'?'Your note · not passed on, no room left in the requests':'Your note · arrived after the last step, not used','badge noteBadge')
+  }
   if(m.label) add(by,'small',m.label,m.label==='Unavailable'?'unavailable':'badge')
-  if(m.replyTo!==undefined){
+  for(const a of m.answers??[]){
+    if(a.at>=0) source(by,a.at,'Answer '+a.letter+' · '+a.name).setAttribute('aria-label','Answer '+a.letter+' is from '+a.name+'. Go to it')
+    else add(by,'small','Answer '+a.letter+' · '+a.name,'badge')
+  }
+  if(m.replyTo!==undefined && !m.answers?.length){
     const name=data.messages[m.replyTo].name
     source(by,m.replyTo,'↩ '+name).setAttribute('aria-label','Go to the message from '+name)
   }
   if(m.visual) add(by,'small','Desktop + mobile','badge')
-  if(m.searched) add(by,'small','Searched web','searched')
+  if(m.searched) add(by,'small','Used the web · verified','searched')
+  else if(m.claimed) add(by,'small','Says it searched · not verified','searched claimed')
   if(m.pinned) add(by,'small','Pinned','pinned')
   if(m.at) add(by,'time',new Date(m.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))
   const body=add(card,'p','')
@@ -737,6 +889,417 @@ function message(parent,m,option) {
   appendText(body,m.text.slice(m.lead??0),m.handles)
   if(parent===details) source(card,data.messages.indexOf(m))
   return card
+}
+// The short brief arrives ready to draw. Its text is copied from the same
+// decision this tab already shows in Plan, and it never includes research.
+// briefTalk is the reader's own pick for this topic. Until they pick, a current
+// answer or question stands alone and anything else shows the discussion.
+let briefTalk, briefOpen=false, briefStatusOpen=false, briefKey='', briefSubject=''
+// Replies that arrive while this page is open are written in. What was there when the page opened, reconnected
+// or switched meeting is shown whole. written: how many messages of which meeting this page has already drawn.
+const pen=typer()
+finishOnInput(pen)
+let written={meeting:undefined,count:0}
+// Public web sources only. Titles and addresses are drawn as text, with no
+// excerpt, no link action and no control. Anything else in the payload is ignored.
+function publicResearch(){
+  const r=data?.research
+  if(!r || !['searching','ready','partial','unavailable','cancelled'].includes(r.status)) return
+  const sources=[]
+  for(const row of Array.isArray(r.sources)?r.sources.slice(0,10):[]){
+    if(!row || row.kind!=='web' || typeof row.title!=='string' || !row.title.trim()) continue
+    let url=''
+    try{
+      const link=new URL(typeof row.url==='string' && row.url.length<=2048?row.url:'')
+      if(link.protocol==='https:' && !link.username && !link.password) url=link.href
+    }catch{}
+    const day=typeof row.date==='string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(row.date)
+    const time=day?Date.UTC(+day[1],day[2]-1,+day[3]):NaN
+    const date=!day || Number.isNaN(time) || new Date(time).getUTCDate()!==+day[3] ? (typeof row.date==='string' && row.date.trim()?row.date.trim().slice(0,40):'Undated') :
+      new Date(time).toLocaleDateString([],{year:'numeric',month:'short',day:'numeric',timeZone:'UTC'})
+    sources.push({title:row.title.trim().slice(0,200),url,date,stale:row.stale===true})
+  }
+  const count=sources.length, old=sources.filter(s=>s.stale).length, total=count+' source'+(count===1?'':'s')
+  const line='Automatic research · '+(r.status==='searching'?'Checking sources…':r.status==='ready'?(count?total+' returned':'No sources found'):
+    r.status==='partial'?'Partial evidence · '+total:r.status==='unavailable'?(typeof r.note==='string' && r.note.startsWith('Search reported.')?'No usable citations':'Unavailable'):'Cancelled')+(count?' · unverified':'')+(old?' · '+old+' may be outdated':'')
+  const limited=r.status==='partial' || r.status==='unavailable'
+  return {status:r.status,line,sources,note:limited && typeof r.note==='string'?r.note.trim().slice(0,400):''}
+}
+// A link to a public page. Anything but a plain https address is left out.
+function webLink(parent,address,label){
+  const url=typeof address==='string' && URL.canParse(address)?new URL(address):undefined
+  if(url?.protocol!=='https:' || url.username || url.password || url.port) return
+  const a=add(parent,'a',label || url.hostname,'briefLink')
+  a.href=url.href
+  a.target='_blank'
+  a.rel='noopener noreferrer'
+  return a
+}
+function renderBrief(){
+  const box=byId('brief'), b=data?.atlas
+  // The goal is shown with the answer. The heading above names the meeting only when that differs.
+  const same=value=>String(value ?? '').replace(/\s+/g,' ').replace(/…$/,'').trim()
+  if(b && b.kind!=='empty' && !data.setup) byId('title').hidden=same(b.goal)===same(data.title) || (/…$/.test(data.title ?? '') && same(b.goal).startsWith(same(data.title)))
+  if(!b || b.kind==='empty' || data.setup){box.hidden=true;briefKey='';byId('history').hidden=false;return}
+  const research=publicResearch()
+  const running=data.activity==='running'
+  const checking=(running || data.activity==='paused') && !!(b.audit || b.retryRead)
+  const status=running && data.status==='Checking facts'?'Checking facts...':running?'Discussing…':data.activity==='paused'?'Paused':b.kind==='none'?(b.note || 'No recommendation yet.'):
+    b.kind==='earlier'?b.note+(b.next?' '+b.next.text:''):''
+  const subject=data.title+'\n'+b.goal
+  if(subject!==briefSubject){
+    // The pick lasts for the meeting. A new meeting opens on its answer again.
+    if(!briefSubject.startsWith(data.title+'\n')) briefTalk=undefined
+    briefSubject=subject;briefOpen=false;briefStatusOpen=false
+  }
+  const shown=!checking && ['answer','question','research'].includes(b.kind)
+  const talk=briefTalk ?? !shown
+  const review=data.review && typeof data.review.line==='string' && Array.isArray(data.review.rows)?data.review:undefined
+  const key=JSON.stringify([b,status,running,talk,data.messages.length,briefOpen,!!data.editor,data.links,research,data.advisorEvidence,review])
+  if(key===briefKey) return
+  briefKey=key
+  box.hidden=false
+  const turned=byId('history').hidden===talk
+  box.classList.toggle('full',!talk)
+  byId('history').hidden=!talk
+  if(!talk) byId('latest').hidden=true
+  box.dataset.kind=b.kind
+  byId('briefGoal').textContent=b.goal
+  byId('briefChip').textContent=shown || byId('title').hidden ? '' : running?'Working':b.heading || (b.kind==='none'?'No answer yet':'')
+  const body=byId('briefBody')
+  body.replaceChildren()
+  const handles=data.messages[b.source]?.handles ?? []
+  const part=(parent,title,cls='')=>{
+    const node=add(parent,'div','','briefPart '+cls)
+    add(node,'h3',title)
+    return node
+  }
+  if(status) add(body,'p',status,'briefStatus'+(running?' running':''))
+  if(research && !(typeof b.status?.line==='string' && !running && research.status!=='searching')){
+    const strip=add(body,'p',research.line,'briefEvidence')
+    strip.dataset.status=research.status
+    strip.setAttribute('role','status')
+    if(research.note) add(body,'p',research.note,'briefNote briefEvidenceNote')
+  }
+  // One status line once the meeting is at rest. The lines it stands for open from it.
+  const merged=typeof b.status?.line==='string' && !running && research?.status!=='searching'
+  const comparison=(parent,where)=>{
+    if(!b.comparison) return
+    const box=add(parent,'details','',where+'Comparison')
+    add(box,'summary','Advisor comparison · unverified')
+    appendText(add(box,'p',''),b.comparison)
+  }
+  const lines=parent=>{
+    if(data.advisorEvidence) add(parent,'p',data.advisorEvidence,'briefNote advisorEvidence')
+    // Round, reason and time, then the review counts. Read only on this tab.
+    for(const line of Array.isArray(b.checks)?b.checks.slice(0,b.audit?1:2):[]) if(typeof line==='string')
+      add(parent,'p',line,'briefNote briefCheck'+(review?.attention && line===review.line?' warn':'')).setAttribute('role','status')
+  }
+  // The cost of another check stays out of the card itself.
+  const cost=button=>{
+    if(typeof b.retryCost!=='string')return
+    button.title=b.retryCost
+    button.setAttribute('aria-description',b.retryCost)
+  }
+  // The short lines of the card. With the full answer on the main page they stand in Details.
+  const shortLines=(parent,d)=>{
+    if(d.why.length){
+      const list=add(parent,'ul','','plainList')
+      for(const reason of d.why)add(list,'li',reason)
+    }
+    for(const text of [d.split,d.weak,d.change])if(text)add(parent,'p',text,'plainRow')
+  }
+  const statusLine=()=>{
+    const more=add(body,'details','','briefStatusMore')
+    more.open=briefStatusOpen
+    more.ontoggle=()=>{briefStatusOpen=more.open}
+    // The footer says how the meeting ended. The status line, counts and every claim open from it.
+    const summary=add(more,'summary','','briefFoot')
+    add(summary,'span',typeof b.footer==='string'?b.footer:'','briefFootLine').setAttribute('role','status')
+    add(summary,'span','Details','briefDetails')
+    if(!b.pageLinks)add(more,'p',b.status.line,'briefNote briefStatusLine'+(review?.attention?' warn':''))
+    if(!b.pageLinks && typeof data.tools==='string' && data.tools) add(more,'p',data.tools,'briefNote briefTools')
+    // Every open question, when the card could not show them all.
+    // The card's short lines first, then what the full answer leaves out and why.
+    if(b.plain?.whole)shortLines(more,{...b.plain.decision,split:''})
+    else if(texts(b.full).length){
+      add(more,'h3','Full answer')
+      for(const text of texts(b.full))add(more,'p',text,'fullText')
+    }
+    if(b.left?.length){
+      add(more,'h3','Left out')
+      const list=add(more,'ul','','briefClaims')
+      for(const l of b.left)add(list,'li',(l.by?l.by+' · ':'')+l.text+(l.why?' Why it was left out: '+l.why:''))
+    }
+    for(const text of texts(b.limits))add(more,'p',text,'briefNote')
+    const openAll=b.plain?[...texts(b.plain.open),...texts(b.plain.more)]:[]
+    if(b.plain && (b.excerpts?.length || texts(b.plain.checked).length)){
+      const checked=add(more,'div','','briefChecked')
+      add(checked,'h3','Checked')
+      const list=add(checked,'ul','');
+      (b.excerpts?.map(p=>p.text)??texts(b.plain.checked)).forEach((line,i)=>{
+        const item=add(list,'li',line)
+        item.append(' ')
+        webLink(item,b.excerpts?.[i]?.url,b.excerpts?.[i]?.title)
+      })
+    }
+    if(b.plain && texts(b.plain.more).length){
+      const box=add(more,'div','','briefOpenAll')
+      add(box,'h3','Saved questions · '+openAll.length)
+      const list=add(box,'ul','')
+      for(const line of openAll) appendText(add(list,'li',''),line)
+    }
+    if(b.audit || b.plain?.decision){
+      if(b.retryRead && b.plain?.decision && data.editor?.stamp && grant){
+        const retry=add(more,'button',b.retryRead,'briefMore')
+        cost(retry)
+        if(b.retryCost)add(more,'p',b.retryCost,'briefNote')
+        retry.onclick=()=>control('checkFacts')
+      }
+      if(!b.pageLinks)for(const detail of b.records??[]) add(more,'p',detail,'briefNote')
+      if(b.audit)for(const label of ['Confirmed','Corrected','Left out, no direct source','Advice']){
+        const rows=b.audit.filter(r=>r.outcome===label)
+        if(!rows.length) continue
+        add(more,'h3',b.pageLinks?'Other advisor statements':label+' · '+rows.length)
+        const list=add(more,'ul','','briefClaims')
+        for(const row of rows) add(list,'li',row.by+' · '+row.text)
+      }
+    }
+    for(const [part,title] of [['added','What each advisor added'],['settled','Where they disagreed'],['gaps','Not covered by anyone']]){
+      const rows=b.joined?.[part]??[]
+      if(!rows.length)continue
+      add(more,'h3',title)
+      const list=add(more,'ul','','briefClaims')
+      for(const row of rows)add(list,'li',typeof row==='string'?row:row.by+' · '+row.text)
+    }
+    if(b.positions?.length){
+      add(more,'h3','Final positions')
+      const list=add(more,'ul','','briefClaims')
+      for(const p of b.positions){
+        const [first,...rest]=p.text.split('\n'),item=add(list,'li',p.by+' · '+first)
+        for(const line of rest)add(item,'p',line,'fullText')
+      }
+    }
+    claimRows(more)
+    if(b.plain?.how){
+      add(more,'h3','How to check')
+      appendText(add(more,'p',''),b.plain.how)
+    }
+    comparison(more,'detail')
+    if(research && !b.audit){
+      add(more,'p',research.line,'briefNote briefEvidence')
+      if(research.note) add(more,'p',research.note,'briefNote briefEvidenceNote')
+    }
+    if(!b.pageLinks) lines(more)
+    for(const line of Array.isArray(b.status.detail)?b.status.detail.slice(2,4):[]) if(typeof line==='string') add(more,'p',line,'briefNote')
+  }
+  const lead=b.held===true && typeof b.label==='string' && !!b.label && !!b.provisional
+  const listed=Array.isArray(b.claims)?b.claims.filter(c=>c && typeof c.text==='string' && c.text):[]
+  // A claim is an advisor's statement. What the chair added in its own reply is listed apart and not counted.
+  const claims=listed.filter(c=>c.own!==true),own=listed.filter(c=>c.own===true)
+  // Every claim in full, grouped by state. Text only: sources stay on the desktop.
+  const claimRows=parent=>{
+    if(!listed.length) return
+    const box=add(parent,'div','','briefClaims')
+    add(box,'h3',b.claimHeading || 'Claims')
+    for(const [state,label] of [['confirmed','Confirmed'],['contradicted','Contradicted'],['unsupported','Unsupported'],['stale','Stale'],['reported','Reported only'],['unparsed','Statements Nexus could not read']]){
+      const rows=claims.filter(c=>(c.unparsed?'unparsed':c.state)===state)
+      if(!rows.length) continue
+      const group=add(box,'div','','claimGroup')
+      group.dataset.state=state
+      add(group,'h4',label+' · '+rows.length)
+      const list=add(group,'ul','')
+      for(const row of rows){
+        const item=add(list,'li','')
+        add(item,'span',String(row.text)+(row.cut===true?' …':''),'claimLine')
+        add(item,'span',' — '+[String(row.by ?? ''),row.checked===true?'source on desktop':'',row.state==='confirmed'?'Matches a direct read':row.match,row.cut===true?'cut in the saved record':''].filter(Boolean).join(' · '),'claimMeta')
+      }
+    }
+    if(own.length){
+      const group=add(box,'div','','claimGroup')
+      group.dataset.state='own'
+      add(group,'h4',String(own[0].by ?? 'Atlas')+'’s own statements · not checked · '+own.length)
+      const list=add(group,'ul','')
+      for(const row of own) add(add(list,'li',''),'span',String(row.text),'claimLine')
+    }
+  }
+  const texts=list=>Array.isArray(list)?list.map(item=>typeof item==='string'?item:typeof item?.text==='string'?item.text:'').filter(Boolean):[]
+  const plain=b.plain && typeof b.plain.advice==='string' && b.plain.advice?b.plain:undefined
+  if(!merged) lines(body)
+  if(shown && !talk && plain){
+    // The same four parts as the desktop card, as plain text. No source names or dates.
+    const card=add(body,'div','','briefAnswer briefPlain')
+    add(card,'p',plain.advice,'plainAdvice')
+    if(typeof plain.label==='string' && plain.label) add(card,'p',plain.label,'plainLabel'+(plain.label.endsWith('saved advice')?' open':''))
+    const row=(label,text)=>{
+      const line=add(card,'p','','plainRow')
+      line.dataset.part=label
+      add(line,'strong',label+':')
+      line.append(' '+text)
+    }
+    if(plain.decision){
+      const d=plain.decision
+      for(const part of plain.whole??[]){
+        if(typeof part==='string'){add(card,'p',part,'plainRow plainWhole');continue}
+        if(part.label)add(add(card,'h3','','plainRow plainWhole'),'strong',part.label)
+        const list=add(card,part.steps?'ol':'ul','','plainList')
+        for(const text of part.points)add(list,'li',text)
+      }
+      shortLines(card,plain.whole?{...d,why:[],weak:'',change:''}:d)
+      if(d.first)row('First step',d.first)
+    }
+    if(Array.isArray(plain.cited) && plain.cited.length){
+      const block=add(card,'div','','plainRow')
+      block.dataset.part=plain.citedLabel || 'From the advisors'
+      add(block,'strong',block.dataset.part+':')
+      for(const item of plain.cited) webLink(add(block,'p',''),item?.url,item?.title)
+    }
+    if(b.pageLinks?.length){
+      const block=add(card,'div','','plainRow')
+      add(block,'strong','Checked')
+      texts(plain.checked).forEach((text,i)=>{
+        const p=add(block,'p',''),link=webLink(p,b.pageLinks[i],b.pageTitles?.[i])
+        if(!link)p.remove()
+        else if(plain.decision)p.prepend(text+' ')
+        else{
+          link.prepend('['+(i+1)+'] ')
+          p.append(' '+text.slice(link.hostname.length).trimStart())
+        }
+      })
+    }else if(!b.audit && !plain.decision || texts(plain.checked).length) row('Checked',texts(plain.checked).join(' ') || 'No source was saved.')
+    const openLines=texts(plain.open).slice(0,3), moreLines=texts(plain.more)
+    if(openLines.length){
+      const part=add(card,'div','','plainRow')
+      part.dataset.part='Saved questions'
+      add(part,'strong','Saved questions:')
+      const list=add(part,'ul','','plainList')
+      for(const line of openLines) add(list,'li',line)
+      if(moreLines.length) add(part,'p',moreLines.length+' more under Details.','plainMore')
+    } else if(!b.audit && !plain.decision) row('Saved questions','Nothing left to check.')
+    if(typeof plain.step==='string' && plain.step) row('To decide',plain.step)
+    if(b.note) add(card,'p',b.note,'briefNote')
+    if(b.retryRead && !(plain.decision && merged)){
+      if(data.editor?.stamp && grant){
+        const retry=add(card,'button',b.retryRead,'briefMore')
+        cost(retry)
+        retry.onclick=()=>control('checkFacts')
+      }else add(card,'p',b.retryRead+' on desktop.','briefNote')
+    }
+    if(merged) statusLine()
+  } else if(shown && !talk){
+    const card=add(body,'div','','briefAnswer')
+    const by=add(card,'div','','briefBy')
+    by.append(icon(b.chair?'logo':'sparkIcon'))
+    add(by,'strong',b.held===true && !lead?'Nexus evidence check':b.by)
+    add(by,'span',b.heading,'briefKind')
+    if(b.input==='none') add(by,'span','No input needed','briefQuiet')
+    if(lead){
+      add(card,'p',b.label,'briefFlag')
+      appendText(add(card,'p','','briefText'),b.provisional,handles)
+      if(b.next?.kind==='step'){
+        const next=add(card,'p','','briefChange briefStep')
+        add(next,'strong','Next step · ')
+        next.append(String(b.next.text))
+      }
+      if(typeof b.change==='string' && b.change){
+        const change=add(card,'p','','briefChange')
+        add(change,'strong','What would change it · ')
+        change.append(b.change)
+      }
+    }
+    if(b.text && !lead) appendText(add(card,'p','','briefText'),b.text,handles)
+    if(b.provisional && !lead) appendText(add(part(card,'Provisional recommendation'),'p',''),b.provisional,handles)
+    if(b.reasons.length && b.held!==true){
+      const list=add(part(card,'Why'),'ul','')
+      for(const reason of b.reasons) appendText(add(list,'li',''),reason,handles)
+    }
+    if(b.caveats.length){
+      const group=part(card,'Uncertainty')
+      for(const caveat of b.caveats){
+        const row=add(group,'p','')
+        add(row,'span',caveat.label+' · ','warn')
+        appendText(row,caveat.text,handles)
+      }
+    }
+    // Without a status line the step and the note stay with the answer, as before.
+    if(!merged && !lead && b.next?.kind==='step') appendText(add(part(card,'Next step','briefNext'),'p',''),b.next.text,handles)
+    if(!merged && b.next?.kind==='reply' && !data.editor) add(card,'p','Reply on desktop. This tab is read only.','briefNote')
+    if(b.note) add(card,'p',b.note,'briefNote')
+    if(b.retryRead && data.editor?.stamp && grant){
+      const retry=add(body,'button',b.retryRead,'briefNote')
+      cost(retry)
+      retry.onclick=()=>control('checkFacts')
+    }
+    if(merged) statusLine()
+    if(merged && !lead && b.next?.kind==='step') appendText(add(part(body,'Next step','briefNext'),'p',''),b.next.text,handles)
+    if(merged && b.next?.kind==='reply' && !data.editor) add(card,'p','Reply on desktop. This tab is read only.','briefNote')
+  } else if(merged) statusLine()
+  const actions=add(body,'div','','briefActions')
+  // A checked answer lists the pages it was read from. They are the same links as in the card and Details.
+  const pages=b.audit?new Map([...(b.pageLinks??[]).map((url,i)=>[url,b.pageTitles?.[i]]),...(b.excerpts??[]).map(p=>[p.url,p.title])]):undefined
+  if(!talk && (pages?pages.size:b.source>=0 || data.links?.length || research?.sources.length || review?.rows.length)){
+    const more=add(actions,'button',pages?'Sources':b.source<0?'Sources and links':b.kind==='earlier'?'Earlier answer and links':'Full answer and links','briefMore')
+    more.append(icon('chevron'))
+    more.setAttribute('aria-expanded',String(briefOpen))
+    more.onclick=()=>{briefOpen=!briefOpen;renderBrief()}
+    if(briefOpen){
+      const full=add(body,'div','','briefFull briefPart')
+      if(b.retryCost && !merged)add(full,'p',b.retryCost,'briefNote')
+      if(pages){
+        add(full,'h3','Sources')
+        for(const [url,title] of pages) webLink(add(full,'p',''),url,title)
+      }
+      if(!pages && b.source>=0){
+        add(full,'h3',b.kind==='earlier'?b.heading+' · '+b.by+' · not current':'Full answer · '+b.by)
+        if(b.claimHeading && (b.headline || claims.some(c=>c.state==='confirmed'))) add(full,'p',b.claimHeading,'briefNote')
+        for(const section of b.sections){
+          add(full,'h4',section.label)
+          if(b.pageLinks)add(full,'p',section.text)
+          else appendText(add(full,'p','',section.missing?'missing':''),section.text,handles)
+        }
+        comparison(full,'answer')
+        source(full,b.source)
+      }
+      if(!b.audit && research?.sources.length){
+        add(full,'h3','Automatic research · public citations')
+        const list=add(full,'ul','','briefSources')
+        for(const row of research.sources){
+          const item=add(list,'li','')
+          add(item,'strong',row.title)
+          const meta=add(item,'span',' · Web · '+row.date,'briefQuiet')
+          if(row.stale) add(meta,'span',' · May be outdated','warn')
+          if(row.url) add(item,'p',row.url,'briefLink')
+        }
+      }
+      comparison(full,'source')
+      if(!pages && review?.rows.length){
+        add(full,'h3','Independent evidence review')
+        const list=add(full,'ul','','briefSources')
+        for(const row of review.rows){
+          const item=add(list,'li','')
+          add(item,'strong',String(row.state))
+          add(item,'span',' · '+String(row.by),'briefQuiet')
+          add(item,'p',String(row.claim),'briefLink')
+          if(row.match) add(item,'p',row.match,'briefQuiet')
+        }
+      }
+      if(!pages && data.links?.length){
+        add(full,'h3','Discussion links')
+        for(const link of data.links) add(full,'p',link)
+      }
+    }
+  }
+  const count=data.messages.length
+  const toggle=add(actions,'button',talk?'Hide discussion':'Show discussion · '+count+(count===1?' message':' messages'))
+  toggle.append(icon('chevron'))
+  toggle.id='briefTalk'
+  toggle.setAttribute('aria-expanded',String(talk))
+  toggle.setAttribute('aria-controls','history')
+  toggle.onclick=()=>{briefTalk=!talk;renderBrief();byId('briefTalk').focus({preventScroll:true})}
+  if(turned){
+    if(talk){restore(chat,0);latest()}
+    else box.scrollTop=0
+  }
 }
 function nearBottom(){return chat.scrollHeight-chat.scrollTop-chat.clientHeight<64}
 function latest(){
@@ -784,21 +1347,24 @@ function render(){
   if(!data || data.setup) return
   document.body.classList.remove('setting')
   byId('setup').hidden=true
+  if(!['running','paused'].includes(data.activity) && byId('receipt').textContent.startsWith('✓ Note added.')) byId('receipt').textContent=''
   leave.hidden=!data.canLeave
   editor()
-  byId('title').textContent=data.title
-  byId('outcome').textContent=data.activity==='paused'?'Paused':data.activity==='running'?'Discussing…':data.status
-  const wide=split && !chatOnly
-  const active=wide?companion:tab
-  tabs.forEach((t,i)=>t.setAttribute('aria-pressed',String(i===active)))
-  byId('discussion').hidden=!wide && tab!==0
-  details.hidden=active===0
+  heading(data.title,true)
+  if(byId('outcome').textContent!==data.status) byId('outcome').textContent=byId('outcome').dataset.status=data.status
+  // Chat has the page to itself. Notes and Plan replace it, or sit beside it where there is room.
+  tabs.forEach((t,i)=>t.setAttribute('aria-pressed',String(i===tab)))
+  byId('discussion').hidden=!split && tab!==0
+  details.hidden=tab===0
   details.setAttribute('aria-label',tabs[companion].textContent)
   // Reuse unchanged messages. Status, usage and delivery updates should
   // not disturb text selection or a reader who is catching up higher up.
+  const meeting=data.messages[0]?.at
+  const fresh=arrivals(written.meeting===meeting?written.count:0,data.messages.length,true)
   if(!byId('discussion').hidden){
     const length=data.messages.length
     while(chat.childElementCount>length) chat.lastElementChild.remove()
+    const cards=[]
     data.messages.forEach((m,i)=>{
       const option=data.editor?.mentions[data.editor.authors[i]]
       const key=JSON.stringify([m,option])
@@ -807,17 +1373,23 @@ function render(){
       const card=message(chat,m,option)
       card.messageKey=key
       if(existing) existing.replaceWith(card)
+      if(m.role==='host') pen.finish()
+      else if(fresh.includes(i) && m.label!=='Unavailable') cards.push(card)
     })
-  }
+    renderBrief()
+    for(const card of cards) typeIn(card.querySelector('p'),pen,{scroller:chat,slack:64})
+  } else renderBrief()
+  written={meeting,count:data.messages.length}
+  byId('writingNow').hidden=data.activity!=='running'
   details.replaceChildren()
-  if(active===1){
+  if(tab===1){
     add(details,'h2','Meeting notes')
     add(details,'p',data.notes || 'No notes yet.', 'notes')
     const pins=data.messages.filter(m=>m.pinned)
     add(details,'h2','Pinned messages · '+pins.length)
     pins.forEach(m=>message(details,m))
   }
-  if(active===2){
+  if(tab===2){
     if(data.requests) add(details,'small',data.requests+' request'+(data.requests===1?'':'s')+' in this meeting')
     add(details,'h2','Question')
     add(details,'p',data.question)
@@ -846,7 +1418,7 @@ function render(){
     }
     if(data.editor?.incomplete) add(details,'p','Retry an unavailable opening to proceed with challenges.','hint')
     if(data.links?.length){
-      add(details,'h2','Shared links')
+      add(details,'h2','Discussion links')
       for(const link of data.links) add(details,'p',link)
     }
     for(const [label,rows] of [['Perspectives',data.perspectives],['Challenges',data.challenges]]){
@@ -883,7 +1455,6 @@ fit()
 tabs.forEach((b,i)=>b.onclick=()=>{
   remember(chat,0)
   remember(details,companion)
-  chatOnly=split && !i
   tab=i
   if(i) companion=i
   render()
@@ -910,10 +1481,10 @@ function clear(){
   const main=document.querySelector('main')
   main.hidden=false
   byId('live').textContent='Offline'
-  byId('title').textContent='Mobile view ended'
-  byId('status').textContent=''
+  heading('Mobile view ended')
+  byId('outcome').textContent=''
   byId('latest').hidden=true
-  document.querySelector('nav').hidden=true
+  byId('bar').hidden=true
   main.replaceChildren()
   add(main,'p','Check that your computer is awake and connected to Orca. Reopen Nexus · Start in the paired workspace. For a shared meeting, open a fresh mobile tab on desktop.','hint')
 }
@@ -921,8 +1492,9 @@ let watchdog,reconnect='',wake
 const retry=byId('retry')
 function disconnected(){
   online=false
-  document.querySelector('main').hidden=true
-  byId('title').textContent='Waiting for desktop'
+  // The tabs go with the meeting they switch. Left alone they look usable and do nothing.
+  document.querySelector('main').hidden=byId('bar').hidden=true
+  heading('Waiting for desktop')
   byId('outcome').textContent=''
   grant=''
   picker.close()
@@ -940,6 +1512,9 @@ async function stream(ticket){
   watch()
   const response=await fetch('/live',{headers:{Authorization:'Bearer '+ticket},cache:'no-store',redirect:'error',credentials:'omit',signal:controller.signal})
   if(!response.ok || ended) return
+  // Whatever the first update of a connection brings was written before. It is shown whole.
+  written={meeting:undefined,count:0}
+  pen.finish()
   reconnect=response.headers.get('X-Roundtable-Reconnect') || ''
   grant=response.headers.get('X-Roundtable-Send') || ''
   sequence=0
@@ -957,12 +1532,12 @@ async function stream(ticket){
       data=JSON.parse(line)
       if(data.ended){clear();return}
       online=true
-      document.querySelector('main').hidden=false
+      document.querySelector('main').hidden=byId('bar').hidden=false
       byId('connection').hidden=true
       if(data.setup){
         if(previous?.setup && !previous.rejoin && !data.rejoin && JSON.stringify(previous.setup)===JSON.stringify(data.setup)){
           byId('live').textContent='● Ready'
-          byId('title').textContent='New meeting'
+          heading('New meeting')
           hint()
         } else setup(data.setup)
         continue

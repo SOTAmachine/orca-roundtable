@@ -2,7 +2,7 @@ import { ids, tuningFor, validModel, type Agent, type Models, type Preferences }
 import { defaultFocus, isFocusMode, type FocusMode } from './focus.ts'
 import { fitEvidence } from './evidence.ts'
 
-export type Board={name:string;people:Agent[];models:Models;preferences:Preferences;format:'chat'|'debate';focus:FocusMode}
+export type Board={name:string;people:Agent[];models:Models;preferences:Preferences;format:'chat'|'debate';length?:'adaptive'|'fixed';focus:FocusMode}
 export type Project={id:string;name:string;context:string}
 export type Library={boards:Board[];projects:Project[];rate?:number}
 export const libraryKey='roundtable-library-v1'
@@ -18,7 +18,9 @@ export function boardFrom(input:Board):Board{
     preferences[id]=tuningFor(id,input.preferences?.[id])
   }
   return {name:input.name.trim().slice(0,60),people,models,preferences,
-    format:input.format==='chat'?'chat':'debate',focus:isFocusMode(input.focus)?input.focus:defaultFocus}
+    format:input.format==='chat'?'chat':'debate',
+    ...(input.format!=='chat' && (input.length==='adaptive' || input.length==='fixed')?{length:input.length}:{}),
+    focus:isFocusMode(input.focus)?input.focus:defaultFocus}
 }
 export function libraryFrom(value:unknown):Library{
   const data=value as Library|null

@@ -1,7 +1,7 @@
 import { assert, test } from 'orca/testing'
 import { capacity, chairDiscussion, discuss, makePrompt, restore, startsTopic, website } from './meeting.ts'
 import { title, brief, handoff } from './brief.ts'
-import { ids, maxPrompt, type Message } from './protocol.ts'
+import { chairRoom, ids, maxPrompt, type Message } from './protocol.ts'
 import { projectEvidence } from './project.ts'
 import { mobileView } from './mobile.ts'
 
@@ -46,7 +46,7 @@ test('escaped input preserves valid evidence and the opening, newest host and ne
     for(let i=0;i<27;i++) messages.push({by:'claude',text:'Peer '+i+body})
     messages.push({by:'you',text:'LATEST '+body,replyTo:1},{by:'codex',text:'LAST '+body})
     const discussion=chairDiscussion(messages)
-    assert.ok(discussion.length<=8400)
+    assert.ok(discussion.length<=chairRoom)
     const parsed=discussion.split('\n').map(line=>JSON.parse(line).message)
     const page={url:'https://example.org/',text:body.repeat(3)}
     const prompt=makePrompt('claude',messages,false,false,[...ids],'web',page,false,{},undefined,undefined,'all',body)

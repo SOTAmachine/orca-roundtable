@@ -118,8 +118,10 @@ test('only the exact free model joins chat and web debate with text only',async(
     for (const turn of turns) {
       assert.equal(turn.model,freeDeepSeek)
       assert.ok(!turn.capture && !turn.viaOpenCode)
-      assert.match(turn.prompt,/Web search is off/)
-      assert.match(turn.prompt,/You are DeepSeek/)
+      assert.match(turn.prompt,/Web search is (?:ON|OFF) for this turn: this seat has no tools/)
+      // The opening may know its own seat. A reviewer is told nobody's name, its own included.
+      if(turn.prompt.includes('Anonymous peer review')) assert.ok(!/DeepSeek|OpenCode/i.test(turn.prompt))
+      else assert.match(turn.prompt,/You are DeepSeek/)
     }
   }
 })

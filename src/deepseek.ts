@@ -1,4 +1,4 @@
-import { maxReply, type Access, type Answer } from './protocol.ts'
+import { advisorsName, capReply, type Access, type Answer } from './protocol.ts'
 import type { Images } from './capture.ts'
 import { meter } from './usage.ts'
 
@@ -8,7 +8,7 @@ export function validKey(key: unknown): key is string {
 
 // Only contact DeepSeek's fixed origin. Never follow redirects or surface a raw API error.
 async function request(key: unknown, signal: AbortSignal, send: typeof fetch, body?: object, vision = false) {
-  if (!validKey(key)) return { error: 'Connect a DeepSeek API key in People.' }
+  if (!validKey(key)) return { error: 'Connect a DeepSeek API key in '+advisorsName+'.' }
   if (signal.aborted) return { error: 'Stopped.' }
   const timer = AbortSignal.timeout(body ? 105000 : 12000)
   try {
@@ -24,11 +24,11 @@ async function request(key: unknown, signal: AbortSignal, send: typeof fetch, bo
     if (!response.ok) {
       await response.body?.cancel()
       const hints: Record<number, string> = {
-        400: 'Check the model ID and tool support in People.',
+        400: 'Check the model ID and tool support in '+advisorsName+'.',
         401: 'Check your DeepSeek API key.',
         402: 'Insufficient DeepSeek API balance.',
         403: 'Access denied. Check the key and account permissions.',
-        404: 'Check the model ID in People.',
+        404: 'Check the model ID in '+advisorsName+'.',
         429: 'Rate limit reached. Try again later.'
       }
       return { error: 'DeepSeek (' + response.status + '). ' + (hints[response.status] ?? 'Try again later.') }
@@ -60,7 +60,7 @@ export async function deepSeek(key: unknown, prompt: string, access: Access, mod
   }))] : prompt
   const result = await request(key, signal, send, {
     model: model || 'deepseek-flash',
-    max_tokens: 1600,
+    max_tokens: 4096,
     stream: false,
     thinking: { type: 'disabled' },
     messages: [{ role: 'user', content }],
@@ -77,8 +77,7 @@ export async function deepSeek(key: unknown, prompt: string, access: Access, mod
       if (block?.type === 'text' && typeof block.text === 'string') parts.push(block.text)
     }
   }
-  let text = parts.join('\n').trim()
+  const text = parts.join('\n').trim()
   if (!text || data?.error) return { error: 'DeepSeek returned no answer. Try again.' }
-  if (text.length > maxReply) text = text.slice(0, maxReply - 15) + '… [shortened]'
-  return {text,...meter(data.usage),...(data.usage?.server_tool_use?.web_search_requests > 0?{searched:true}:{})}
+  return {text:capReply(text,data.stop_reason==='max_tokens'),...meter(data.usage),...(data.usage?.server_tool_use?.web_search_requests > 0?{searched:true}:{})}
 }

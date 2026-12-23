@@ -8,8 +8,8 @@
 #useKey { color:var(--accent); padding-left:0; margin-top:10px }
 * { box-sizing: border-box }
 [hidden], .defs { display:none !important }
-:root { --measure:860px; --pad:clamp(12px,3.2vw,28px) }
-body { margin:0; height:100dvh; font:13px/1.56 var(--orca-font-sans,'Segoe UI',sans-serif); display:flex; flex-direction:column; overflow:hidden }
+:root { --measure:740px; --pad:clamp(14px,3.6vw,30px) }
+body { margin:0; height:100dvh; font:13px/1.56 var(--orca-font-sans,'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif); display:flex; flex-direction:column; overflow:hidden }
 p,h2,h3 { margin:0 }
 h2 { font-size:15px; letter-spacing:-.25px; font-weight:600 }
 h3 { font-size:12px; font-weight:600; margin:18px 0 8px }
@@ -39,7 +39,7 @@ header button,.mast .brand { flex-shrink:0 }
 #updateNotice .row + .row, #updateHelp { margin-top:6px }
 #updateNotice button { padding:5px 7px }
 #updateCurrent { font-size:11px; color:var(--sub) }
-#new { padding:6px 10px }
+#new { padding:6px 12px; border:1px solid var(--line); border-radius:999px; color:var(--ink) }
 #phone { padding:6px; gap:4px; color:var(--ink) }
 #phone svg { width:17px; height:17px }
 #phone[aria-expanded=true] { background:var(--wash); color:var(--accent) }
@@ -58,9 +58,10 @@ header button,.mast .brand { flex-shrink:0 }
 #mobileToggle { margin-top:10px }
 #mobileToggle:disabled { opacity:.65 }
 #find,#save { padding:7px }
+#archive { padding:6px; gap:4px }
 @media(max-width:540px) {
   .mast { gap:3px }
-  #phone,#find,#save,#history { padding:4px }
+  #phone,#find,#save,#history,#archive { padding:4px }
   #new .meetingLabel { display:none }
 }
 @media(max-width:450px) {
@@ -79,17 +80,15 @@ header button,.mast .brand { flex-shrink:0 }
 #findResult { font-size:11px; font-variant-numeric:tabular-nums }
 article.match { outline:2px solid var(--accent); outline-offset:5px }
 nav { gap:clamp(12px,3.6vw,28px) }
-nav button { position:relative; color:var(--sub); padding:8px 0 12px; gap:7px; font-weight:550; border-radius:0 }
-nav button:is(:enabled:hover,[aria-pressed=true]) { background:none; color:var(--ink) }
-nav button[aria-pressed=true] { color:var(--accent) }
-nav button[aria-pressed=true]::after { content:''; position:absolute; inset:auto 0 -1px; height:2px; background:var(--accent); border-radius:3px }
+nav button { padding:8px 0 12px }
 #pinCount { padding:0 5px; background:var(--line); border-radius:5px; font-size:10px }
 #peopleTab { margin-left:auto }
 #lineup { display:flex; padding-left:6px; margin-block:-4px }
-#lineup span { display:grid; place-items:center; width:26px; height:26px; border:2px solid var(--bg); border-radius:50%; margin-left:-6px; color:var(--color,var(--ink)); background:color-mix(in srgb,var(--color,var(--sub)) 13%,var(--surface)); font-size:10px; font-weight:600 }
+#lineup span { display:grid; place-items:center; width:26px; height:26px; border:2px solid var(--bg); border-radius:50%; margin-left:-6px; color:var(--sub); background:var(--card); font-size:10px; font-weight:600 }
 #lineup svg { width:13px; height:13px }
 #lineup:empty,#lineup:not(:empty)+svg { display:none }
 #workspace { display:flex; flex:1; min-height:0; position:relative }
+#workspace,#room { min-height:0; min-width:0; overflow:hidden }
 #room { flex:1; min-width:0; display:flex; flex-direction:column; container-type:inline-size }
 main,aside,dialog,.mentions { overflow:auto; scrollbar-width:thin; scrollbar-color:color-mix(in srgb,var(--ink) 18%,transparent) transparent }
 main { padding:0 var(--pad); flex:1; overflow-anchor:none }
@@ -98,12 +97,12 @@ main { padding:0 var(--pad); flex:1; overflow-anchor:none }
 #welcome>svg { width:44px; height:44px; color:var(--accent); margin-bottom:5px }
 #welcome h2 { font-size:21px; letter-spacing:-.6px }
 #welcome p { color:var(--sub); margin-bottom:8px }
-article { margin:21px 0; overflow-wrap:anywhere; border-radius:var(--radius); position:relative }
-article p,.prose { white-space:pre-wrap; line-height:1.58; font-size:14px; color:color-mix(in srgb,var(--ink) 93%,var(--sub)) }
+/* Replies are flowing text under a small name. Only the host's own message sits in a bubble. */
+article { margin:30px 0; overflow-wrap:anywhere; position:relative }
+article p,.prose { white-space:pre-wrap; line-height:1.65; font-size:15px; color:var(--ink) }
 article p strong,#plan strong { color:var(--ink) }
 code { font: .92em/1.5 Consolas,monospace; padding:1px 4px; border-radius:4px; background:var(--line) }
-article:not(.you) { padding-left:43px }
-article.you { width:fit-content; max-width:86%; margin:20px 0 22px auto; padding:10px 15px }
+article.you { width:fit-content; max-width:min(84%,620px); margin-left:auto; padding:10px 16px }
 .you .author { display:none }
 .you:has(.quote) .author { display:flex }
 .codex { --color:var(--good) }
@@ -113,8 +112,7 @@ article.you { width:fit-content; max-width:86%; margin:20px 0 22px auto; padding
 .antigravity { --color:#629aff }
 .kimi { --color:#698efe }
 .copilot { --color:var(--good) }
-article.chair:not(.you) { padding:14px 16px 16px 56px }
-.chair .author .speaker { display:inline-flex; align-items:center; color:var(--accent); font-weight:700 }
+.chair .author .speaker { display:inline-flex; align-items:center; color:var(--accent) }
 .chair { --color:var(--accent) }
 mark {
   background:color-mix(in srgb,var(--color,var(--accent)) 19%,transparent);
@@ -141,6 +139,13 @@ mark.chair { color:var(--accent); background:color-mix(in srgb,var(--accent) 23%
 #chairSetup ol { padding-left:20px; margin:12px 0; overflow-wrap:anywhere }
 #chairManual summary { cursor:pointer; color:var(--accent); margin-top:12px; font-size:12px }
 #chairSetup #manualChair { color:var(--accent); border:0; padding:4px 0 }
+#chairPickStep { margin-top:7px }
+#chairBots { display:grid; gap:6px; margin-top:10px; max-height:210px; overflow:auto }
+#chairBots button { display:flex; align-items:center; gap:8px; width:100%; padding:9px 11px; text-align:left; background:var(--wash) }
+#chairBots strong { flex:1; min-width:0; overflow-wrap:anywhere }
+#chairBots small { color:var(--sub) }
+#chairBots span { color:var(--accent); font-size:12px }
+#useMatch { margin-top:8px; color:var(--accent); overflow-wrap:anywhere }
 #chairSetup li + li { margin-top:5px }
 #chairPurpose { margin:5px 0; font-size:12px }
 #chairPreferences,#chairNameStep { margin-top:15px }
@@ -167,12 +172,13 @@ mark.chair { color:var(--accent); background:color-mix(in srgb,var(--accent) 23%
 #apiKey { margin-top:6px }
 #keyError { color:var(--warm); margin-top:8px }
 #connected button { color:var(--accent) }
-.author { font-size:11px; font-weight:500; margin:0 0 3px; gap:7px; min-height:23px; color:var(--ink); flex-wrap:wrap }
+.author { font-size:12px; font-weight:450; margin:0 0 5px; gap:8px; min-height:26px; color:var(--sub); flex-wrap:wrap }
 .author button { padding:3px; font-size:11px; color:var(--sub) }
-.author .speaker { font-weight:650; font-size:14px; color:var(--bright); padding:0; border-radius:3px }
-.author button.speaker:hover { color:var(--color); text-decoration:underline; text-underline-offset:3px; background:none }
-.speaker svg { position:absolute; left:0; top:0; width:33px; height:33px; padding:7px; color:var(--color); background:color-mix(in srgb,var(--color) 11%,var(--bg)); border:1px solid color-mix(in srgb,var(--color) 13%,transparent); border-radius:var(--radius) }
-.chair .speaker svg { left:13px; top:13px; color:var(--on); background:var(--accent) }
+.author .speaker { font-weight:600; font-size:13.5px; color:var(--bright); padding:0; gap:8px; border-radius:3px }
+.author button.speaker:hover { text-decoration:underline; text-underline-offset:3px; background:none }
+/* The provider mark: small and neutral beside the name. The chair's carries the accent. */
+.speaker svg { width:17px; height:17px; color:var(--sub) }
+.chair .speaker svg { color:var(--accent) }
 .picker button>svg { color:var(--color); width:18px; height:18px }
 .author .quote { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:400; padding:0; max-width:48% }
 .messageActions { display:flex; gap:4px; align-items:center; margin-left:auto }
@@ -199,7 +205,9 @@ article.summary .speaker,.author button[aria-pressed=true] { color:var(--accent)
 .error p,#notice,#stop { color:var(--warm); font-size:12px }
 article.flash { outline:1px solid var(--accent); outline-offset:4px }
 .source { display:inline; text-decoration:underline; text-underline-offset:2px; color:var(--accent); overflow-wrap:anywhere; padding:0; text-align:left; font:inherit }
-footer { position:relative; width:min(100%,calc(var(--measure) + 2 * var(--pad))); margin:0 auto; padding:9px var(--pad) 13px; background:var(--bg); border-top:1px solid var(--line) }
+footer { flex:none; position:relative; width:min(100%,calc(var(--measure) + 2 * var(--pad))); margin:0 auto; padding:6px var(--pad) 14px; background:var(--bg) }
+#writing { display:grid; gap:8px; max-width:var(--measure); margin:0 auto; padding-bottom:22px }
+#writing:empty { display:none }
 #latest { color:var(--accent); padding:5px 8px; font-weight:600 }
 #latest:hover { background:var(--wash) }
 #activity { color:var(--sub); font-size:11px; gap:7px }
@@ -209,18 +217,19 @@ footer { position:relative; width:min(100%,calc(var(--measure) + 2 * var(--pad))
 #status::before { content:''; display:block; flex:none; width:6px; height:6px; border-radius:50%; background:var(--sub) }
 .busy #status::before { background:var(--good); box-shadow:0 0 0 3px color-mix(in srgb,var(--good) 16%,transparent) }
 #extras { gap:6px; justify-content:start; flex:1 1 auto }
-#extras button,#stop { padding:5px 9px; border-radius:var(--corner); color:var(--sub); font-size:11.5px; border:1px solid var(--line); gap:5px }
+#extras button,#stop { padding:5px 11px; border-radius:999px; color:var(--sub); font-size:12px; border:1px solid var(--line); gap:5px }
 #extras button:hover:enabled { background:var(--card); color:var(--ink) }
 #extras #guide { max-width:45%; color:var(--accent); background:var(--wash); border-color:var(--edge) }
 #extras #newTopic { margin-left:auto }
 #extras svg { width:13px; height:13px }
 #stop { color:var(--warm); border-color:currentColor }
 #topicBar,#extras button[aria-pressed=true] { color:var(--accent); font-size:11px }
-article.you.boundary { border-top:2px solid var(--accent) }
+article.you.boundary { margin-top:58px }
+article.you.boundary::before { content:'New topic'; position:absolute; right:4px; bottom:calc(100% + 8px); font-size:12px; color:var(--sub); white-space:nowrap }
 #retries { display:contents }
 #retries button { color:var(--good) }
-#composer { padding:12px 13px 10px }
-#composer .mentionField { font-size:13.5px }
+#composer { padding:13px 14px 10px }
+#composer .mentionField { font-size:15px; line-height:1.5 }
 #composer,.mentionField { position:relative }
 .mentions .chair { color:var(--accent) }
 .mentions {
@@ -250,20 +259,21 @@ textarea,input { display:block; width:100%; background:var(--bg); border-radius:
 .highlights mark.chair { background:color-mix(in srgb,var(--accent) 32%,transparent) }
 #replyBar { color:var(--accent); justify-content:space-between; font-size:11px }
 .controls { gap:7px; justify-content:flex-start; color:var(--sub); margin-top:8px; flex-wrap:nowrap }
-.controls select { padding:3px 0; font-size:11.5px; max-width:min(32cqw,155px); text-overflow:ellipsis }
-.controls label { gap:3px; min-width:0; border:1px solid var(--line); border-radius:var(--corner); padding:1px 3px 1px 7px; font-weight:600 }
+.controls select { padding:4px 0; font-size:12px; max-width:min(32cqw,155px); text-overflow:ellipsis }
+.controls label { gap:4px; min-width:0; padding:2px 6px 2px 10px }
 .controls label:hover { background:var(--line) }
 .controls select:hover { background:none; color:inherit }
-.target { color:var(--accent) }
 .target select { color:var(--ink) }
-.mode:has([value=web]:checked) { color:var(--good) }
 .mode:has([value=full]:checked),.warning { color:var(--warm) }
 .shared { display:flex; gap:5px; align-items:center; margin-left:auto; font-size:11px }
 .shared svg { width:13px; height:13px }
-#send { flex:none; border-radius:var(--radius); height:33px; width:33px; padding:5px; margin-left:3px }
-#send svg { width:19px; height:19px; stroke-width:2.2 }
+#send { flex:none; height:34px; width:34px; padding:5px; margin-left:3px }
+#send svg { width:18px; height:18px; stroke-width:2.2 }
 #privacy,.fine { font-size:11px; color:var(--sub); margin-top:7px }
-#unsaved { flex:none; padding:8px 12px; background:var(--card); border-top:1px solid var(--warm); font-size:12px }
+#webBack { font-size:11px; padding:2px 8px; margin-left:4px }
+#atlas,#atlasGoal,#atlasClaimBox,.atlasWrap,#saveFailure { min-width:0; overflow-wrap:anywhere }
+#unsaved { flex:none; width:100%; display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; padding:6px var(--pad); background:linear-gradient(var(--card),var(--card)),light-dark(white,#181a1d); border-top:1px solid var(--warm); font-size:12px }
+#saveFailure { flex:1 1 240px }
 #unsaved button { color:var(--accent); padding:6px; border:1px solid var(--line); margin:4px 4px 0 0; white-space:normal }
 #notice { background:var(--card); padding:6px 12px; border-top:1px solid var(--line) }
 aside { flex:0 0 clamp(322px,36%,425px); padding:0 17px 18px; border-left:1px solid var(--line); background:var(--bar) }
@@ -281,22 +291,29 @@ aside button:not(.source,.primary) { border:1px solid var(--line) }
 #notesPane svg,#setupHeading svg { color:var(--accent) }
 /* Meeting outcomes and decision brief */
 .chairSettings { padding:13px 14px }
-.outcome,.decision { --tone:var(--accent) }
+.decision { --tone:var(--accent) }
 .decision[data-state=open] { --tone:var(--accent) }
 [data-state=waiting] { --tone:light-dark(#925800,#f0c16e) }
-[data-state=research] { --tone:light-dark(#326cc2,#87baff) }
+[data-state=research] { --tone:var(--accent) }
 [data-state=decided] { --tone:var(--good) }
 [data-state=archived],[data-state=open] { --tone:var(--sub) }
-.outcome {
-  display:inline-flex; align-items:center; gap:6px; padding:1px 4px 1px 9px;
-  border-radius:18px; background:color-mix(in srgb,var(--tone) 9%,transparent);
-  border:1px solid color-mix(in srgb,var(--tone) 21%,transparent); color:var(--tone);
+@media(max-width:815px) {
+  .mast:has(.outcome:not([hidden])) :is(#phone span,#archive:not(.closed) span,#new .meetingLabel) { display:none }
 }
-.outcome::before { content:''; width:7px; height:7px; border-radius:50%; background:var(--tone) }
-.outcome select { field-sizing:content; color:inherit; font-size:11.5px; font-weight:600; padding:4px 0; background:none }
+@media(max-width:620px) {
+  .mast:has(.outcome:not([hidden])) { gap:4px }
+}
+@media(max-width:485px) {
+  .mast:has(.outcome:not([hidden])) #new>span { display:none }
+  .mast:has(.outcome:not([hidden])) .brand { font-size:0; gap:0 }
+}
+@media(max-width:380px) {
+  .mast:has(.outcome:not([hidden])) { gap:2px }
+  .mast:has(.outcome:not([hidden])) #new { padding:5px 4px }
+  .outcome { padding-inline:6px }
+  .outcome::before { display:none }
+}
 .stateBox { margin-bottom:9px; padding-bottom:8px; border-bottom:1px solid var(--line) }
-.stateBox .row { justify-content:start; gap:5px 10px }
-.stateBox label { color:var(--sub); font-size:12px; font-weight:600 }
 .stateBox .fine { line-height:1.4; margin-top:4px; font-size:12px; overflow-wrap:anywhere }
 .stateBox .question { white-space:pre-wrap; color:var(--ink); border-left:2px solid var(--warm); padding-left:8px; user-select:text }
 #meetingHint.question { max-height:3em; overflow:auto }
@@ -306,6 +323,9 @@ aside button:not(.source,.primary) { border:1px solid var(--line) }
 #executeDialog label { display:block; font-weight:600; margin:12px 0 5px }
 #executeDialog select { display:block; width:100%; border:1px solid var(--edge); padding:8px; color:var(--ink); text-overflow:ellipsis }
 #executeDialog .fine,#execInstruction,#execFeedback,#execWarning { font-size:12px; line-height:1.45; user-select:text }
+#execEvidence { overflow-wrap:anywhere; margin-block:8px; font-size:12px }
+#execEvidence button { color:var(--accent); text-decoration:underline; white-space:normal; max-width:100%; overflow-wrap:anywhere }
+#execEvidence summary { cursor:pointer; margin-top:6px }
 #execDraft { line-height:1.5; margin-top:7px; min-height:8em; max-height:42vh; field-sizing:content }
 #executeDialog #execApproval { display:flex; gap:8px; font-weight:500; align-items:start }
 #approvePlan { margin:4px 0 0; width:auto; flex:none }
@@ -321,12 +341,11 @@ aside button:not(.source,.primary) { border:1px solid var(--line) }
 #topicFormat,#newFormat { color:var(--accent); border:1px solid var(--edge); padding:4px 7px }
 .formatRow { margin-top:12px }
 #formatHint { max-width:42em }
-article[data-phase] { margin-top:51px }
+/* A new round of the debate: a hairline and its name. */
+article[data-phase] { margin-top:74px }
 article[data-phase]::before {
-  content:attr(data-phase); position:absolute; top:-34px; left:0; right:0; height:24px;
-  text-transform:uppercase; letter-spacing:1.2px; font-size:10.5px; font-weight:650; color:var(--accent); padding-left:13px;
-  background:linear-gradient(var(--accent),var(--accent)) left center/3px 10px no-repeat;
-  display:flex; align-items:center;
+  content:attr(data-phase); position:absolute; bottom:calc(100% + 12px); left:0; right:0; padding-top:14px;
+  border-top:1px solid var(--line); font-size:12px; font-weight:500; color:var(--sub);
 }
 .planTools { margin-bottom:15px }
 #planPane #brief { margin:0; display:flex; padding:5px 7px; color:var(--sub); font-size:11px }
@@ -429,6 +448,8 @@ article[data-phase]::before {
 #manageChair { margin-left:auto }
 #chairHint { color:var(--ink) }
 #notes,.questionBox { margin:6px 0 }
+.questionBox,.questionBox textarea { border-radius:var(--radius) }
+.questionBox textarea,.questionBox .highlights { font-size:15px; line-height:1.5; padding:11px 12px }
 #notes { max-height:40vh; line-height:1.6; padding:12px; font-size:14px }
 #pins button,#thread button { background:var(--surface); border-left:2px solid var(--color,var(--edge)) }
 
@@ -497,7 +518,7 @@ dialog { max-height:94vh; width:min(94vw,465px); padding:clamp(13px,3vw,22px) }
 .more { font-size:12px; color:var(--ink); margin:13px 0 }
 .more summary { cursor:pointer; color:var(--sub) }
 .more summary:hover { color:var(--ink) }
-#start { width:100%; padding:9px; font-size:13px }
+#start { width:100%; padding:10px; font-size:13.5px; border-radius:10px }
 #syncPeople,#syncInvite { color:var(--accent) }
 #missing,#inviteStatus { line-height:1.6; white-space:pre-line }
 #missing:empty,#inviteStatus:empty { display:none }
@@ -535,16 +556,11 @@ dialog select { padding-left:0; color:var(--good) }
   #extras button svg { display:none }
   #extras button { padding:5px 6px }
   #extras #guide { max-width:88px }
-  article:not(.you) { padding-left:36px }
-  .speaker svg { width:28px; height:28px; padding:5px }
-  article.chair:not(.you) { padding:11px }
-  .chair .author { padding-left:35px; margin-bottom:8px }
-  .chair .speaker svg { left:10px; top:10px }
-  .author { gap:4px }
+  .author { gap:5px }
   .author small { font-size:10px; margin-right:1px }
   .messageActions { gap:1px }
   article:not(.summary) .searched span { display:none }
-  article p { font-size:13.5px }
+  article p { font-size:14.5px }
   .controls { gap:5px }
   .controls label { padding-left:4px; gap:1px }
   .controls select { font-size:11px; max-width:26cqw }
@@ -567,6 +583,151 @@ dialog select { padding-left:0; color:var(--good) }
   #composer { padding-block:7px }
   #topic { max-height:15vh }
 }
+/* Concise meeting brief. It and the discussion take turns in one pane. */
+:where(#atlas) { --tone:var(--accent) }
+#atlas { flex:none; min-height:0; overflow:auto; scrollbar-width:thin; scrollbar-color:color-mix(in srgb,var(--ink) 18%,transparent) transparent; padding:9px var(--pad) 6px; border-bottom:1px solid var(--line) }
+#atlas.brief { flex:1 1 0; padding-bottom:0; border-bottom:0; scrollbar-gutter:stable }
+#scroll[hidden] { display:none }
+.atlasWrap { max-width:var(--measure); margin:auto }
+.atlasHead { display:grid; grid-template-columns:auto minmax(0,1fr); gap:1px 8px; align-items:center }
+#atlasChip { justify-self:start; max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+#atlasChip:empty,#atlas:has(#atlasAnswer:not([hidden])) #atlasChip { display:none }
+#atlasChip,.atlasKind { font-size:12px; font-weight:600; padding:2px 7px; border-radius:5px; color:var(--tone); background:color-mix(in srgb,var(--tone) 13%,transparent) }
+#atlas[data-kind=research] .atlasKind { --tone:var(--warm) }
+#atlasGoal {
+  grid-column:1/-1; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+  color:var(--bright); font-size:14px; font-weight:600; line-height:1.38; letter-spacing:-.2px; overflow-wrap:anywhere; user-select:text
+}
+#atlas.brief .atlasHead { display:flex; align-items:baseline; gap:10px }
+#atlas.brief #atlasGoal { font-size:14px; font-weight:450; color:var(--ink); letter-spacing:0 }
+#atlas.brief .atlasLabel { flex:none }
+#atlasStatus,#atlasEvidence { display:flex; gap:7px; align-items:baseline; margin-top:7px; font-size:12px; color:var(--sub); overflow-wrap:anywhere }
+#atlasStatus::before { content:''; flex:none; width:6px; height:6px; border-radius:50%; background:var(--sub); transform:translateY(-1px) }
+#atlasStatus.running { color:var(--ink) }
+#atlasStatus.running::before { background:var(--good); box-shadow:0 0 0 3px color-mix(in srgb,var(--good) 16%,transparent) }
+#atlasEvidence { align-items:center; flex-wrap:wrap; font-size:13px; gap:3px 6px }
+#atlasAdvisorEvidence,#atlasRun,#atlasReview { margin-top:4px; font-size:13px }
+#atlasStatusMore { margin-top:7px; font-size:13px; color:var(--sub) }
+#atlasStatusMore>summary { cursor:pointer; overflow-wrap:anywhere; list-style:none }
+#atlasStatusMore>summary::-webkit-details-marker { display:none }
+#atlasStatusMore>summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+#atlasStatusMore[open] .atlasDetails { color:var(--sub) }
+#atlasStatusLine { margin:8px 0 0 14px; overflow-wrap:anywhere }
+#atlasClaimBox { margin-left:14px }
+#atlasTools { margin:6px 0 0 14px; overflow-wrap:anywhere }
+#atlasTools:empty { display:none }
+.searched.claimed { color:var(--warm) }
+article.note { border:1px dashed var(--edge) }
+.noteBadge { display:block; margin-bottom:4px; font-size:11.5px; font-weight:500; color:var(--sub) }
+#replaceDialog { max-width:440px }
+#replaceDialog h2 { margin:0 0 8px; font-size:16px }
+#toolHint:empty { display:none }
+.atlasOpenAll { margin-top:12px; user-select:text }
+.atlasReports.merged:not(:has(>#atlasStatusMore[open]))>:is(#atlasAdvisorEvidence,#atlasRun,#atlasReview,#atlasEvidence) { display:none }
+.atlasReports.merged:has(>#atlasStatusMore[open])>:is(#atlasEvidence,#atlasAdvisorEvidence,#atlasRun,#atlasReview) { margin-left:14px }
+#atlasNextStep { margin-top:10px }
+.atlasFlag { margin:0 0 4px; font-size:12px; font-weight:600; letter-spacing:.02em; color:var(--warm) }
+.atlasChange { margin-top:6px; font-size:14px; line-height:1.5; color:var(--sub) }
+.atlasChange strong { color:var(--ink); font-weight:600 }
+.atlasStep { color:var(--ink) }
+.atlasClaims { margin-top:14px; user-select:text }
+.atlasClaims .fullText { margin:0; font-size:14px; line-height:1.5; overflow-wrap:anywhere }
+.atlasClaims .fullText+.fullText,.atlasClaims li .fullText { margin-top:7px }
+#atlasReview.attention,#atlasRun:is([data-stop=blocked],[data-stop=no-progress],[data-stop=budget],[data-stop=time],[data-stop=host],[data-stop=incomplete]) { color:var(--warm) }
+.claimHead { font-size:13px; color:var(--sub) }
+.claimState { font-weight:600; color:var(--ink) }
+.claim:is([data-state=contradicted],[data-state=unsupported],[data-state=stale]) .claimState { color:var(--warm) }
+.claim[data-state=confirmed] .claimState { color:var(--good) }
+#topicHint:empty { display:none }
+#atlas.brief .atlasReports:has(> :not([hidden])) { margin-top:16px; padding-top:6px; border-top:1px solid var(--line) }
+#atlasEvidence svg { width:13px; height:13px }
+#atlasEvidence:is([data-status=partial],[data-status=unavailable]) { color:var(--warm) }
+#atlasEvidenceNote { flex-basis:100%; padding-left:20px; color:var(--ink); user-select:text }
+#atlasCancel { margin-left:auto; padding:3px 9px; border:1px solid currentColor; color:var(--warm); font-size:11.5px }
+.atlasBy { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:7px; font-size:14px; color:var(--bright) }
+.atlasBy>svg { width:21px; height:21px; padding:3px; border-radius:var(--corner); color:var(--on); background:var(--accent) }
+.atlasQuiet { font-size:12px; color:var(--sub) }
+.atlasBy time { margin-left:auto; font-size:12px; color:var(--sub); font-variant-numeric:tabular-nums }
+#atlasAnswer>.atlasText,#atlas[data-kind=research] .atlasProvisional p { font-size:17px; line-height:1.42; font-weight:600; color:var(--bright); text-wrap:pretty }
+.atlasText,.atlasPart p,.atlasPart li { white-space:pre-wrap; overflow-wrap:anywhere; user-select:text }
+.atlasPart { margin-top:12px }
+/* One heading style for every section of the brief: body size, modest weight, the same color. */
+.atlasPart h4 { margin:0 0 4px; font-size:14px; font-weight:600; line-height:1.4; color:var(--bright) }
+.atlasPart h5 { margin:10px 0 2px; font-size:13px; font-weight:600; color:var(--sub) }
+.atlasPart p,.atlasPart li { font-size:14px; line-height:1.5 }
+#atlasAnswer .source { font-size:inherit; font-weight:inherit }
+#atlasAnswer>.fine { font-size:12px }
+.atlasPart ul { margin:0; padding-left:17px }
+.atlasPart li+li { margin-top:3px }
+.atlasPart .fine { margin-top:3px }
+.caveats p strong { color:var(--ink); font-weight:600 }
+.caveats p+p { margin-top:4px }
+/* A quiet tint marks the next step. No border or colored heading competes with the answer. */
+.atlasNext { padding:8px 10px; border-radius:var(--corner); background:color-mix(in srgb,var(--good) 6%,transparent) }
+#atlas[data-kind=research] .atlasNext { background:color-mix(in srgb,var(--ink) 5%,transparent) }
+@container (max-width:619px) {
+  #atlasAnswer { margin-top:8px; padding-top:8px }
+  #atlasAnswer>.atlasText,#atlas[data-kind=research] .atlasProvisional p { font-size:16px }
+  .atlasPart { margin-top:8px }
+  .atlasPart h4 { margin-bottom:2px }
+  .atlasPart p,.atlasPart li { line-height:1.4 }
+  .atlasNext { padding:6px 9px }
+  #atlas.brief .atlasActions { margin-top:7px }
+}
+@container (min-width:620px) {
+  #atlas.brief .atlasWrap { max-width:740px; padding-top:8px }
+  #atlasAnswer { margin-top:16px; padding-top:16px }
+  #atlasAnswer>.atlasText,#atlas[data-kind=research] .atlasProvisional p { font-size:20px }
+  .atlasPart { margin-top:16px }
+  .atlasPart p,.atlasPart li { font-size:15px; line-height:1.55 }
+  .atlasPart h4 { font-size:15px }
+  .atlasNext { padding:12px 14px }
+  #atlasAnswer>.fine { font-size:13px }
+}
+.atlasActions { display:flex; flex-wrap:wrap; gap:2px 18px; margin-top:6px }
+/* A long answer scrolls under this row, so the way to the sources and the discussion never leaves the pane. */
+#atlas.brief .atlasActions { position:sticky; bottom:0; z-index:1; margin-top:12px; padding:6px 0 8px; border-top:1px solid var(--line); background:var(--bg) }
+#atlas.brief #atlasFull { padding-bottom:14px }
+.atlasActions button { min-height:30px; padding:4px 0; gap:4px; color:var(--accent); font-size:12.5px }
+.atlasActions button:hover:enabled { background:none; text-decoration:underline; text-underline-offset:3px }
+#atlasTalk { font-weight:600 }
+/* The brief already asks the open question. The status row keeps its Reply button. */
+#room:has(#atlas.brief[data-kind=question]) #meetingHint.question { display:none }
+#atlasFull { margin-top:5px; border-top:1px solid var(--line) }
+#atlasFull .planLink { margin-top:9px; padding:0; color:var(--accent); font-size:11.5px }
+#atlasFull .planLink svg { width:13px; height:13px }
+.evidence { list-style:none; margin:0; padding:0 }
+.evidence li { padding:7px 0; border-bottom:1px solid var(--line) }
+.evidence li:last-child { border-bottom:0 }
+.evidence li+li { margin-top:0 }
+.evidence strong { color:var(--ink); font-weight:600 }
+.evidenceMeta { display:block; font-size:11px; color:var(--sub) }
+.staleMark { color:var(--warm); font-weight:600 }
+.evidenceText { margin-top:2px; color:color-mix(in srgb,var(--ink) 80%,var(--sub)) }
+#plan .evidence p,#plan .evidence li { font-size:12px; line-height:1.5; user-select:text }
+#launch .setupOptions { margin:16px 0 0; padding-top:6px; border-top:1px solid var(--line) }
+#launch .setupOptions>summary { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 10px; min-height:34px; padding:7px 0; cursor:pointer; color:var(--sub); font-size:12px }
+#launch .setupOptions>summary>span:first-child { font-size:12.5px; font-weight:600; color:var(--ink) }
+#launch .setupOptions>summary:hover>span:first-child { color:var(--accent) }
+#optionsSummary { color:var(--ink); overflow-wrap:anywhere }
+#launch .setupOptions[open]>summary { margin-bottom:4px }
+#launch .setupOptions>.setupLinks { border-bottom:0; padding-bottom:0; margin-bottom:4px }
+#launch #startHint:empty { display:none }
+#launch #replace { border-top:0; padding-top:0 }
+/* Keep the composer and save recovery in their own rows. Only the text scrolls. */
+@media(max-height:480px) {
+  #atlas.brief .atlasActions { position:static }
+  #atlas:not(.brief) { max-height:20dvh }
+  #topic { max-height:32px }
+  #unsaved { max-height:24dvh; overflow:auto; line-height:1.25; padding-block:4px }
+  #unsaved button { padding:3px 6px; margin:0 }
+  #activity { max-height:44px; overflow:auto }
+}
 #sharedProject { display:block; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--accent); padding:2px 4px; margin-bottom:4px }
 #sharedProject[hidden] { display:none }
-@media(prefers-reduced-motion:reduce) { button,#composer { transition:none } }
+@media(prefers-reduced-motion:reduce) { button,#composer,.atlasActions svg { transition:none } }
+#launch .setupOptions>summary { list-style:none }
+#launch .setupOptions>summary::-webkit-details-marker { display:none }
+#launch .setupOptions>summary::after { content:''; flex:none; order:1; margin-left:auto; width:6px; height:6px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:translateY(-2px) rotate(45deg) }
+#launch .setupOptions[open]>summary::after { transform:translateY(1px) rotate(225deg) }
+#optionsSummary { order:2; flex-basis:100% }

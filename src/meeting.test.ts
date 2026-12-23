@@ -333,7 +333,7 @@ test('Continue and reactions identify the trigger without inventing host message
   },()=>{})
   assert.equal(turns.length,4)
   for(const turn of turns) assert.equal(turn.prompt.split('Describe the garden.').length,2)
-  assert.match(turns[0].prompt,/selected Continue without posting/)
+  assert.match(turns[0].prompt,/There is no new human message/)
   assert.match(turns[3].prompt,/No new human message/)
 })
 

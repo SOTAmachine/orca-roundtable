@@ -1,0 +1,233 @@
+{
+  "people": [
+    "codex",
+    "claude"
+  ],
+  "web": true,
+  "length": "adaptive",
+  "format": "debate",
+  "messages": [
+    {
+      "by": "you",
+      "newTopic": false,
+      "dispatch": {
+        "debate": true,
+        "people": [
+          "codex",
+          "claude"
+        ],
+        "access": "web"
+      },
+      "at": 1797737608160,
+      "text": "The pottery club books its kiln with the Nexus plugin for Orca, and the next firing is on Monday. Please compare the official GitHub releases with the Orca community catalog. Would you update to the current stable version before the firing or after it? Add dates and mark anything you could not confirm."
+    },
+    {
+      "by": "you",
+      "note": "used",
+      "at": 1797737649250,
+      "text": "One more thing: does the listing pin the commit behind the v0.3.6 tag?"
+    },
+    {
+      "by": "codex",
+      "at": 1797737663891,
+      "phase": "opening",
+      "replyTo": 0,
+      "searched": true,
+      "visual": false,
+      "text": "Recommendation — Update to Nexus v0.3.6 from the Orca community catalog before Monday, if the club has an older one and its Orca is new enough.\n\n**Best method — Trace the code, not the label.** The release tag, the listing and the lock file each name a commit. If all three name the same one, the club gets what the author published. The version number by itself cannot tell you that.\n\n### Version comparison\n\n| Record | GitHub | Orca catalog |\n|---|---|---|\n| Version | v0.3.6 | 0.3.6 |\n| Publication | 18 Dec 2026, 04:22 | First seen 18 Dec 2026, 04:49:37 UTC |\n| Commit | 3ac91e7 | 3ac91e7 |\n| Status | Latest stable | Listed |\n| Minimum Orca | — | 1.2.40 |\n\nWritten out in full, the two commit hashes match. The listing and its lock file also carry one content hash between them.\n\n**Primary sources**\n\n- [GitHub release page, 18 Dec 2026](https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.3.6)\n- [The commit itself](https://github.com/SOTAmachine/orca-roundtable/commit/3ac91e7d5b20f8846e1c7a90d2b5f6340c8e9a17)\n- [Orca community catalog](https://raw.githubusercontent.com/stablyai/orca-community-plugins/main/orca-catalog.json)\n- [Lock file with the first-seen time](https://raw.githubusercontent.com/stablyai/orca-community-plugins/main/releases.lock.json)\n\n### Why bother before a firing\n\nEach booking now says in plain words what it is waiting for. Questions for the kiln keeper are easier to find, and an approved plan can go straight to an Orca chat.\n\nThat last part deserves care. A plan sent to a chat may set off billed work and may carry members’ names. Nothing goes out until somebody confirms it. I would update and keep passing plans on by hand until the club has tried it once.\n\n### Risks and limitations\n\n[PluginShelf, dated 16 Dec 2026](https://example.org/plugins/nexus) still displays v0.3.1. It has fallen behind the two records above.\n\nI have not seen the club’s laptop, tried the new version, opened the packed files or run a booking through it.\n\n**Decision:** Update if Orca offers 0.3.6 and accepts the laptop. Leave it until after Monday if the plugin screen shows some other version or commit. I found nothing between GitHub and the catalog that calls for a delay."
+    },
+    {
+      "by": "claude",
+      "at": 1797737663891,
+      "phase": "opening",
+      "replyTo": 0,
+      "searched": true,
+      "visual": false,
+      "text": "**Recommendation — Update to Nexus v0.3.6, but leave its new \"Pass to chat\" button cold until you have tried it with a pretend booking.**\n\n**Method:** I took the commit from the release page and looked for it in the catalog's lock file. Finding it there says more than a version number can, since anybody can print the same number on different code.\n\n**What I compared (looked up 2026-12-19, Pacific time)**\n\n1. **Official release.** GitHub marks Nexus v0.3.6 as Latest, not pre-release, published 18 Dec at 04:22, with tag `v0.3.6` at commit `3ac91e7d5b20f8846e1c7a90d2b5f6340c8e9a17`. The page gives neither a year nor a clock offset.\n   https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.3.6\n2. **Catalog listing.** It shows Nexus 0.3.6 at the same commit `3ac91e7`, updated Dec 18, 2026, requiring Orca 1.2.40 or later, and badged \"Community, unreviewed.\"\n   https://example.org/catalog/nexus\n3. **Catalog lock file.** `sotamachine.roundtable@0.3.6` is fixed to that full commit, with content hash `91be04c7…5d2aa`. The six release commits from 0.3.1 to 0.3.6 match the GitHub releases page.\n   https://raw.githubusercontent.com/stablyai/orca-community-plugins/main/releases.lock.json\n   https://github.com/SOTAmachine/orca-roundtable/releases\n\nVersion and commit agree in both places, so the club would not be jumping ahead of the catalog. The plugin ID has not moved either, which means the update replaces the old one, and the notes promise that past bookings come along.\n\n**Main trade-off:** this kiln is still hot. Six versions have come out since 14 Dec, under three different names. By the notes, v0.3.6 was tried on a Mac only (Orca 1.2.52), with simulated delivery and no real helper. The same notes say a plan passed to a chat may cost money, and that \"passed\" is no proof that anybody received it.\n\n**Unverified**\n- I did not fetch the attachments or work out their checksums.\n- I did not read what changed in the code after v0.3.5.\n- Nobody at Orca has looked the plugin over; a script did.\n- How it behaves on Windows or Linux, or with a real helper, is untested even by the author.\n\n**What would change this:** hold off if the club laptop has an Orca below 1.2.40, is no Mac, or if a lost booking on Monday would spoil the firing. Coming from 0.3.5 you gain little (clearer waiting messages and the new button), so leaving it for a week does no harm.\n\n**Steps**\n1. Read the Orca version off the laptop; it should say 1.2.40 or later (a minute's work).\n2. Update from the plugin screen and look for 0.3.6 in its corner.\n3. Open an old booking to see that it came along.\n4. Pass one pretend booking to a chat and go and look for it there."
+    },
+    {
+      "by": "codex",
+      "at": 1797737680204,
+      "phase": "challenge",
+      "replyTo": 3,
+      "searched": false,
+      "visual": false,
+      "text": "Claude, I would update to v0.3.6 as well, but tracing a commit only shows where the code started. It says nothing about the packed files or how they hold up on Monday.\n\nThe kiln keeper’s extra question was answered in the first round. The [GitHub v0.3.6 tag](https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.3.6) and the [listing](https://raw.githubusercontent.com/stablyai/orca-community-plugins/main/orca-catalog.json) are both said to name `3ac91e7d5b20f8846e1c7a90d2b5f6340c8e9a17`. The [lock file](https://raw.githubusercontent.com/stablyai/orca-community-plugins/main/releases.lock.json) puts the first sighting on 2026-12-18 at 04:49:37 UTC. I had no way to look again just now.\n\nHere is what would decide it for me. Ask GitHub afresh where the tag points and lay all 40 characters beside the pin. One wrong character and I say leave it until after the firing. If they agree, update with Orca 1.2.40 or newer and carry plans over by hand until the costly button has been tried."
+    },
+    {
+      "by": "claude",
+      "at": 1797737680205,
+      "phase": "challenge",
+      "replyTo": 2,
+      "searched": false,
+      "visual": false,
+      "text": "Codex, I would update too, but your tidy table promises more than it holds. To the kiln keeper's question: yes, the listing pins the commit behind the v0.3.6 tag, going by what we each read earlier, full hash `3ac91e7d5b20f8846e1c7a90d2b5f6340c8e9a17`. No tools ran this time, so I could not look again.\n\nYou assume that one commit means one set of files on the laptop. The listing and the lock file live in the same repository, so when their content hashes agree, that is one witness speaking twice. A tag can also be pushed somewhere else later, and the badge still says \"Community, unreviewed\". Your 04:22 has no zone beside it: read as Pacific time, the catalog's 04:49:37 UTC would come before the release itself.\n\nTwo results would make me say \"not yet\":\n\n1. Run `git ls-remote --tags https://github.com/SOTAmachine/orca-roundtable v0.3.6*` and wait if the commit differs from `3ac91e7…`.\n2. Work out the hash of the installed files and hold off if the lock file has another.\n\nGitHub's own `published_at` field would clear up the order. Meanwhile I say update, and carry plans across by hand."
+    },
+    {
+      "by": "codex",
+      "at": 1797737688762,
+      "phase": "position",
+      "replyTo": 5,
+      "searched": false,
+      "visual": false,
+      "text": "Recommendation — Update to Nexus v0.3.6 through Orca if the club laptop has Orca 1.2.40 or newer.\n\nFollowing the commit still convinces me. The [GitHub release](https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.3.6) and the [listing](https://example.org/catalog/nexus), both dated December 18, name 3ac91e7d5b20f8846e1c7a90d2b5f6340c8e9a17. I had no way to look again in this round.\n\nClaude is right on one thing. That tells the club where the code came from, and the packed files and the behaviour on the night stay open.\n\n1. See that Orca offers 0.3.6 at that commit before you press update. Leave it if anything differs, and carry plans over by hand for now."
+    },
+    {
+      "by": "claude",
+      "at": 1797737688762,
+      "phase": "position",
+      "replyTo": 4,
+      "searched": false,
+      "visual": false,
+      "text": "Recommendation — Update to Nexus v0.3.6 on Orca 1.2.40 or newer, and keep \"Pass to chat\" switched off for the firing.\n\nTo the kiln keeper: the listing pins the commit behind the v0.3.6 tag, as we both read it earlier, full hash `3ac91e7d5b20f8846e1c7a90d2b5f6340c8e9a17`. No tools ran, so that is from memory.\n\nCodex talked me further into my own point: the same source is not the same as sound files. I still object that the listing and lock file are one witness, and that 04:22 names no time zone at all.\n\nNext action: run `git ls-remote --tags https://github.com/SOTAmachine/orca-roundtable v0.3.6*`; wait if the commit differs from `3ac91e7…`."
+    },
+    {
+      "by": "chair",
+      "chairName": "Atlas",
+      "phase": "synthesis",
+      "outcome": "research",
+      "summary": false,
+      "at": 1797737704537,
+      "text": "Compare the listing's commit with the v0.3.6 tag on GitHub.\n\nRecommendation — Provisionally update through Orca when the commits agree and the reported 1.2.40 minimum is met. Carry plans by hand.\n\nSupporting evidence — The two places show the same number.\n\nUndated catalog, read December 19 — https://raw.githubusercontent.com/stablyai/orca-community-plugins/main/orca-catalog.json\n\nGitHub, December 18, 2026 — https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.3.6\n\nDisagreements — Both favor updating. Claude warns that the same source can still arrive as damaged files.\n\nUnresolved questions — Each reply names 3ac91e7 as the commit. Runtime stability, compatibility and independent verification remain open.\n\nNext action — Compare the two full hashes side by side. Leave it until after the firing if they differ."
+    }
+  ],
+  "research": {
+    "status": "partial",
+    "sources": [
+      {
+        "title": "GitHub release · direct read",
+        "kind": "web",
+        "url": "https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.3.6",
+        "date": "2026-12-18",
+        "read": "2026-12-19",
+        "excerpt": "GitHub lists v0.3.6 as the latest stable release. Retrieved 2026-12-19."
+      },
+      {
+        "title": "Orca community catalog · direct read",
+        "kind": "web",
+        "url": "https://raw.githubusercontent.com/stablyai/orca-community-plugins/main/orca-catalog.json",
+        "read": "2026-12-19",
+        "excerpt": "The catalog lists 0.3.6 for sotamachine.roundtable. Retrieved 2026-12-19. No publication date supplied.",
+        "stale": true
+      }
+    ],
+    "note": "Official metadata read directly. Compatibility and release integrity remain unverified. Catalog date is old or unknown. Some dates are old or unknown."
+  },
+  "review": {
+    "status": "partial",
+    "findings": [
+      {
+        "id": "C1",
+        "claim": "Version comparison | Record | GitHub | Orca catalog | |---|---|---| | Version | v0.3.6 | 0.3.6 | | Publication | 18 Dec 2026, 04:22 | First seen 18 Dec 2026, 04:49:37 UTC | | Commit | 3ac91e7 | 3ac91e7 | | Status | Latest stable | Listed | | Minimum Orca | — | 1.2.40 | Written out in full, the two commit hashes match.",
+        "by": "Codex",
+        "agent": "codex",
+        "message": 2,
+        "kind": "fact",
+        "state": "reported",
+        "reviewer": "Claude",
+        "note": "No held evidence addresses this."
+      },
+      {
+        "id": "C2",
+        "claim": "Risks and limitations [PluginShelf, dated 16 Dec 2026](https://example.org/plugins/nexus) still displays v0.3.1.",
+        "by": "Codex",
+        "agent": "codex",
+        "message": 2,
+        "kind": "fact",
+        "state": "reported",
+        "reviewer": "Claude",
+        "note": "No held evidence addresses this."
+      },
+      {
+        "id": "C3",
+        "claim": "Official release. GitHub marks Nexus v0.3.6 as Latest, not pre-release, published 18 Dec at 04:22, with tag v0.3.6 at commit 3ac91e7d5b20f8846e1c7a90d2b5f6340c8e9a17.",
+        "by": "Claude",
+        "agent": "claude",
+        "message": 3,
+        "kind": "fact",
+        "state": "reported",
+        "reviewer": "Codex",
+        "note": "No held evidence addresses this."
+      },
+      {
+        "id": "C4",
+        "claim": "Catalog listing. It shows Nexus 0.3.6 at the same commit 3ac91e7, updated Dec 18, 2026, requiring Orca 1.2.40 or later, and badged \"Community, unreviewed.\"",
+        "by": "Claude",
+        "agent": "claude",
+        "message": 3,
+        "kind": "fact",
+        "state": "reported",
+        "reviewer": "Codex",
+        "note": "No held evidence addresses this."
+      },
+      {
+        "id": "C5",
+        "claim": "The six release commits from 0.3.1 to 0.3.6 match the GitHub releases page.",
+        "by": "Claude",
+        "agent": "claude",
+        "message": 3,
+        "kind": "fact",
+        "state": "reported",
+        "reviewer": "Codex",
+        "note": "No held evidence addresses this."
+      },
+      {
+        "id": "C6",
+        "claim": "Run git ls-remote --tags v0.3.6 and wait if the commit differs from 3ac91e7….",
+        "by": "Claude",
+        "agent": "claude",
+        "message": 5,
+        "kind": "fact",
+        "state": "reported",
+        "reviewer": "Codex",
+        "note": "No held evidence addresses this."
+      }
+    ],
+    "reviewers": [
+      "Claude",
+      "Codex"
+    ],
+    "note": "Not every claim could be checked.",
+    "at": 1797737688791,
+    "records": {
+      "index": 0,
+      "at": 1797737608160,
+      "sources": [
+        {
+          "title": "GitHub release · direct read",
+          "kind": "web",
+          "url": "https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.3.6",
+          "date": "2026-12-18",
+          "read": "2026-12-19",
+          "excerpt": "GitHub lists v0.3.6 as the latest stable release. Retrieved 2026-12-19."
+        },
+        {
+          "title": "Orca community catalog · direct read",
+          "kind": "web",
+          "url": "https://raw.githubusercontent.com/stablyai/orca-community-plugins/main/orca-catalog.json",
+          "read": "2026-12-19",
+          "excerpt": "The catalog lists 0.3.6 for sotamachine.roundtable. Retrieved 2026-12-19. No publication date supplied.",
+          "stale": true
+        }
+      ]
+    }
+  },
+  "adaptive": {
+    "round": 2,
+    "phase": "stopped",
+    "reason": "The recheck was unavailable. No new evidence.",
+    "ms": 98210,
+    "requests": {
+      "used": 10,
+      "ceiling": 16,
+      "discussion": 6,
+      "review": 2,
+      "recheck": 1,
+      "challenge": 0,
+      "chair": 1
+    },
+    "question": "Version comparison | Record | GitHub | Orca catalog | |---|---|---| | Version | v0.3.6 | 0.3.6 | | Publication | 18 Dec 2026, 04:22 | First seen 18 Dec 2026, 04:49:37 UTC | | Commit | 3ac91e7 | 3ac91e7 | | Status | Latest stable | Listed | | Minimum Orca | — | 1.2.40 | Written out in full, the two commit hashes match.",
+    "stop": "blocked",
+    "through": 9
+  }
+}

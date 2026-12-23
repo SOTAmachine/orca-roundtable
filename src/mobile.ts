@@ -1,47 +1,97 @@
+import { shownReview } from './releaseCheck.ts'
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createServer, type ServerResponse } from 'node:http'
 import type { OrcaWorkerApi } from 'orca/worker'
-import { ids, chatIdentity, needsFull, speaker, phoneControls, type Agent, type PhoneStart, type Roster, type PhoneControl, type PhoneActivity, type PhoneIssue, type PhoneLineup } from './protocol.ts'
-import { capacity, restore, topicLayout, topicMessages, retryTargets, debateRecovery, type Room } from './meeting.ts'
+import { ids, chatIdentity, needsFull, speaker, phoneControls, claimsSearch, runMark, type Agent, type PhoneStart, type Roster, type PhoneControl, type PhoneActivity, type PhoneIssue, type PhoneLineup } from './protocol.ts'
+import { aloneLabel, capacity, restore, meetingTools, webHint, webOffLine, webOn, controlStamp, topicLayout, topicMessages, retryTargets, debateRecovery, type Room } from './meeting.ts'
 import { mentionOptions, mentions } from './mentions.ts'
-import { isCurrentBrief, planSections, perspectives, planResult, title, splitLinks } from './brief.ts'
-import { meetingState, states } from './outcomes.ts'
+import { answersOf, openingBefore } from './peer.ts'
+import { advisorLine, advisorReports, isCurrentBrief, roomSections, perspectives, planResult, title, splitLinks } from './brief.ts'
+import { meetingState } from './outcomes.ts'
+import { meetingStatus } from './status.ts'
 import { local } from './chair.ts'
 import { openPanel } from './launcher.ts'
 import { defaultFocus, focusLayout } from './focus.ts'
+import { atlasBrief } from './atlasView.ts'
+import { deeperOffer, runningAdaptive } from './adaptive.ts'
+import { savedResearch } from './research.ts'
+import { reviewLine, stateLabels } from './evidenceReview.ts'
+import { activeResearch } from './researchWorker.ts'
+import type { Research } from './protocol.ts'
 import { parseStart, phoneLauncher, offeredModels, type PhoneCatalog, type Options } from './phone.ts'
 
+// Rebuild phone metadata. Provider titles, excerpts, project matches and
+// free-form notes are desktop data, even when supplied by an old snapshot.
+function phoneResearch(value?:Research):Research|undefined{
+  if(!value || !Array.isArray(value.sources)) return
+  if(value.status==='searching' || value.status==='cancelled') return {status:value.status,sources:[]}
+  const web=value.sources.slice(0,5).filter(row=>row?.kind==='web')
+  const checked=savedResearch({status:value.status,sources:web},false)
+  if(!checked) return
+  const sources=checked.sources.flatMap(({url,date,stale})=>{
+    if(!url || /(?:secret|private|internal|auth|password|token|signature|api[-_]?key|localhost|[a-z0-9]{32,})/i.test(url) ||
+       /(?:^|\/)[^/]*_[^/]*(?:\/|$)/.test(url)) return []
+    return [{kind:'web' as const,title:new URL(url).hostname,url,...(date?{date}:{}),...(stale?{stale:true}:{})}]
+  }).slice(0,3)
+  if(!sources.length){
+    const reason=typeof value.note==='string' && /^(Web not checked|Search reported|Search unconfirmed)\./.exec(value.note)?.[0]
+    if(!web.length && value.sources.length && !reason) return
+    return {status:'unavailable',sources:[],note:(reason?reason+' ':'')+'No public citations available.'}
+  }
+  const partial=checked.status!=='ready' || sources.length!==web.length
+  return {status:partial?'partial':'ready',sources,...(partial?{note:'Public evidence may be incomplete or out of date.'}:{})}
+}
+
 // Only display data crosses into the paired browser, never the worker bridge.
-export function mobileView(room:Room,chair?:string) {
+export function mobileView(room:Room,chair?:string,viaOpenCode?:Agent[],activity?:PhoneActivity) {
   const result = planResult(room)
+  const research=phoneResearch(room.research)
   const layout=topicLayout(room.messages)
   const topic = room.messages.slice(layout.at(-1)?.start ?? 0)
   const chairName=chair ?? [...room.messages].reverse().find(m=>m.by==='chair')?.chairName
   const index = (m:Room['messages'][number])=>room.messages.indexOf(m)
+  const card=atlasBrief(room)
   return {
-    title:title(room), status:states[meetingState(room)], notes:room.notes,
+    title:title(room), status:meetingStatus(room,activity), notes:room.notes,
+    // Claim text, author and state cross to the phone. Source titles and dates stay on the desktop.
+    atlas:{...card,recordSources:undefined,claims:card.claims.map(({state,text,by,checked,cut,message,unparsed,match})=>({state,text,by,checked,...(unparsed?{unparsed}:{}),...(match?{match}:{}),...(cut?{cut}:{}),...(message===undefined?{own:true}:{})})),
+      ...(card.plain?{plain:{...card.plain,checked:card.plain.checked.map(fact=>({text:fact.text,date:''}))}}:{})},
+    advisorEvidence:advisorLine(advisorReports(room.messages)),
+    // Plain tool status for the current topic. Settings only, nothing private.
+    tools:meetingTools(room,{viaOpenCode,chair:room.autoChair || topic.some(m=>m.by==='chair')?chairName:undefined}),
+    // Counts, states and claims already visible in the chat. Sources, quotes
+    // and links from the review stay on the desktop.
+    // The rows and the count are the ones the card lists, as plain words.
+    ...(room.review && !card.audit?{review:{line:card.reviewLine ?? reviewLine(room.review),attention:room.review.status!=='reviewed' ||
+      room.review.findings.some(f=>f.state!=='confirmed' && f.state!=='reported'),
+      rows:card.claims.filter(c=>!c.unparsed).map(claim=>({...(claim.match?{match:claim.match}:{}),state:claim.message===undefined?'Chair statement, not checked':stateLabels[claim.state],by:claim.by,claim:claim.text,...(claim.message===undefined?{}:{source:claim.message})}))}}:{}),
+    ...(research?{research}:{}),
     requests:room.usage?.reduce((sum,row)=>sum+row.requests,0)??0,
     messages:room.messages.map((m,i)=>({
       name:speaker(m), role:m.by==='chair'?'chair':m.by==='you'?'host':'advisor',
       handles:mentions(m.text,chairName).map(h=>m.text.slice(h.start,h.end)).sort((a,b)=>b.length-a.length),
-      icon:chatIdentity(m.by,m.model),searched:!!m.searched,visual:!!m.visual,newTopic:layout[i].newTopic,
+      icon:chatIdentity(m.by,m.model),searched:!!m.searched,
+      ...(!m.searched && !m.error && m.by!=='you' && m.by!=='chair' && claimsSearch(m.text)?{claimed:true}:{}),visual:!!m.visual,newTopic:layout[i].newTopic,
       replyTo:layout[i].replyTo,
+      ...(m.peers?{answers:answersOf(m).map(({letter,by,name})=>({letter,name,at:openingBefore(room.messages,i,by)}))}:{}),
+      ...(m.note?{note:m.note}:{}),
       ...focusLayout(m,room.focus), at:m.at, pinned:room.pins.includes(i),
-      label:m.error?'Unavailable':m.by==='chair'?(m.earlierReview?'Earlier review':'Chair'):m.phase==='opening'?'Independent view':
-        m.phase==='challenge'?'Challenge':m.summary?'Summary':''
+      label:m.error?'Unavailable':m.by==='chair'?(m.earlierReview?'Earlier review':i===card.source && !card.chair?'Original reply · see the discussion review':'Chair'):m.phase==='opening'?(m.alone?aloneLabel:'Independent view'):
+        m.phase==='challenge'?'Challenge':m.phase==='position'?'Final position':m.summary?'Summary':''
     })),
     links:[...new Set(topic.filter(m=>!m.error).flatMap(m=>splitLinks(m.text).flatMap(p=>p.url?[p.url]:[])))],
     question:topic[0]?.text,
-    decision:result ? {name:speaker(result), source:index(result), earlier:!isCurrentBrief(room,result), sections:planSections(result)} : null,
+    decision:shownReview(room) ? {name:'Nexus',source:card.source,earlier:false,sections:card.sections} :
+      result ? {name:speaker(result), source:index(result), earlier:!isCurrentBrief(room,result), sections:roomSections(room,result)} : null,
     perspectives:perspectives(room).map(index),
     challenges:topic.filter(m=>m.phase==='challenge' && !m.error).map(index)
   }
 }
 
-type Participation = {chair?:string;viaOpenCode?:Agent[];people?:Agent[];send:(text:string,confirmLate?:()=>void)=>Promise<boolean>
-  control?:(action:PhoneControl)=>Promise<boolean>;activity?:PhoneActivity}
-class MobileError extends Error {
+type Participation = {chair?:string;viaOpenCode?:Agent[];people?:Agent[];send:(text:string,confirmLate?:()=>void,note?:number)=>Promise<boolean>
+  control?:(action:PhoneControl,stamp?:string)=>Promise<boolean>;activity?:PhoneActivity}
+export class MobileError extends Error {
   issue:PhoneIssue
   constructor(issue:PhoneIssue){super(issue);this.issue=issue}
 }
@@ -58,7 +108,22 @@ type Lobby = {
   left:()=>void
 }
 
-function composer(room:Room, options:Participation) {
+// The room the phone is shown. A normal restore shows an unfinished Adaptive meeting as stopped, which is right once Nexus has closed.
+// While the desktop panel that owns this phone session reports the meeting as running, the saved round is shown as it is.
+// A paused meeting is still in progress: it can be resumed, and a message typed meanwhile is a note for it. Only a meeting
+// that is neither running nor paused is shown from its saved, closed state.
+export const liveRun=(activity:string|undefined)=>activity==='running' || activity==='checking' || activity==='paused'
+export function phoneRoom(saved:unknown,running:boolean):Room{
+  const room=restore(saved,[...ids])
+  const live=running && room.messages.length?runningAdaptive(saved):undefined
+  if(live){
+    room.adaptive=live
+    room.length='adaptive'
+  }
+  return room
+}
+
+export function composer(room:Room, options:Participation) {
   // Determine handles against the full desktop lineup before hiding
   // unavailable seats. Otherwise a free model can acquire the API's handle.
   const people = room.people
@@ -77,13 +142,24 @@ function composer(room:Room, options:Participation) {
   }) : []
   const advisors=choices.flatMap(c=>c.id==='chair'?[]:[c.id])
   const recovery=debateRecovery(room,advisors)
-  const resume=recovery.action==='resumeViews'?'Resume views':recovery.action==='challenges'?'Run challenges':undefined
+  const pending=recovery.hostIndex>=0 && recovery.hostIndex===room.messages.length-1
+  const offer=options.control && recovery.action==='continue' && !pending?deeperOffer(room,advisors,!!options.chair && room.autoChair):undefined
+  const resume=recovery.action==='resumeViews'?'Resume views':recovery.action==='challenges'?'Run challenges':pending?'Answer pending message':offer?.label
   const canBrief=room.messages.length<capacity && meetingState(room)!=='archived' &&
     (room.chairId ? !!options.chair : choices.some(c=>c.id!=='chair')) &&
     topicMessages(room.messages).some(m=>m.by!=='you' && !m.error)
-  const management=options.control?{retries,resume,action:recovery.action,canBrief,canAdd:room.messages.length<capacity,
-    incomplete:!recovery.canRun}:{}
-  return {mentions,authors,blocked,...management,web:room.web,focus:room.focus??defaultFocus,project:!!room.projectId}
+  // Fixed lines only: web search turned off by a note, or the reminder after an unclear note. Never the note itself.
+  const webLine=meetingState(room)==='archived'?'':webHint(room)
+  const management=options.control?{retries,resume,action:recovery.action!=='continue'?recovery.action:pending?'answer':offer?'deeper':undefined,canBrief,canAdd:room.messages.length<capacity,
+    incomplete:!recovery.canRun,webBack:webLine===webOffLine && room.messages.length<capacity,
+    // Sent back with every control. The desktop refuses one pressed in an earlier topic or before the restriction last changed.
+    stamp:controlStamp(room)}:{}
+  // While an Adaptive meeting runs, a phone message is added as a note. It never ends the meeting.
+  const run=(room as {adaptive?:{stop?:string}}).adaptive
+  const guiding=(room as {length?:string}).length==='adaptive' && !!run && !run.stop
+  // run: which meeting a note would join. The phone sends it back with the note.
+  const mark=guiding?runMark(room.messages):undefined
+  return {mentions,authors,blocked,guiding,...(mark!==undefined?{run:mark}:{}),...management,web:webOn(room),...(webLine?{webLine}:{}),focus:room.focus??defaultFocus,project:!!room.projectId}
 }
 
 // Orca streams the desktop browser. The one-use URL admits one stream. Only
@@ -96,6 +172,9 @@ export async function openViewer(initial:Room|undefined, ended:()=>void, lifetim
   const brand = readFileSync(new URL('./brand.css',import.meta.url),'utf8')
   const html = readFileSync(new URL('./mobile.html',import.meta.url),'utf8')
     .replace('__BRAND_CSS__',()=>brand).replace('__SYMBOLS__',()=>symbols)
+    .replace('__BLOCKS_JS__',()=>readFileSync(new URL('./blocks.ts',import.meta.url),'utf8').replace(/^export /gm,''))
+    // The typed-in reveal, the same file the desktop panel imports. It is plain JavaScript once the export words are gone.
+    .replace('__REVEAL_JS__',()=>readFileSync(new URL('./reveal.ts',import.meta.url),'utf8').replace(/^export /gm,''))
   const nonce = randomBytes(18).toString('base64')
   let ticket = randomBytes(32).toString('hex')
   let grant=''
@@ -113,13 +192,17 @@ export async function openViewer(initial:Room|undefined, ended:()=>void, lifetim
   let latestAttempt:string|undefined
   let sending = false
   let blocked = false
+  // What the desktop last reported. A view-only phone gets it too and has no controls.
+  let live:PhoneActivity|undefined
   function serialize(room:Room) {
     currentRoom=room
     const editor = participation && composer(room,participation)
     blocked = !!editor?.blocked
-    return JSON.stringify({...mobileView(room,participation?.chair),editor,canLeave:!!lobby,
+    const activity=live ?? participation?.activity
+    return JSON.stringify({...mobileView(room,participation?.chair,participation?.viaOpenCode,activity),editor,canLeave:!!lobby,
       receipt:editor?lastReceipt:undefined,
-      activity:participation?.control ? participation.activity : undefined})+'\n'
+      // The page's controls treat a check as part of the running meeting and an open send review as an idle one.
+      activity:activity==='checking' ? 'running' : activity==='approving' ? 'idle' : activity})+'\n'
   }
   const form=()=>JSON.stringify({setup:lobby?.options})+'\n'
   let snapshot = initial ? serialize(initial) : form()
@@ -129,7 +212,8 @@ export async function openViewer(initial:Room|undefined, ended:()=>void, lifetim
     const next=await lobby.refresh()
     if(first || closed || viewer!==connection) throw new MobileError('changed')
     if(JSON.stringify(next)===JSON.stringify(lobby.options)) return false
-    const changed=next.chair!==lobby.options.chair || JSON.stringify(next.people.map(p=>[p.id,p.name]))!==
+    const changed=next.chair!==lobby.options.chair || JSON.stringify(next.budgets)!==JSON.stringify(lobby.options.budgets) ||
+      JSON.stringify(next.people.map(p=>[p.id,p.name]))!==
       JSON.stringify(lobby.options.people.map(p=>[p.id,p.name]))
     lobby.options=next
     for(const id of offered.keys()) if(!next.people.some(p=>p.id===id)) offered.delete(id)
@@ -198,13 +282,18 @@ export async function openViewer(initial:Room|undefined, ended:()=>void, lifetim
           return
         }
         if(controlling && participation?.control){
-          const action:PhoneControl|undefined=phoneControls.find(value=>body===value) ??
-            (currentRoom && /^retryAdvisor:\d{1,2}$/.test(body) &&
-              composer(currentRoom,participation).retries?.some(r=>'retryAdvisor:'+r.index===body) ? body as PhoneControl : undefined)
-          if(!action || (action==='brief' && (!currentRoom || !composer(currentRoom,participation).canBrief))){
+          // action#stamp. The stamp is opaque here: the desktop compares it with the meeting as it is when the control arrives.
+          const [name,stamp='']=body.split('#')
+          const action:PhoneControl|undefined=!/^[a-f0-9.]{0,120}$/.test(stamp)?undefined:phoneControls.find(value=>name===value) ??
+            (currentRoom && /^retryAdvisor:\d{1,2}$/.test(name) &&
+              composer(currentRoom,participation).retries?.some(r=>'retryAdvisor:'+r.index===name) ? name as PhoneControl : undefined)
+          if(!action || ((action==='deeper' || action==='answer') && (!currentRoom || composer(currentRoom,participation).action!==action)) ||
+              (action==='brief' && (!currentRoom || !composer(currentRoom,participation).canBrief)) ||
+              (action==='webOn' && (!currentRoom || !composer(currentRoom,participation).webBack))){
             res.writeHead(400).end();return
           }
-          res.writeHead(await participation.control(action)?204:409).end()
+          if((action==='checkFacts'||action==='answer') && (!currentRoom || stamp!==controlStamp(currentRoom))){res.writeHead(409).end();return}
+          res.writeHead(await participation.control(action,stamp)?204:409).end()
           return
         }
         if(returning){
@@ -252,6 +341,10 @@ export async function openViewer(initial:Room|undefined, ended:()=>void, lifetim
         if(id!==undefined && (typeof id!=='string' || !/^[a-f0-9-]{36}$/.test(id))){res.writeHead(400).end();return}
         // A confirmed send can itself fill the room. Acknowledge a retry
         // before checking room for a new message, without forwarding it again.
+        // Set when the phone offered this message as a note for a running meeting.
+        const mark=req.headers['x-roundtable-note']
+        if(mark!==undefined && (typeof mark!=='string' || !/^\d{1,16}$/.test(mark))){res.writeHead(400).end();return}
+        const note=mark===undefined?undefined:Number(mark)
         const prior=id && deliveries.get(id)
         if(prior){
           if(prior.text===text && prior.accepted) res.writeHead(204).end()
@@ -276,7 +369,7 @@ export async function openViewer(initial:Room|undefined, ended:()=>void, lifetim
               viewer?.write(snapshot)
             }
           }
-          try { if(await participation.send(text,confirm)) confirm() }
+          try { if(await participation.send(text,confirm,note)) confirm() }
           catch(error){
             if(error instanceof MobileError) deliveries.delete(id)
             throw error
@@ -285,7 +378,7 @@ export async function openViewer(initial:Room|undefined, ended:()=>void, lifetim
           else res.writeHead(409).end('uncertain')
           return
         }
-        res.writeHead(await participation.send(text) ? 204 : 409).end()
+        res.writeHead(await participation.send(text,undefined,note) ? 204 : 409).end()
       } catch(error) {
         if(error instanceof MobileError) res.writeHead(409).end(error.issue)
         else res.writeHead(503).end()
@@ -362,7 +455,7 @@ export async function openViewer(initial:Room|undefined, ended:()=>void, lifetim
     clearTimeout(expiry)
     parked=false
     deadline=0
-    first=participation=undefined
+    first=participation=live=undefined
     deliveries.clear()
     lastReceipt=undefined
     latestAttempt=undefined
@@ -408,7 +501,13 @@ export async function openViewer(initial:Room|undefined, ended:()=>void, lifetim
     url:'http://'+host+'/#'+ticket,
     stop,leave,
     setActivity(activity:PhoneActivity,lineup?:PhoneLineup){
-      if(closed || !participation?.control || !currentRoom || (!lineup && participation.activity===activity)) return
+      const moved=live!==activity
+      live=activity
+      if(closed || !currentRoom) return
+      if(!participation?.control || (!lineup && participation.activity===activity)){
+        if(moved && !parked) this.update(currentRoom)
+        return
+      }
       if(lineup){
         participation.chair=lineup.chair || undefined
         participation.people=lineup.people
@@ -444,12 +543,12 @@ export function mobileController(orca:OrcaWorkerApi, launch=local, roster?:()=>P
   const late=new Map<string,{owner:Owner;confirm:()=>void}>()
   type Receipt={panel:Owner;chair?:string;viaOpenCode?:Agent[];activity?:PhoneActivity;issue?:PhoneIssue}
   let manager:{owner:Owner;firstAt:number;activity:PhoneActivity}|undefined
-  let pending:{id:string;owner?:Owner;firstAt:number;text:string;start?:PhoneStart;control?:PhoneControl;expires:number;claimed:boolean;confirmed?:boolean;finish:(receipt?:Receipt)=>void}|undefined
+  let pending:{id:string;owner?:Owner;firstAt:number;text:string;start?:PhoneStart;control?:PhoneControl;stamp?:string;note?:number;expires:number;claimed:boolean;confirmed?:boolean;finish:(receipt?:Receipt)=>void}|undefined
   function owns(owner:Owner,panel:Owner) {
     return panel.id===owner.id && panel.contributionId===owner.contributionId
   }
   function deliver(owner:Owner|undefined,firstAt:number,text:string,
-    {start,control,confirm}:{start?:PhoneStart;control?:PhoneControl;confirm?:()=>void}) {
+    {start,control,stamp,confirm,note}:{start?:PhoneStart;control?:PhoneControl;stamp?:string;confirm?:()=>void;note?:number}) {
     return new Promise<Receipt|undefined>((resolve,reject)=>{
       if (pending || (!start && !current?.participate)) return resolve(undefined)
       const id = randomBytes(16).toString('hex')
@@ -479,7 +578,7 @@ export function mobileController(orca:OrcaWorkerApi, launch=local, roster?:()=>P
       const wake=start ? setTimeout(()=>{
         if(pending?.id===id && !pending.claimed) void openPanel(AbortSignal.timeout(10000),launch)
       },600) : undefined
-      pending = {id,owner,firstAt,text,start,control,expires:Date.now()+limit,claimed:false,finish}
+      pending = {id,owner,firstAt,text,start,control,stamp,note,expires:Date.now()+limit,claimed:false,finish}
       notify()
     })
   }
@@ -488,8 +587,8 @@ export function mobileController(orca:OrcaWorkerApi, launch=local, roster?:()=>P
         panel.contributionId!=='roundtable' || pending.claimed || Date.now()>=pending.expires) return null
     pending.claimed = true
     pending.owner=panel
-    const {text,firstAt,expires,start,control} = pending
-    return {text,firstAt,expires,...(start?{start}:{}),...(control?{control}:{})}
+    const {text,firstAt,expires,start,control,stamp,note} = pending
+    return {text,firstAt,expires,...(start?{start}:{}),...(control?{control,stamp:stamp ?? ''}:{}),...(note!==undefined?{note}:{})}
   })
   orca.panels.handle('room.mobileAck',({id,accepted,chair,viaOpenCode,activity,issue},{panel})=>{
     const delayed=late.get(id)
@@ -510,12 +609,15 @@ export function mobileController(orca:OrcaWorkerApi, launch=local, roster?:()=>P
   })
   orca.panels.handle('room.mobileActivity',({firstAt,activity,lineup},{panel})=>{
     if(!manager || !owns(manager.owner,panel) || firstAt!==manager.firstAt) return false
+    const turned=liveRun(manager.activity)!==liveRun(activity)
     manager.activity=activity
     current?.setActivity(activity,lineup)
+    // Whether a saved round is shown as running depends on this report. Read the room again when it changes.
+    if(turned) refresh()
     return true
   })
   function controls(owner:Owner,firstAt:number,activity:PhoneActivity) {
-    return {activity,control:async (action:PhoneControl)=>!!await deliver(owner,firstAt,'',{control:action})}
+    return {activity,control:async (action:PhoneControl,stamp?:string)=>!!await deliver(owner,firstAt,'',{control:action,stamp})}
   }
   orca.panels.handle('room.phoneConfirm',({id},{panel})=>{
     if(!pending?.start || pending.confirmed || !pending.claimed || pending.id!==id ||
@@ -523,7 +625,14 @@ export function mobileController(orca:OrcaWorkerApi, launch=local, roster?:()=>P
     pending.confirmed=true
     return true
   })
-  const load = async()=>restore(await orca.storage.get('meeting-v1'),[...ids])
+  const load = async()=>{
+    const saved=await orca.storage.get('meeting-v1') as Room|null
+    const room=phoneRoom(saved,liveRun(manager?.activity) && manager?.firstAt===saved?.messages?.[0]?.at)
+    // A normal restore closes interrupted jobs. Only the live owning worker
+    // can confirm that this exact question is still being researched.
+    if(saved?.research?.status==='searching' && activeResearch(orca,room)) room.research={status:'searching',sources:[]}
+    return room
+  }
   let revision = 0
   function refresh() {
     if (!current) return
@@ -569,7 +678,7 @@ export function mobileController(orca:OrcaWorkerApi, launch=local, roster?:()=>P
           if(first?.at!==firstAt || first.by!=='you' || first.text!==input.text) return
           return {room,participation:{chair:result.chair,viaOpenCode:result.viaOpenCode,
             ...controls(result.panel,firstAt,manager?.activity??'idle'),
-            send:async (text,confirm)=>!!await deliver(result.panel,firstAt,text,{confirm})}}
+            send:async (text,confirm,note)=>!!await deliver(result.panel,firstAt,text,{confirm,note})}}
         } finally {opening=false}
       },
       joined(){current=tab;refresh();phoneChanged()}
@@ -589,14 +698,18 @@ export function mobileController(orca:OrcaWorkerApi, launch=local, roster?:()=>P
       }
       const firstAt = initial.messages[0].at
       if (input.participate && firstAt===undefined) return {active:false,error:'Start a new meeting to allow replies.'}
-      if(input.participate && input.manage && firstAt!==undefined) manager={owner:panel,firstAt,activity:input.activity??'idle'}
+      // The owning panel's report of what the meeting is doing. It grants nothing: controls and replies come from the permission below.
+      if(firstAt!==undefined) manager={owner:panel,firstAt,activity:input.activity??'idle'}
       const permission:Participation|undefined=input.participate===true && firstAt!==undefined ? {
         chair:input.chair,viaOpenCode:input.viaOpenCode,people:input.people,
         ...(input.manage?controls(panel,firstAt,input.activity??'idle'):{}),
-        send:async (text,confirm)=>!!await deliver(panel,firstAt,text,{confirm})
+        send:async (text,confirm,note)=>!!await deliver(panel,firstAt,text,{confirm,note})
       } : undefined
       if(input.action==='offer'){
-        if(launcher?.offer(initial,permission)) return status()
+        if(launcher?.offer(initial,permission)){
+          if(input.activity) launcher.setActivity(input.activity)
+          return status()
+        }
         manager=undefined
         return {active:false,error:'Start tab unavailable. Open it and check that the meeting is still active.'}
       }
@@ -608,6 +721,7 @@ export function mobileController(orca:OrcaWorkerApi, launch=local, roster?:()=>P
         orca.panels.post('room.mobileEnded',{})
       },undefined,permission)
       current = viewer
+      if(input.activity) viewer.setActivity(input.activity)
       const id = ++revision
       const latest = await load()
       if (id===revision) viewer.update(latest)

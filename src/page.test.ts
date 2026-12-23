@@ -38,9 +38,9 @@ test('only host links can trigger a page read in the current topic', () => {
   assert.ok(!startsAudit('Compare this with the previous site https://example.org/'))
   assert.ok(!startsAudit('What do you think of the same review?'))
   const messages: Message[] = [{by:'you',text:'Review https://example.org/#home.'},{by:'claude',text:'See https://another.org/'}]
-  assert.equal(website(messages),'https://example.org/#home')
+  assert.equal(website(messages),'https://example.org/')
   messages.push({by:'you',text:'How can we improve this site?'})
-  assert.equal(website(messages),'https://example.org/#home')
+  assert.equal(website(messages),'https://example.org/')
   messages.push({by:'you',text:'Tell me about trees.'})
   assert.equal(website(messages),undefined)
   messages.push({by:'you',text:'New topic: audit my site'})

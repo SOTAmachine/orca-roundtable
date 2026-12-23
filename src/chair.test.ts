@@ -184,8 +184,12 @@ test('retrying a failed synthesis rebuilds the same public debate for only the o
   assert.equal(chairRetry(room,bot),undefined)
 })
 
-test('only local active bots appear with minimal metadata', async () => {
-  assert.deepEqual(await listChairs(signal,simulate().call),{bots:[{id,name:bot.name,agent:bot.agent}]})
+test('usable local bots are listed with minimal metadata and the rest with a plain reason', async () => {
+  const bots=[bot,{...bot,name:'Ember',paused:true},{...bot,name:'Rook',server:{name:'remote'}},{...bot,name:'Wren',chats:{home:false}},{...bot,id:'odd'}]
+  assert.deepEqual(await listChairs(signal,async()=>({bots})),{bots:[{id,name:bot.name,agent:bot.agent}],
+    others:['Ember is paused in Orca','Rook is on another server','Wren has no Home Chat yet']})
+  assert.deepEqual(await listChairs(signal,async()=>({bots:[bot]})),{bots:[{id,name:bot.name,agent:bot.agent}]})
+  assert.match((await listChairs(signal,async()=>{throw Error('private')})).error!,/^Nexus could not get your bots from Orca/)
 })
 
 test('a Codex conflict pauses open chat before another advisor can bury the retry',async()=>{
@@ -242,7 +246,7 @@ test('setup asks once, remembers no and refuses unsolicited chair requests',asyn
   } finally {await plugin.deactivate()}
 })
 
-test('dedicated setup resumes, checks the new owner chat and never returns other bots or sends a prompt',async ()=>{
+test('setup for a new bot resumes, checks the owner chat and never sends a prompt',async ()=>{
   const db=store()
   const personal={...bot,id:requestId,name:'Personal'}
   let bots=[personal]
@@ -260,9 +264,10 @@ test('dedicated setup resumes, checks the new owner chat and never returns other
   assert.deepEqual(pending,{step:'pending',name:bot.name,automatic:true})
   assert.deepEqual(await setupChair(db,{action:'status'},signal,call),pending)
   assert.ok('error' in await connect())
-  for (const candidate of [{...personal,name:bot.name},{...bot,paused:true},{...bot,chats:{home:false}}]) {
+  for (const [candidate,reason] of [[{...personal,name:bot.name},/^Nexus couldn’t verify/],[{...bot,paused:true},/is paused in Orca/],[{...bot,chats:{home:false}},/has no Home Chat yet/]] as const) {
     bots=[candidate]
-    assert.ok('error' in await connect())
+    const result=await connect()
+    assert.ok('error' in result && reason.test(result.error))
   }
   bots=[bot,bot]
   assert.ok('error' in await connect())
@@ -276,7 +281,7 @@ test('dedicated setup resumes, checks the new owner chat and never returns other
   assert.equal(await configuredChair(db),undefined)
   await setupChair(db,{action:'update',id,enabled:true,automatic:false},signal,call)
   assert.equal((await configuredChair(db))?.automatic,false)
-  assert.ok('error' in await setupChair(db,{action:'unlink',id},signal,call))
+  assert.ok('error' in await setupChair(db,{action:'unlink',id:requestId},signal,call))
   await setupChair(db,{action:'update',id,enabled:false,automatic:false},signal,call)
   assert.deepEqual(await setupChair(db,{action:'unlink',id},signal,call),{step:'off'})
   assert.ok(calls.every(c=>c==='list'||c==='chats'))
@@ -317,12 +322,13 @@ function desktop(options:{draft?:boolean;remote?:boolean;differentWindow?:boolea
   return {commands,call}
 }
 
-for(const oldName of ['Roundtable','Ariadne’s Wake','Parallax']) test('an unfinished '+oldName+' setup still verifies the previously prepared identity',async()=>{
+test('a setup left unfinished by an older version still connects its new bot',async()=>{
   const db=store()
   const input={name:bot.name,automatic:true}
-  await db.set('chairman-v1',{step:'pending',...input,existing:[],prepared:true,...(oldName==='Roundtable'?{}:{identityVersion:oldName==='Parallax'?3:2})})
+  await db.set('chairman-v1',{step:'pending',...input,existing:['old'],prepared:true,identityVersion:3})
+  assert.deepEqual(await setupChair(db,{action:'status'},signal,async()=>({bots:[]})),{step:'pending',...input,prepared:true})
   const result=await setupChair(db,{...input,action:'check'},signal,async args=>{
-    if(args[1]==='list') return {bots:[{...bot,specialty:'You are Test Chair, the advisory chair for '+oldName+'.'}]}
+    if(args[1]==='list') return {bots:[{...bot,specialty:'You are Test Chair, the advisory chair for Parallax.'}]}
     if(args[1]==='chats') return {bot:bot.name,chats:[{home:true,homeOf:'owner',closed:false,id:chat}]}
     throw Error('Unexpected action')
   })
@@ -330,14 +336,13 @@ for(const oldName of ['Roundtable','Ariadne’s Wake','Parallax']) test('an unfi
   assert.equal((await configuredChair(db))?.bot.id,id)
 })
 
-test('native setup prepares the form once, waits for owner creation and links only the new verified chair',async ()=>{
+test('native setup prepares the form once, waits for owner creation and accepts an edited identity',async ()=>{
   const db=store()
   const ui=desktop()
   let created=false
-  let specialty='Different purpose'
   const call=async (args:string[])=>{
     if (args[0]==='computer') return ui.call(args)
-    if (args[1]==='list') return {bots:created?[{...bot,specialty,linked:[]}]:[]}
+    if (args[1]==='list') return {bots:created?[{...bot,specialty:'My own wording',linked:['project']}]:[]}
     if (args[1]==='chats') return {bot:bot.name,chats:[{home:true,homeOf:'owner',closed:false,id:chat}]}
     throw Error('Unexpected action')
   }
@@ -353,15 +358,6 @@ test('native setup prepares the form once, waits for owner creation and links on
   assert.deepEqual(await setupChair(db,{action:'status'},signal,call),waiting)
   assert.deepEqual(await check(),waiting)
   created=true
-  assert.ok('error' in await check())
-  assert.equal(await configuredChair(db),undefined)
-  specialty='You are Test Chair, the advisory chair for Roundtable.'
-  assert.ok('error' in await check())
-  specialty='You are Test Chair, the advisory chair for Ariadne’s Wake.'
-  assert.ok('error' in await check())
-  specialty=chairIdentity(bot.name,'Parallax')
-  assert.ok('error' in await check())
-  specialty=chairIdentity(bot.name)
   assert.equal('error' in await check(),false)
   assert.equal((await configuredChair(db))?.bot.id,id)
   assert.ok('error' in await prepare())
@@ -681,34 +677,71 @@ test('receipt checks preserve transient waits and stop on definitive failures wi
   }
 })
 
-test('explicit reconnect requires an exact dedicated identity, unique local match, no projects and verified home',async()=>{
-  for(const state of ['ok','duplicate','private','linked','closed','unknown']){
+const picked={step:'linked',bot:{id,name:bot.name,agent:bot.agent},enabled:true,automatic:true,available:true}
+test('picking an existing bot connects it by ID in one step, whatever its name, instructions or projects',async()=>{
+  const storage=store()
+  const {call,commands}=simulate()
+  const name='Émile (home) 🌱'
+  const result=await setupChair(storage,{action:'pick',id,automatic:true},signal,async args=>
+    args[1]==='list'?{bots:[{...bot,id:requestId,name},{...bot,name,specialty:'Plans my garden',linked:['one','two']}]}
+      : {...await call(args),bot:name})
+  assert.deepEqual(result,{...picked,bot:{...picked.bot,name}})
+  assert.equal((await configuredChair(storage))?.bot.id,id)
+  // Reading its chat list is the only contact. Nothing is sent or changed.
+  assert.deepEqual(commands,[['bot','chats','--bot',id]])
+})
+
+test('a bot that disappears, is paused or has no open Home Chat is refused in plain words and saves nothing',async()=>{
+  for(const [state,reason] of [['gone',/no longer available in Orca\. Pick another one/],['paused',/no longer available/],
+    ['closed',/^Open Test Chair’s Home Chat in Orca once/],['offline',/could not get your bots from Orca/]] as const){
     const storage=store()
     const {call}=simulate({closed:state==='closed'})
-    const candidate={...bot,specialty:state==='private'?'unrelated':chairIdentity(bot.name),
-      linked:state==='unknown'?undefined:state==='linked'?['project']:[]}
-    const roster=async(args:string[])=>args[1]==='list'?{bots:state==='duplicate'?[candidate,candidate]:[candidate]}:call(args)
-    const input={name:bot.name,automatic:false}
-    assert.ok('error' in await setupChair(storage,{...input,action:'begin'},signal,roster))
-    assert.equal(await configuredChair(storage),undefined)
-    const result=await setupChair(storage,{...input,action:'relink'},signal,roster)
-    assert.equal('error' in result,state!=='ok')
-    assert.equal(!!await configuredChair(storage),state==='ok')
+    const result=await setupChair(storage,{action:'pick',id,automatic:true},signal,async args=>{
+      if(args[1]!=='list') return call(args)
+      if(state==='offline') throw Error('private')
+      return {bots:state==='gone'?[]:[{...bot,paused:state==='paused'}]}
+    })
+    assert.ok('error' in result && reason.test(result.error),state)
+    assert.deepEqual(await setupChair(storage,{action:'status'},signal,call),{step:'welcome'})
   }
 })
 
-for(const product of ['Parallax','Roundtable'] as const) {
-  test(product+' chairs reconnect only with their complete original identity',async()=>{
-    const {call}=simulate()
-    const input={action:'relink' as const,name:bot.name,automatic:true}
-    const identity='You are Test Chair, the advisory chair for '+product+'. Keep independent views focused on the host’s question, surface disagreements and recommend a next step. Advise only. Never execute tasks or contact others.'
-    for(const specialty of [identity,identity+' extra']){
-      const storage=store()
-      await setupChair(storage,input,signal,async args=>args[1]==='list'?{bots:[{...bot,specialty,linked:[]}]}:call(args))
-      assert.equal((await configuredChair(storage))?.bot.id,specialty===identity?id:undefined)
-    }
+test('typing the name of an existing bot offers that bot instead of a dead end',async()=>{
+  const ask=(bots:unknown[],storage=store())=>setupChair(storage,{action:'prepare',name:' test chair ',automatic:true},signal,async args=>{
+    assert.equal(args[1],'list')
+    return {bots}
   })
-}
+  assert.deepEqual(await ask([bot]),{error:'You already have a bot called Test Chair.',bot:{id,name:bot.name,agent:bot.agent}})
+  const odd={...bot,name:'Émile (home)'}
+  const offered=await setupChair(store(),{action:'begin',name:'émile (home)',automatic:true},signal,async()=>({bots:[odd]}))
+  assert.ok('error' in offered && offered.bot?.id===id)
+  const paused=await ask([{...bot,paused:true}]), twice=await ask([bot,{...bot,id:chat}])
+  assert.ok('error' in paused && !paused.bot && /but it is paused in Orca/.test(paused.error))
+  assert.ok('error' in twice && !twice.bot && /more than one bot called test chair/.test(twice.error))
+  // The same name on another server is someone else's bot and does not block a new one.
+  const storage=store()
+  const begun=await setupChair(storage,{action:'begin',name:bot.name,automatic:true},signal,async()=>({bots:[{...bot,server:{name:'remote'}}]}))
+  assert.deepEqual(begun,{step:'pending',name:bot.name,automatic:true})
+})
+
+test('setup left halfway can still pick a bot, and an existing link is never replaced or changed',async()=>{
+  const storage=store()
+  const {call}=simulate()
+  await setupChair(storage,{action:'begin',name:'Somebody new',automatic:true},signal,call)
+  assert.deepEqual(await setupChair(storage,{action:'pick',id,automatic:true},signal,call),picked)
+  const saved=structuredClone(await storage.get('chairman-v1'))
+  const other=async()=>({bots:[bot,{...bot,id:requestId,name:'Other'}]})
+  for(const action of ['pick','begin','prepare','connect','check'] as const)
+    assert.ok('error' in await setupChair(storage,{action,id:requestId,name:'Other',automatic:false} as Parameters<typeof setupChair>[1],signal,other),action)
+  assert.deepEqual(await setupChair(storage,{action:'status'},signal,other),picked)
+  assert.deepEqual(await storage.get('chairman-v1'),saved)
+  // The bot is deleted in Orca. The link stays until the person disconnects it, then another can be picked.
+  const without=async()=>({bots:[{...bot,id:requestId}]})
+  assert.deepEqual(await setupChair(storage,{action:'status'},signal,without),{...picked,available:false})
+  assert.deepEqual(await storage.get('chairman-v1'),saved)
+  assert.deepEqual(await setupChair(storage,{action:'unlink',id},signal,without),{step:'off'})
+  assert.deepEqual(await setupChair(storage,{action:'pick',id,automatic:true},signal,call),picked)
+})
 
 for(const product of ['Nexus','Parallax','Roundtable','Ariadne’s Wake']) {
   test(product+' receipts require the exact request ID and never resend',async()=>{
@@ -748,3 +781,22 @@ test('only a definite lost receipt with empty, idle history ends a failed lookup
     assert.ok(!commands.some(args=>args[1]==='send'))
   }
 })
+test('every chair prompt carries its own verified request ID, including the page answer',async()=>{
+  const seen=new Set<string>()
+  for(const request of [question,{...question,purpose:'mention' as const},{...question,purpose:'summary' as const},
+    ...[0,2].map(remaining=>({...question,purpose:'moderate' as const,remaining})),
+    {...question,purpose:'summary' as const,passageAnswer:true,discussion:'{"facts":[]}'}
+  ] as ChairRequest[]){
+    const {call,commands}=simulate()
+    const result=await consultChair(request,signal,call)
+    assert.deepEqual(result,{name:bot.name,text:'Focus on risk.'})
+    const prompt=commands.find(c=>c[1]==='send')![3],first=prompt.split('\n')[0]
+    assert.match(first,/^Nexus chair request [a-f0-9-]{36}$/)
+    assert.ok(!seen.has(first))
+    seen.add(first)
+    if(request.passageAnswer)assert.ok(prompt.endsWith(request.discussion))
+    for(const guard of [{stale:true},{wrong:true},{shared:true}])
+      assert.ok('error' in await consultChair(request,signal,simulate(guard).call))
+  }
+})
+

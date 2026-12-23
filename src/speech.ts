@@ -1,7 +1,9 @@
 import { execFile } from 'node:child_process'
 import { isAbsolute, join } from 'node:path'
 import { localRecognizer, transcribeLocal } from './localRecognizer.ts'
-import { maxReply, type SpeechRequest, type SpeechResult } from './protocol.ts'
+import type { SpeechRequest, SpeechResult } from './protocol.ts'
+// Longest text read aloud or dictated at once.
+const maxReply=4000
 
 // Fixed scripts only. Reading text is passed via stdin, never as PowerShell source.
 const preamble = "$ErrorActionPreference='Stop';[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);[Console]::InputEncoding=[Text.UTF8Encoding]::new($false);Add-Type -AssemblyName System.Speech;"

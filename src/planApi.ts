@@ -1,6 +1,6 @@
 import { validKey } from './deepseek.ts'
 import { meter } from './usage.ts'
-import { maxReply, modelDefaults, names, type Answer } from './protocol.ts'
+import { advisorsName, capReply, modelDefaults, names, type Answer } from './protocol.ts'
 
 type Plan = 'minimax' | 'opencodego'
 const endpoints = {
@@ -21,7 +21,7 @@ export async function planModels(agent:Plan, key:unknown, signal:AbortSignal, se
 // Only a single text input crosses the HTTPS boundary. No web tools or tool execution.
 export async function planReply(agent:Plan, key:unknown, model:string, prompt:string, signal:AbortSignal, send=fetch):Promise<Answer> {
   const name = names[agent]
-  if (!validKey(key)) return {error:'Connect '+name+' in People.'}
+  if (!validKey(key)) return {error:'Connect '+name+' in '+advisorsName+'.'}
   if (signal.aborted) return {error:'Stopped.'}
   const mini = agent==='minimax'
   const headers:Record<string,string> = {'Content-Type':'application/json'}
@@ -34,7 +34,7 @@ export async function planReply(agent:Plan, key:unknown, model:string, prompt:st
     })
     if (!response.ok) {
       await response.body?.cancel()
-      const hint = response.status===401 || response.status===403 ? 'Check your key and plan in People.'
+      const hint = response.status===401 || response.status===403 ? 'Check your key and plan in '+advisorsName+'.'
         : response.status===429 ? 'Rate limit reached. Try later.' : 'Check the model and account.'
       return {error:name+' ('+response.status+'). '+hint}
     }
@@ -43,7 +43,7 @@ export async function planReply(agent:Plan, key:unknown, model:string, prompt:st
       .map((part:{text:string})=>part.text).join('\n') : data?.choices?.[0]?.message?.content
     const text = typeof content==='string' ? content.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi,'').trim() : ''
     if (!text) return {error:name+' returned no answer. Check the selected model.'}
-    return {text:text.length>maxReply ? text.slice(0,maxReply-15)+'… [shortened]' : text,...meter(data?.usage)}
+    return {text:capReply(text,data?.stop_reason==='max_tokens' || data?.choices?.[0]?.finish_reason==='length'),...meter(data?.usage)}
   } catch {
     return {error:signal.aborted?'Stopped.':'Could not reach '+name+'. Check the connection and try again.'}
   }

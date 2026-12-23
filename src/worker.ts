@@ -1,15 +1,16 @@
 import type { OrcaWorkerApi } from 'orca/worker'
-import { ids, apiIds, apiAgent, needsFull, freeDeepSeek, type Agent, type ApiAgent, maxPrompt, names, selectable, textAdvisor, validModel, supportsEffort, supportsFast } from './protocol.ts'
+import { advisorsName, ids, apiIds, apiAgent, needsFull, freeDeepSeek, type Agent, type ApiAgent, promptLimit, names, selectable, textAdvisor, validModel, supportsEffort, supportsFast } from './protocol.ts'
 import { catalog } from './catalog.ts'
 import { discover } from './roster.ts'
 import { execute, locate } from './providers.ts'
 import { binaryId, invalidateCodex } from './windowsCodex.ts'
 import { deepSeek, validKey, verifyKey } from './deepseek.ts'
 import { readPage } from './page.ts'
+import { requestAddress, secretKind } from './outgoing.ts'
 import { captureSite, type Images } from './capture.ts'
 import { randomUUID } from 'node:crypto'
 import { openAccounts, openCodeModel } from './accounts.ts'
-import { local, configuredChair, consultChair, setupChair, chairStatus } from './chair.ts'
+import { local, configuredChair, consultChair, listChairs, setupChair, chairStatus } from './chair.ts'
 import { planReply } from './planApi.ts'
 import { mobileController } from './mobile.ts'
 import { registerLauncher } from './launcher.ts'
@@ -17,6 +18,9 @@ import { registerUpdates } from './updates.ts'
 import { registerMeetingStore } from './meetingStore.ts'
 import { cancelRecording, localSpeech } from './speech.ts'
 import { pasteText } from './paste.ts'
+import { registerResearch } from './researchWorker.ts'
+import { readNexusComparison } from './nexusMetadata.ts'
+import type { Answer, Turn } from './protocol.ts'
 
 let closeMobile:(()=>void)|undefined
 export function deactivate() { cancelRecording(); closeMobile?.(); closeMobile=undefined }
@@ -36,10 +40,11 @@ export default function activate(orca: OrcaWorkerApi) {
     setupQueue = result.then(()=>{})
     return result
   })
+  orca.panels.handle('room.chairBots', (_,{signal}) => listChairs(signal))
   orca.panels.handle('room.chairStatus', async (request, {signal}) => {
     await setupQueue
     const chair=await configuredChair(orca.storage)
-    if(!chair || request?.botId!==chair.bot.id) return {ready:false,message:'Check your chairman in People.'}
+    if(!chair || request?.botId!==chair.bot.id) return {ready:false,message:'Check your chairman in '+advisorsName+'.'}
     return chairStatus(chair.bot.id,signal)
   })
   orca.panels.handle('room.chair', async (request, {signal}) => {
@@ -62,12 +67,16 @@ export default function activate(orca: OrcaWorkerApi) {
   const captures = new Map<string, Images>()
   orca.panels.handle('room.page', async (input, { signal }) => {
     if (typeof input?.url !== 'string' || input.url.length > 2048 || signal.aborted) return null
-    const result = await captureSite(input.url,signal, message => orca.log(message)).catch(() => {
+    // Do not contact even the base page for an address containing private data.
+    if (secretKind(input.url)) return null
+    const address = requestAddress(input.url)
+    if (!address) return null
+    const result = await captureSite(address,signal, message => orca.log(message)).catch(() => {
       orca.log('Browser capture failed to initialize')
       return null
     })
     if (signal.aborted) return null
-    if (!result) return readPage(input.url,signal)
+    if (!result) return readPage(address,signal)
     const capture = randomUUID()
     if (captures.size >= 4) captures.delete(captures.keys().next().value!)
     captures.set(capture,result.images)
@@ -119,9 +128,11 @@ export default function activate(orca: OrcaWorkerApi) {
       return { error: 'Could not remove the '+names[id]+' key. Try again.' }
     }
   })
-  orca.panels.handle('room.reply', async (turn, { signal }) => {
+  orca.panels.handle('room.reply',(turn,{signal})=>reply(turn,signal))
+  registerResearch(orca,(turn,signal)=>reply(turn,signal,true),signal=>readNexusComparison(signal,fetch,7000,true))
+  async function reply(turn:Turn,signal:AbortSignal,research=false):Promise<Answer>{
     if (!turn || !ids.includes(turn.agent) || typeof turn.prompt !== 'string' ||
-        !turn.prompt.trim() || turn.prompt.length > maxPrompt) {
+        !turn.prompt.trim() || turn.prompt.length > promptLimit(turn.agent)) {
       return { error: 'Invalid speaker or prompt.' }
     }
     const { agent, prompt, access = 'chat', model = '' } = turn
@@ -133,9 +144,9 @@ export default function activate(orca: OrcaWorkerApi) {
     if (turn.viaOpenCode) {
       if (!apiAgent(agent) || access!=='full' || turn.capture) return {error:'OpenCode connections require Full tools and accept text only.'}
       const {roster} = await directory()
-      if (!roster.viaOpenCode?.includes(agent)) return {error:'Connection changed. Refresh from Orca in People.'}
+      if (!roster.viaOpenCode?.includes(agent)) return {error:'Connection changed. Refresh from Orca in '+advisorsName+'.'}
       const command = locate('opencode','full',openCodeModel(agent,model))
-      if (!command) return {error:'OpenCode unavailable. Refresh from Orca in People.'}
+      if (!command) return {error:'OpenCode unavailable. Refresh from Orca in '+advisorsName+'.'}
       return execute('opencode',command,prompt,signal)
     }
     if (textAdvisor(agent) && turn.capture) return { error:'This advisor accepts page text only.' }
@@ -153,17 +164,20 @@ export default function activate(orca: OrcaWorkerApi) {
     }
     const {roster,homes,codex} = found
     const state = roster.states[agent]
-    if(state==='incompatible') return {error:roster.codexIssue ?? 'Check Codex CLI compatibility in People.'}
-    if (state === 'unknown') return {error:'Could not verify the Z.AI login in OpenCode. Refresh People before retrying.'}
-    if (state === 'signin') return {error:'Sign in to ' + names[agent] + ' and refresh People.'}
-    if (state === 'profile') return {error:'Could not match the selected Orca account. Check People.'}
-    if (state === 'missing') return {error:names[agent] + ' is unavailable. Refresh People.'}
+    if(state==='incompatible') return {error:roster.codexIssue ?? 'Check Codex CLI compatibility in '+advisorsName+'.'}
+    if (state === 'unknown') return {error:'Could not verify the Z.AI login in OpenCode. Refresh '+advisorsName+' before retrying.'}
+    if (state === 'signin') return {error:'Sign in to ' + names[agent] + ' and refresh '+advisorsName+'.'}
+    if (state === 'profile') return {error:'Could not match the selected Orca account. Check '+advisorsName+'.'}
+    if (state === 'missing') return {error:names[agent] + ' is unavailable. Refresh '+advisorsName+'.'}
     if (agent==='opencode' && model===freeDeepSeek && !roster.freeDeepSeekListed) {
-      return {error:'DeepSeek Free is unavailable in OpenCode. Refresh from Orca in People. No paid model was used.'}
+      return {error:'DeepSeek Free is unavailable in OpenCode. Refresh from Orca in '+advisorsName+'. No paid model was used.'}
     }
     if (needsFull(agent,model) && access!=='full') return {error:names[agent]+' requires Full tools because it can read files.'}
     const command = locate(agent, access, model, turn, codex?.file)
     if (!command) return { error: names[agent] + ' is unavailable. Check the CLI installation.' }
+    // Normal Claude web turns also allow WebFetch. The researcher never needs it.
+    if(research && agent==='claude') command.args=command.args.map(arg=>arg==='WebSearch,WebFetch'?'WebSearch':arg)
+    if(signal.aborted) return {error:'Stopped.'}
     if (agent === 'codex' || agent === 'claude') command.accountHome = homes[agent]
     const answer=await execute(agent, command, prompt, signal, 105000, images)
     if(agent==='codex' && codex && 'error' in answer){
@@ -171,5 +185,5 @@ export default function activate(orca: OrcaWorkerApi) {
       pending=undefined
     }
     return answer
-  })
+  }
 }

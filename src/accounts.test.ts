@@ -19,7 +19,7 @@ test('connection dialogs live inside the page body and cannot hide the panel',()
   assert.match(html,/^<!doctype html>/i)
   const tags=html.match(/<\/?dialog\b[^>]*>/g) ?? []
   assert.deepEqual(tags.filter(tag=>tag.startsWith('<dialog')).map(tag=>tag.split('"')[1]).sort(),
-    ['accountHelp','chairSetup','connect','executeDialog','handoffDialog','historyDialog','modelMenu','projectDialog','setup'])
+    ['accountHelp','chairSetup','connect','executeDialog','handoffDialog','historyDialog','modelMenu','projectDialog','replaceDialog','setup'])
   for (let i=0;i<tags.length;i+=2) {
     assert.ok(html.indexOf(tags[i])>html.indexOf('<body>'))
     assert.match(tags[i],/^<dialog id=/)
@@ -95,7 +95,7 @@ test('reused CLI logins require Full tools, get text only and never silently swi
     if (full) {
       assert.equal(calls[1].viaOpenCode,true)
       assert.ok(!calls[1].capture && !calls[1].prompt.includes('Two images'))
-      assert.match(calls[1].prompt,/Web search is off/)
+      assert.match(calls[1].prompt,/Web search is ON for this turn: this seat has no tools/)
     }
   }
   const host = await mountWorker(worker)

@@ -1,7 +1,8 @@
 import { restore, transcript, type Room } from './meeting.ts'
 import { ids, speaker } from './protocol.ts'
 import { isCurrentBrief, brief, title, planResult } from './brief.ts'
-import { states, meetingState } from './outcomes.ts'
+import { meetingStatus } from './status.ts'
+import { sendRequest, storable, storeArchive } from './transfer.ts'
 
 const prefix='archive-v1-'
 export function sessionId(){
@@ -11,10 +12,10 @@ export function sessionId(){
 // usage totals alone do not make the retry a new version of the discussion.
 const preserved=new WeakMap<Room,string>()
 function version(room:Room){
-  const {archiveSource,sessionId,usage,chairId,autoChair,projectId,state,...rest}=restore(room,[...ids])
+  const {archiveSource,sessionId,usage,chairId,autoChair,projectId,research,review,adaptive,length,state,...rest}=restore(room,[...ids])
   return JSON.stringify({...rest,state:state==='archived'?undefined:state})
 }
-export async function archive(room:Room,write=(key:string,value:Room)=>orca.storage.set(key,value),
+export async function archive(room:Room,write:(key:string,value:Room)=>Promise<unknown>=storeArchive,
     read:(key:string)=>Promise<unknown>=key=>orca.storage.get(key)) {
   if(room.archiveSource){
     const source=await read(room.archiveSource)
@@ -22,10 +23,18 @@ export async function archive(room:Room,write=(key:string,value:Room)=>orca.stor
   }
   const contents=JSON.stringify({...room,usage:undefined})
   if(preserved.get(room)===contents) return
-  await write(prefix+Date.now()+'-'+sessionId(),structuredClone(room))
+  // A restored meeting can hold optional fields set to undefined, which Orca refuses to store.
+  await write(prefix+Date.now()+'-'+sessionId(),JSON.parse(storable(room).payload))
   preserved.set(room,contents)
 }
 
+// When the meeting last ran: its newest message. The key only records when it was moved to history, which is
+// when the next meeting started. Older meetings without message times fall back to that.
+export function archiveTime(key:string,room:{messages:{at?:number}[]}){
+  const saved=parseInt(key.slice(prefix.length),10)
+  const ran=Math.max(0,...room.messages.map(m=>typeof m.at==='number' && Number.isFinite(m.at) && m.at>0 && m.at<=saved?m.at:0))
+  return ran || saved
+}
 export function matchesArchive(room:Room,query:string) {
   const words=query.trim().toLowerCase().split(/\s+/)
   const content=[title(room),room.notes,...room.messages.map(m=>speaker(m)+' '+m.text)].join('\n').toLowerCase()
@@ -91,7 +100,7 @@ export async function openHistory(current:Room,actions:Actions){
       const item=document.createElement('details')
       const heading=document.createElement('summary')
       const date=document.createElement('time')
-      date.textContent=new Date(parseInt(key.slice(prefix.length),10)).toLocaleString()+' · '+states[meetingState(room)]
+      date.textContent=new Date(archiveTime(key,room)).toLocaleString()+' · '+(room.state==='archived'?'Archived':meetingStatus(room))
       const snippet=document.createElement('div')
       snippet.className='fine'
       snippet.textContent=(planResult(room)?.text || room.messages[0]?.text || '').replace(/\s+/g,' ').slice(0,120)
@@ -127,7 +136,7 @@ export async function openHistory(current:Room,actions:Actions){
           const commit=button('Save name',async()=>{
             const value=field.value.trim()
             if(!value) throw new HistoryError('Enter a meeting name first.')
-            const result=await orca.plugin.request('room.archiveEdit',{key,expected:entry.expected,name:value})
+            const result=await sendRequest('room.archiveEdit',{key,expected:entry.expected,name:value})
             if(result.changed) throw new HistoryError('This copy changed. Reopen history to review it.')
             entry.expected={...entry.expected as object,name:value}
             room.name=value
@@ -147,7 +156,7 @@ export async function openHistory(current:Room,actions:Actions){
         const remove=button('Delete copy',()=>{
           remove.disabled=true
           const confirm=button('Permanently delete this saved copy',async()=>{
-            const result=await orca.plugin.request('room.archiveEdit',{key,expected:entry.expected,confirmDelete:true})
+            const result=await sendRequest('room.archiveEdit',{key,expected:entry.expected,confirmDelete:true})
             if(result.changed) throw new HistoryError('This copy changed. Reopen history to review it.')
             if(disposed) return
             preserved.delete(current)

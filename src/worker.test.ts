@@ -1,7 +1,7 @@
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import { mock } from 'node:test'
 import { execute, parseOutput } from './providers.ts'
-import { apiIds, ids, maxPrompt, maxReply, names } from './protocol.ts'
+import { apiIds, ids, maxPrompt, maxReply, names, promptLimit } from './protocol.ts'
 import * as main from './worker.ts'
 import { pasteText } from './paste.ts'
 
@@ -64,7 +64,7 @@ test('worker reports detected providers and rejects arbitrary commands or oversi
   const worker = await mountWorker(main)
   const agents = await worker.request('room.agents')
   assert.ok(agents.every(id => ids.includes(id)))
-  for (const turn of [{ agent: 'unknown', prompt: 'Hello' }, { agent: 'codex', prompt: 'x'.repeat(maxPrompt + 1) }]) {
+  for (const turn of [{ agent: 'unknown', prompt: 'Hello' }, { agent: 'codex', prompt: 'x'.repeat(promptLimit('codex') + 1) }, { agent: 'kimi', prompt: 'x'.repeat(maxPrompt + 1) }]) {
     const answer = await worker.request('room.reply', turn as { agent: 'codex'; prompt: string })
     assert.ok('error' in answer)
   }

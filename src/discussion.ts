@@ -5,6 +5,10 @@ export class Discussion extends AbortController {
   private readonly canSend?:()=>Promise<boolean>
   constructor(canSend?:()=>Promise<boolean>){super();this.canSend=canSend}
   private waiting?:Promise<void>
+  private readonly started=Date.now()
+  private pausedAt?:number
+  private pausedMs=0
+  get activeMs(){return Math.max(0,(this.pausedAt ?? Date.now())-this.started-this.pausedMs)}
   private pauseVersion=0
   private release?:()=>void
   private cancelled?:Promise<never>
@@ -20,10 +24,13 @@ export class Discussion extends AbortController {
   get paused(){return !!this.waiting}
   pause(){
     if(this.paused || this.signal.aborted) return
+    this.pausedAt=Date.now()
     this.pauseVersion++
     this.waiting=new Promise(resolve=>{this.release=resolve})
   }
   resume(){
+    if(this.pausedAt!==undefined) this.pausedMs+=Math.max(0,Date.now()-this.pausedAt)
+    this.pausedAt=undefined
     this.waiting=undefined
     this.release?.()
     this.release=undefined

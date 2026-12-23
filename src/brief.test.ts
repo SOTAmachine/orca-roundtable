@@ -112,7 +112,7 @@ test('a late chair verdict based on older evidence cannot override an advisor re
   const room=restore({messages:[{by:'you',text:'Choose'},
     {by:'claude',text:'New evidence'},
     {by:'chair',chairName:'Atlas',text:'Recommendation — North',outcome:'decided',earlierReview:true,summary:true}]},[])
-  assert.equal(mobileView(room).status,'Open discussion')
+  assert.equal(mobileView(room).status,'Discussing')
   assert.equal(mobileView(room).decision?.earlier,true)
   assert.match(brief(room),/Earlier brief/)
   assert.match(handoff(room),/Review newer messages/)

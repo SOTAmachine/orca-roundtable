@@ -1,0 +1,291 @@
+{
+  "people": [
+    "codex",
+    "claude"
+  ],
+  "web": true,
+  "length": "adaptive",
+  "format": "debate",
+  "autoChair": true,
+  "messages": [
+    {
+      "by": "you",
+      "newTopic": false,
+      "dispatch": {
+        "debate": true,
+        "people": [
+          "codex",
+          "claude"
+        ],
+        "access": "web"
+      },
+      "at": 1797740332731,
+      "text": "The Sunday bird walk keeps its route list in the Nexus plugin for Orca. Look at the official GitHub releases versus the Orca community catalog and tell the walk leaders whether to update to the newest stable version this weekend or leave it alone. Date your sources and point out any gaps."
+    },
+    {
+      "by": "you",
+      "note": "used",
+      "at": 1797740372601,
+      "text": "Extra question from a leader: is the v0.3.6 tag on the commit that the listing pins?"
+    },
+    {
+      "by": "codex",
+      "at": 1797740398836,
+      "phase": "opening",
+      "replyTo": 0,
+      "searched": true,
+      "visual": false,
+      "text": "Recommendation — Update Nexus to v0.3.6 from Orca’s community catalog this weekend, if the walk’s copy is older and its Orca is new enough.\n\n**Best method — Check the release and the commit together.** The author’s release page says what was published. The catalog’s lock file says what was listed, and it is never rewritten. Reading one beside the other beats trusting a version number.\n\n### Version comparison\n\n1. **Official GitHub release** — Nexus v0.3.6, marked Latest, published December 18, 2026, at 04:22 UTC. [GitHub releases](https://github.com/SOTAmachine/orca-roundtable/releases)\n\n2. **Orca community catalog** — Nexus v0.3.6 appeared on December 18, 2026, at 04:49:37.410 UTC. Minimum Orca version 1.2.40. [Catalog file](https://raw.githubusercontent.com/stablyai/orca-community-plugins/main/orca-catalog.json) · [Lock file](https://raw.githubusercontent.com/stablyai/orca-community-plugins/main/releases.lock.json)\n\n3. **Commit check** — The two records name one [source commit](https://github.com/SOTAmachine/orca-roundtable/commit/3ac91e7d5b20f8846e1c7a90d2b5f6340c8e9a17).\n\n`3ac91e7d5b20f8846e1c7a90d2b5f6340c8e9a17`\n\nSo the catalog picked the release up about 28 minutes after it went out.\n\n### What the leaders get\n\n- Plainer wording for all five walk stages.\n- An easier view of questions that wait for a leader.\n- A finished route plan can go to an Orca chat after someone reads it.\n- Old walks, leader links and permissions stay as they were, says the author.\n\n### Risks and limitations\n\nThe author tried it on a Mac with Orca 1.2.52 and simulated delivery. Whether a plan reaches a real chat is unproven. Passing one on may set off billed work, and it takes along whatever is in the text, including where the owls nest.\n\nNobody has said which Nexus and Orca the walk uses, and I have not tried the update. Plugins in the community catalog pass a script and no person reads them. [Catalog rules](https://github.com/stablyai/orca-community-plugins)\n\n**Decision — Update the copy you have.** Leave the pass-it-on button alone until somebody has tried it. I would hold off if Orca turns out too old, or if the plugin screen offers some other version.\n\nI changed nothing."
+    },
+    {
+      "by": "claude",
+      "at": 1797740398836,
+      "phase": "opening",
+      "replyTo": 0,
+      "searched": true,
+      "visual": false,
+      "text": "**Recommendation — Update to Nexus v0.3.6, but think of it as a fledgling: keep \"Pass it on\" out of real walks until one of the leaders has tried it.**\n\n**Method:** follow the commit. I noted the hash on the release page and went looking for it in the catalog's lock file, which is only ever added to. A changelog can say anything, and a version number is only a name; the hash ties the listing to the author's code.\n\n**Where the two records stand (checked 2026-12-19, Pacific time):**\n\n1. **Official release.** GitHub marks Nexus v0.3.6 as \"Latest\" and as a full release, made from `3ac91e7d5b20f8846e1c7a90d2b5f6340c8e9a17`. The page says \"18 Dec, 04:22\" and gives neither a year nor a zone.\n   https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.3.6\n2. **Catalog lock.** `releases.lock.json` has `sotamachine.roundtable@0.3.6` on that very commit, first seen 2026-12-18T04:49:37Z. The six versions from 0.3.1 to 0.3.6 all sit on their release commits.\n   https://raw.githubusercontent.com/stablyai/orca-community-plugins/main/releases.lock.json\n3. **Catalog status.** `status.json` shows 0.3.6 as listed, and nothing about it is held back, refused or waiting. The listing page shows Nexus 0.3.6, `3ac91e7`, updated Dec 18, 2026, requiring Orca 1.2.40 or later.\n   https://raw.githubusercontent.com/stablyai/orca-community-plugins/main/status.json\n   https://example.org/catalog/nexus\n\n**Reasoning:** nothing separates the two records, so holding out for the catalog would be holding out for nothing. The author adds that the plugin ID, permissions and past walks are left as they are.\n\n**Risks:**\n- **Restlessness:** six versions since Monday and three names along the way (Lapwing → Curlew → Nexus). v0.3.6 itself has been out for a day and a half.\n- **Nobody has read it:** the catalog's own rules say a script looks at each plugin and people do not. A hash that fits tells you whose code it is, and no more.\n  https://github.com/stablyai/orca-community-plugins\n- **Light testing:** one Mac, Orca 1.2.52, simulated delivery and no real helper on the other end.\n- **Cost:** the notes warn that \"Pass it on\" may start billed work on the account behind the other chat.\n\n**Unverified:**\n- Which zone GitHub's 04:22 belongs to, and with it the wait before the catalog noticed (28 minutes if it is UTC, which I am guessing).\n- What the two attachments are called and what they hash to, because they would not open.\n- What changed in the code after v0.3.5; I did not read it.\n- The Nexus and Orca versions that the leaders have.\n\n**What would turn this into a wait:** an Orca below 1.2.40, a walk that would fall apart if a plan went to the wrong chat, or a v0.3.7 repair before Sunday. If all this restlessness bothers the leaders more than the new wording pleases them, another week costs nothing.\n\n**Steps:**\n1. Open the plugin list in Orca and read off both versions (a minute's work).\n2. Update from that screen and skip the manual download, so that the listed commit is the one you get.\n3. Make up a walk, pass its plan to an empty chat and see what happens."
+    },
+    {
+      "by": "codex",
+      "at": 1797740413971,
+      "phase": "challenge",
+      "replyTo": 3,
+      "searched": false,
+      "visual": false,
+      "text": "Claude, I would update to v0.3.6 as well. Where I part company is the idea that a fitting hash decides what lands on the leaders’ laptop. It tells us which source the listing means. What Orca unpacks needs a look of its own.\n\nThe first round reports that the [GitHub v0.3.6 tag](https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.3.6) and [catalog lock](https://raw.githubusercontent.com/stablyai/orca-community-plugins/main/releases.lock.json) both lead to 3ac91e7d5b20f8846e1c7a90d2b5f6340c8e9a17. The lock gives December 18, 2026, at 04:49:37.410 UTC. I cannot look at either again in this round. If Claude is right that GitHub prints no zone, my 28 minutes are a guess too.\n\nI still say update from the catalog if Orca reaches 1.2.40. Should somebody ask GitHub today and get another commit than the lock has, I would tell the leaders to wait. Nobody should pass on a plan until one has been tried with nothing at stake."
+    },
+    {
+      "by": "claude",
+      "at": 1797740413971,
+      "phase": "challenge",
+      "replyTo": 2,
+      "searched": false,
+      "visual": false,
+      "text": "Codex, I would update too, but you lean on that commit harder than it can bear, and the leader's extra question is only half answered.\n\nYou and I did the same thing in #2 and #3: read a hash off the release page and found it in the lock file. So two pages say 3ac91e7d5b20f8846e1c7a90d2b5f6340c8e9a17. Neither of us asked GitHub where the v0.3.6 tag points today. A tag can be pushed to another commit later, and we do not know if Orca builds from the commit or fetches a packed file. Your \"04:22 UTC\" is a guess as well, since the page gave no zone. No tools ran this time, so I could not look again.\n\nThis would answer the leader:\n\n1. Run `git ls-remote --tags https://github.com/SOTAmachine/orca-roundtable \"v0.3.6*\"`.\n2. Hold the answer against the commit in the lock file, and take the `v0.3.6^{}` line if there is one.\n\nIf they are the same, update and leave \"Pass it on\" alone until it has been tried for real. If not, wait, since the listing would then hold code that the tag has moved away from."
+    },
+    {
+      "by": "codex",
+      "at": 1797740422897,
+      "phase": "position",
+      "replyTo": 5,
+      "searched": false,
+      "visual": false,
+      "text": "Recommendation — Update to Nexus v0.3.6 once the live tag fits the catalog pin and Orca reaches 1.2.40.\n\nClaude’s remark about tags that move turns my yes into a yes with a condition. The release page and the December 18, 2026 lock entry show one commit, 3ac91e7d5b20f8846e1c7a90d2b5f6340c8e9a17. Nobody has asked for the live tag yet.\n\nBest technique — Ask the tag directly.\n\n1. Hold the commit behind the live v0.3.6 tag against the pin. Go ahead once the two agree. If they part ways, wait.\n\nLeave “Pass it on” alone until it has been tried for real."
+    },
+    {
+      "by": "claude",
+      "at": 1797740422897,
+      "phase": "position",
+      "replyTo": 4,
+      "searched": false,
+      "visual": false,
+      "text": "Recommendation — Update to Nexus v0.3.6 from the catalog if the walk's Orca is at least 1.2.40, and leave \"Pass it on\" alone until somebody has tried it for real.\n\nCodex moved me in #4: a fitting hash names the source and not the installed payload, so I claimed too much in #3.\n\nFor the leader: the release page and the lock file each showed 3ac91e7d5b20f8846e1c7a90d2b5f6340c8e9a17. Where the v0.3.6 tag points today is an open matter while search is off; the Web switch brings it back.\n\nNext action: run `git ls-remote --tags https://github.com/SOTAmachine/orca-roundtable \"v0.3.6*\"`. If another commit comes back, wait."
+    },
+    {
+      "by": "chair",
+      "chairName": "Atlas",
+      "phase": "synthesis",
+      "outcome": "research",
+      "summary": false,
+      "at": 1797740441245,
+      "text": "Ask GitHub where the live tag points and set that beside the pin in the catalog.\n\nRecommendation — Provisionally update through Orca when the commits agree and Orca meets the reported 1.2.40 minimum. Pass plans on by hand for now.\n\nSupporting evidence — The two places show the same number.\n\nUndated catalog, read December 19 — https://raw.githubusercontent.com/stablyai/orca-community-plugins/main/orca-catalog.json\n\nGitHub v0.3.6, December 18, 2026 — https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.3.6\n\nDisagreements — Both favor updating. Codex warns that a fitting commit says little about package integrity.\n\nUnresolved questions — Each reply names 3ac91e7 as the commit. Runtime, compatibility and live tag remain unchecked.\n\nNext action — Hold the tag’s commit against the lock file. Wait if they differ.\n\nhttps://raw.githubusercontent.com/stablyai/orca-community-plugins/main/releases.lock.json"
+    }
+  ],
+  "review": {
+    "status": "partial",
+    "findings": [
+      {
+        "id": "C1",
+        "claim": "Orca community catalog — Nexus v0.3.6 appeared on December 18, 2026, at 04:49:37.410 UTC.",
+        "by": "Codex",
+        "agent": "codex",
+        "message": 2,
+        "kind": "fact",
+        "state": "reported",
+        "reviewer": "Claude",
+        "note": "No held evidence addresses this."
+      },
+      {
+        "id": "C2",
+        "claim": "GitHub marks Nexus v0.3.6 as \"Latest\" and as a full release, made from `3ac91e7d5b20f8846e1c7a90d2b5f6340c8e9a17`.",
+        "by": "Claude",
+        "agent": "claude",
+        "message": 3,
+        "kind": "fact",
+        "state": "reported",
+        "reviewer": "Codex",
+        "note": "No held evidence addresses this."
+      },
+      {
+        "id": "C3",
+        "claim": "Catalog status. status.json shows 0.3.6 as listed, and nothing about it is held back, refused or waiting.",
+        "by": "Claude",
+        "agent": "claude",
+        "message": 3,
+        "kind": "fact",
+        "state": "reported",
+        "reviewer": "Codex",
+        "note": "No held evidence addresses this."
+      },
+      {
+        "id": "C4",
+        "claim": "The listing page shows Nexus 0.3.6, 3ac91e7, updated Dec 18, 2026, requiring Orca 1.2.40 or later.",
+        "by": "Claude",
+        "agent": "claude",
+        "message": 3,
+        "kind": "fact",
+        "state": "reported",
+        "reviewer": "Codex",
+        "note": "No held evidence addresses this."
+      },
+      {
+        "id": "C5",
+        "claim": "The first round reports that the GitHub v0.3.6 tag and catalog lock both lead to 3ac91e7d5b20f8846e1c7a90d2b5f6340c8e9a17.",
+        "by": "Codex",
+        "agent": "codex",
+        "message": 4,
+        "kind": "fact",
+        "state": "reported",
+        "reviewer": "Claude",
+        "note": "No held evidence addresses this."
+      },
+      {
+        "id": "C6",
+        "claim": "Plainer wording for all five walk stages.",
+        "by": "Codex",
+        "agent": "codex",
+        "message": 2,
+        "kind": "fact",
+        "state": "unsupported",
+        "note": "Unparsed statement. Check the original reply.",
+        "unparsed": true
+      }
+    ],
+    "reviewers": [
+      "Claude",
+      "Codex"
+    ],
+    "note": "Not every claim could be checked.",
+    "at": 1797740422924,
+    "records": {
+      "index": 0,
+      "at": 1797740332731,
+      "zone": "America/Los_Angeles",
+      "sources": [
+        {
+          "title": "GitHub release · direct read",
+          "kind": "web",
+          "url": "https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.3.6",
+          "date": "2026-12-18",
+          "read": "2026-12-19",
+          "excerpt": "GitHub lists v0.3.6 as the latest stable release. Retrieved 2026-12-19."
+        },
+        {
+          "title": "Orca community catalog · direct read",
+          "kind": "web",
+          "url": "https://raw.githubusercontent.com/stablyai/orca-community-plugins/main/orca-catalog.json",
+          "read": "2026-12-19",
+          "excerpt": "The catalog lists 0.3.6 for sotamachine.roundtable. Retrieved 2026-12-19. No publication date supplied.",
+          "stale": true
+        }
+      ]
+    }
+  },
+  "research": {
+    "status": "partial",
+    "sources": [
+      {
+        "title": "GitHub release · direct read",
+        "kind": "web",
+        "url": "https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.3.6",
+        "date": "2026-12-18",
+        "read": "2026-12-19",
+        "excerpt": "GitHub lists v0.3.6 as the latest stable release. Retrieved 2026-12-19."
+      },
+      {
+        "title": "Orca community catalog · direct read",
+        "kind": "web",
+        "url": "https://raw.githubusercontent.com/stablyai/orca-community-plugins/main/orca-catalog.json",
+        "read": "2026-12-19",
+        "excerpt": "The catalog lists 0.3.6 for sotamachine.roundtable. Retrieved 2026-12-19. No publication date supplied.",
+        "stale": true
+      }
+    ],
+    "note": "Official metadata read directly. Compatibility and release integrity remain unverified. Catalog date is old or unknown. Some dates are old or unknown."
+  },
+  "adaptive": {
+    "round": 2,
+    "phase": "stopped",
+    "reason": "The recheck was unavailable. No new evidence.",
+    "ms": 117860,
+    "requests": {
+      "used": 10,
+      "ceiling": 16,
+      "discussion": 6,
+      "review": 2,
+      "recheck": 1,
+      "challenge": 0,
+      "chair": 1
+    },
+    "question": "Orca community catalog — Nexus v0.3.6 appeared on December 18, 2026, at 04:49:37.410 UTC.",
+    "stop": "blocked",
+    "through": 9
+  },
+  "followup": {
+    "messages": [
+      {
+        "by": "you",
+        "text": "Please answer without browsing.",
+        "newTopic": false,
+        "dispatch": {
+          "debate": false,
+          "people": [
+            "codex",
+            "claude"
+          ],
+          "access": "web"
+        },
+        "at": 1797740631181
+      },
+      {
+        "by": "claude",
+        "at": 1797740645411,
+        "summary": false,
+        "searched": false,
+        "replyTo": 9,
+        "text": "Update to Nexus v0.3.6 through the Orca catalog, as long as the walk has Orca 1.2.40 or later and the live tag below comes back right.\n\n**Method:** following the commit, with nothing but what we could open from the hut (2026-12-19 PT). I looked at nothing new.\n\n**What we saw earlier:**\n- **Release page:** it called v0.3.6 \"Latest\" on commit `3ac91e7d5b20f8846e1c7a90d2b5f6340c8e9a17`. The date read \"18 Dec, 04:22\", and no year or zone stood beside it.\n  https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.3.6\n- **Lock file:** it has 0.3.6 on that commit too, first seen 2026-12-18T04:49:37Z.\n  https://raw.githubusercontent.com/stablyai/orca-community-plugins/main/releases.lock.json\n- **The leader's question:** the pin is the commit that the v0.3.6 release page shows.\n\n**Unverified:**\n- Where the v0.3.6 tag points today, because a tag can be pushed elsewhere.\n- If Orca builds from the commit or fetches a packed file. We know the source and not the installed payload.\n- \"04:22 UTC\" and the 28 minutes that follow from it. Both are guesses.\n- The hashes of the attachments, and what changed after v0.3.5.\n- What the leaders have installed, for Nexus and for Orca.\n- \"Pass it on\" with a real chat, which even the author only simulated.\n\n**Risks:**\n- **Restlessness:** six versions since Monday, with three names along the way.\n- **Nobody has read it:** a script looks at each listed plugin, and people do not.\n- **Cost:** \"Pass it on\" may start billed work, so leave it alone until somebody has tried it on an empty chat.\n\n**What would turn this into a wait:** a tag on some other commit, an Orca below 1.2.40, or a v0.3.7 before Sunday.\n\n**Next step (a minute's work):**\n1. Run `git ls-remote --tags https://github.com/SOTAmachine/orca-roundtable \"v0.3.6*\"`.\n2. Hold the answer against `3ac91e7d5b20f8846e1c7a90d2b5f6340c8e9a17`, and take the `v0.3.6^{}` line if there is one.\n3. The same: update. Different: wait."
+      },
+      {
+        "by": "chair",
+        "chairName": "Atlas",
+        "at": 1797740653266,
+        "outcome": "research",
+        "summary": false,
+        "text": "Recommendation — Provisionally update to Nexus v0.3.6 if Orca meets the reported 1.2.40 minimum and the tag sits on the catalog pin.\n\nNext action — Read the Orca version off the laptop, which needs no web, and pass plans on by hand. Nobody has confirmed the shared commit, the package integrity or live delivery, and nobody can while browsing is off."
+      }
+    ],
+    "research": {
+      "status": "partial",
+      "sources": [
+        {
+          "title": "GitHub release · direct read",
+          "kind": "web",
+          "url": "https://github.com/SOTAmachine/orca-roundtable/releases/tag/v0.3.6",
+          "date": "2026-12-18",
+          "read": "2026-12-19",
+          "excerpt": "GitHub lists v0.3.6 as the latest stable release. Retrieved 2026-12-19."
+        },
+        {
+          "title": "Orca community catalog · direct read",
+          "kind": "web",
+          "url": "https://raw.githubusercontent.com/stablyai/orca-community-plugins/main/orca-catalog.json",
+          "read": "2026-12-19",
+          "excerpt": "The catalog lists 0.3.6 for sotamachine.roundtable. Retrieved 2026-12-19. No publication date supplied.",
+          "stale": true
+        }
+      ],
+      "note": "Official metadata read directly. Compatibility and release integrity remain unverified. Catalog date is old or unknown. Some dates are old or unknown."
+    }
+  }
+}

@@ -1,6 +1,7 @@
-import type { Message } from './protocol.ts'
+import { lastContent, type Message } from './protocol.ts'
+import { evidenceHold, type GateReview } from './evidenceGate.ts'
 
-export const briefFormat='For a decision brief use five short labeled lines in order, each label followed by a dash. Recommendation names the choice. Supporting evidence separates observed facts from assumptions and keeps supporting URLs. Disagreements gives the strongest objection and who raised it. Unresolved questions identifies what could change the decision. Next action gives one concrete step. State when evidence or dissent was not supplied. Never invent agreement. If blocked, lead with the question or research need and mark any recommendation provisional.'
+export const briefFormat='For a decision brief use five labeled parts in order, each label at the start of a line and followed by a dash. Recommendation names the choice. Supporting evidence separates observed facts from assumptions and keeps supporting URLs. Disagreements gives the strongest objection and who raised it. Unresolved questions identifies what could change the decision. Next action gives one concrete step. State when evidence or dissent was not supplied. Never invent agreement. If blocked, lead with the question or research need and mark any recommendation provisional.'
 
 export const states = {
   open:'Open discussion',
@@ -11,14 +12,6 @@ export const states = {
   archived:'Archived'
 }
 export type MeetingState = keyof typeof states
-export const statusHints:Record<MeetingState,string>={
-  open:'Keep discussing. Send a message or choose Continue for more replies.',
-  waiting:'Flag a need for your input. This won’t ask a question.',
-  research:'Flag facts to check. Ask in Chat to start research.',
-  decided:'Record a decision. This won’t create a brief or assign work.',
-  ready:'Ready is a label. Review the plan and choose a chat before sending.',
-  archived:'Saved in history. Choose Open discussion to resume here.'
-}
 export function validState(value:unknown):value is MeetingState {
   return typeof value==='string' && Object.hasOwn(states,value)
 }
@@ -65,19 +58,27 @@ export function chairResult(raw:string) {
   return {action,text,outcome} as const
 }
 
-export function meetingState(room:{messages:Message[]; state?:MeetingState}):MeetingState {
-  if (validState(room.state)) return room.state
-  const last = room.messages.at(-1)
+export function meetingState(room:{messages:Message[]; state?:MeetingState; review?:GateReview}):MeetingState {
+  // Neither a saved label nor a chair's settled tag outranks open evidence in the
+  // reviewed topic. The other labels older versions let the host set are kept in the
+  // saved meeting and change nothing, so they can never clear or create a hold.
+  const held=()=>!!room.review && !!evidenceHold(room.review,room.messages)
+  if (room.state==='archived') return room.state
+  if (room.state==='decided' || room.state==='ready') return held() ? 'research' : room.state
+  const last = lastContent(room.messages)
+  // An advisor's summary is never a decision. One that states an unsupported fact still needs research.
+  if (last && !last.error && !last.earlierReview && last.by!=='chair' && last.by!=='you' && last.summary && held()) return 'research'
   if (!last || last.error || last.earlierReview || last.by!=='chair') return 'open'
+  if (last.outcome==='decided' && held()) return 'research'
   if (last.outcome==='waiting' || last.outcome==='research' || last.outcome==='decided' || last.outcome==='open') return last.outcome
   return asksHost(last.text) ? 'waiting' : 'open'
 }
 
-// A manual label alone must never turn a recommendation, an old turn or
-// an optional risk into a request for the host.
+// A saved label alone must never turn a recommendation, an old turn or
+// an optional risk into a request for the host, or hide a real one.
 export function pendingQuestion(room:{messages:Message[];state?:MeetingState}) {
-  const last=room.messages.at(-1)
-  if(!last || meetingState(room)!=='waiting' || meetingState({messages:[last]})!=='waiting') return ''
+  const last=lastContent(room.messages)
+  if(!last || room.state==='archived' || meetingState({messages:[last]})!=='waiting') return ''
   let risk=false
   const lines:string[]=[]
   for(const line of last.text.split('\n')){

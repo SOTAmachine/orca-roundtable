@@ -19,7 +19,7 @@ const graphemes=new Intl.Segmenter(undefined,{granularity:'grapheme'})
 
 // Keep verbatim excerpts in source order. The middle is a best effort:
 // prefer a qualified or contested claim with figures over generic prose.
-function excerpt(text:string,limit:number){
+export function excerpt(text:string,limit:number){
   if(encoded(text)<=limit) return text
   const segments=graphemes.segment(text)
   const objection=/\b(unless|except|risk|disagree|cannot|fallback|caveat|objection|delay|late|warning|hard stop)\b/i

@@ -4,7 +4,7 @@ import { fitEvidence } from './evidence.ts'
 import { chairResult, meetingState } from './outcomes.ts'
 import { Discussion } from './discussion.ts'
 import { brief, decisionSections, planResult } from './brief.ts'
-import { ids, speaker, type Agent, type Answer, type ChairRequest, type Message, type Turn } from './protocol.ts'
+import { chairRoom, ids, speaker, type Agent, type Answer, type ChairRequest, type Message, type Turn } from './protocol.ts'
 
 const people:Agent[] = ['codex','claude','gemini']
 const chair = {name:'Atlas',id:'test',agent:'codex'}
@@ -16,7 +16,7 @@ function board() {
   ]},people)
 }
 
-test('independent answers stay hidden until the slowest finishes and challenges are paired with different peers',async()=>{
+test('independent answers stay hidden until the slowest finishes and every review covers the other answers only',async()=>{
   const room = board()
   const prompts:Turn[] = []
   const reviews:ChairRequest[] = []
@@ -43,14 +43,17 @@ test('independent answers stay hidden until the slowest finishes and challenges 
     assert.match(prompt,/independent position/)
     assert.ok(!/Opening by|old topic|private note/.test(prompt))
   }
-  for (const {prompt} of prompts.slice(3)) {
-    for (const id of people) assert.equal(prompt.split('Opening by '+id).length,2)
+  for (const {prompt,agent} of prompts.slice(3)) {
+    // The scripted openings sign with a lower-case seat id, which is ordinary text here.
+    assert.equal(prompt.split('Opening by ').length,3)
+    assert.ok(!prompt.includes('Opening by '+agent))
     assert.equal(prompt.split('Where should we build the park?').length,2)
-    assert.match(prompt,/Test the opening position in #\d/)
+    assert.match(prompt,/Anonymous peer review\. Answer A, Answer B are/)
     assert.ok(!prompt.includes('Counterpoint from'))
     assert.match(prompt,/counterexample/)
   }
-  assert.deepEqual(room.messages.slice(5,8).map(m=>m.replyTo),[3,4,2])
+  assert.deepEqual(room.messages.slice(5,8).map(m=>m.replyTo),[1,1,1])
+  for(const m of room.messages.slice(5,8)) assert.deepEqual(m.peers!.map(p=>p.by).sort(),people.filter(id=>id!==m.by).sort())
   assert.equal(reviews.length,1)
   assert.equal(reviews[0].remaining,0)
   for (const id of people) assert.ok(reviews[0].discussion.includes('Counterpoint from '+id))
@@ -96,26 +99,26 @@ test('a late opening stays independent across failures and a restored meeting',a
   assert.equal(saved.messages.at(-1)?.replyTo,1)
 })
 
-test('retrying a challenge keeps its peer and excludes later challenges and the verdict',async()=>{
+test('retrying a review sees the same openings and excludes later challenges and the verdict',async()=>{
   const room=board()
   let count=0
   await discuss(room,job,signal,async t=>{
     if(++count<=3) return {text:'Opening by '+t.agent}
     return t.agent==='claude'?{error:'timeout'}:{text:'Challenge by '+t.agent}
   },()=>{},async()=>({name:'Atlas',text:'[[settled]] Earlier decision'}))
-  const parent=room.messages.find(m=>m.error)?.replyTo
-  assert.equal(room.messages[parent!].by,'gemini')
   const calls:Turn[]=[]
   await discuss(room,{...job,continuing:true,retry:'claude'},signal,async turn=>{
     calls.push(turn)
     return {text:'Check the cost.'}
   },()=>{})
   assert.equal(calls.length,1)
-  assert.match(calls[0].prompt,/Test the opening position in #4/)
+  assert.match(calls[0].prompt,/Anonymous peer review/)
   assert.match(calls[0].prompt,/Opening by gemini/)
+  assert.match(calls[0].prompt,/Opening by codex/)
+  assert.ok(!calls[0].prompt.includes('Opening by claude'))
   assert.ok(!/Earlier decision|Challenge by|timeout/.test(calls[0].prompt))
   assert.equal(room.messages.at(-1)?.phase,'challenge')
-  assert.equal(room.messages.at(-1)?.replyTo,parent)
+  assert.deepEqual(room.messages.at(-1)?.peers?.map(p=>p.by).sort(),['codex','gemini'])
 })
 
 test('a stopped debate never reveals unfinished batches or starts another phase',async()=>{
@@ -176,14 +179,14 @@ test('compact debate directions leave the evidence, access restrictions and targ
   const host={by:'you' as const,text:'What should we do?'}
   const peer={by:'claude' as const,text:'Build a park.'}
   const opening=makePrompt('codex',[host],false,false,people,'chat',undefined,false,{},'opening')
-  const challenge=makePrompt('codex',[host,peer],false,false,people,'chat',undefined,false,{},'challenge',peer)
+  const challenge=makePrompt('codex',[host,{...peer,phase:'opening'}],false,false,people,'chat',undefined,false,{},'challenge')
   for(const p of [opening,challenge]){
-    assert.ok(p.length<1500 && !p.includes('one under-discussed task'))
+    assert.ok(p.length<2300 && !p.includes('one under-discussed task'))
     assert.match(p,/Never use tools/)
     assert.equal(p.split(host.text).length,2)
   }
-  assert.match(opening,/75 words.*strongest evidence.*assumption/)
-  assert.match(challenge,/position in #2.*counterexample.*change your view.*45 words/)
+  assert.match(opening,/strongest evidence.*assumption.*200–350 words/)
+  assert.match(challenge,/Another advisor is the other advisor’s independent answer.*counterexample.*100–180 words/)
   assert.equal(challenge.split(peer.text).length,2)
 })
 
@@ -199,7 +202,7 @@ test('redistributing unused shares restores four openings and keeps small replie
     JSON.stringify({speaker:speaker(m),phase:m.phase,message}))).message)
   assert.equal(old.filter((s,i)=>s!==messages[i+1].text).length,4)
   const result=chairDiscussion(messages)
-  assert.ok(result.length<=8400)
+  assert.ok(result.length<=chairRoom)
   assert.deepEqual(result.split('\n').map(s=>JSON.parse(s).message),messages.map(m=>m.text))
   const small:Message[]=[{by:'you',text:'Q'.repeat(3900)},{by:'codex',text:'Yes 👩🏽‍💻',phase:'opening'}]
   assert.deepEqual(chairDiscussion(small).split('\n').map(s=>JSON.parse(s).message),small.map(m=>m.text))
@@ -214,7 +217,7 @@ test('escaped oversized debate retains identity, numeric dissent and tails witho
   }
   const original=transcript(messages)
   const input=chairDiscussion(messages)
-  assert.ok(input.length<=8400 && !/Diagnostic|Prior topic/.test(input))
+  assert.ok(input.length<=chairRoom && !/Diagnostic|Prior topic/.test(input))
   assert.equal(input,chairDiscussion(messages))
   const entries=input.split('\n').map(s=>JSON.parse(s))
   assert.equal(entries.length,7)
@@ -228,7 +231,7 @@ test('escaped oversized debate retains identity, numeric dissent and tails witho
   assert.equal(transcript(messages),original)
   const paragraph='x'.repeat(1500)+' I disagree unless 17.5% is guaranteed '+'y'.repeat(1500)
   const long=chairDiscussion(messages.map(m=>m.phase?{...m,text:paragraph}:m))
-  assert.ok(long.length<=8400)
+  assert.ok(long.length<=chairRoom)
   assert.equal(long.split('I disagree unless 17.5% is guaranteed').length,7)
 })
 
@@ -238,7 +241,7 @@ test('bounded chair evidence includes all viewpoints even with long quotes and U
     messages.push({by,phase,text:'"'.repeat(3800)+' https://example.org/test'})
   }
   const discussion = chairDiscussion(messages)
-  assert.ok(discussion.length<=8400)
+  assert.ok(discussion.length<=chairRoom)
   const lines = discussion.split('\n').map(line=>JSON.parse(line))
   assert.equal(lines.length,1+2*ids.length)
   assert.ok(lines.slice(1).every(line=>line.message.includes('https://example.org/test')))
@@ -290,23 +293,26 @@ test('Stop cannot publish into a changed question or replaced transcript',async(
   }
 })
 
-test('one opening defers review and explicit recovery challenges both views with no automatic resends',async()=>{
+test('one opening skips the peer round, says so, still gets a verdict, and explicit recovery reviews both views',async()=>{
   const room=board()
   const pair={...job,people:people.slice(0,2)}
   let reviews=0
   const review=async()=>{reviews++;return {name:chair.name,text:'Unexpected'}}
   await discuss(room,pair,signal,async t=>t.agent==='claude'?{error:'offline'}:{text:'North'},()=>{},review)
-  assert.equal(room.messages.length,4)
+  assert.equal(reviews,1)
+  assert.deepEqual(room.messages.slice(2).map(m=>[m.by,m.phase,!!m.error,!!m.alone]),[['codex','opening',false,true],['claude','opening',true,false],['chair','synthesis',false,false]])
+  assert.match(transcript(room.messages),/Only answer, no peer review/)
   const calls:Turn[]=[]
   const answer=async(t:Turn)=>{calls.push(t);return {text:'South'}}
   await discuss(room,{...pair,retry:'claude'},signal,answer,()=>{},review)
   assert.equal(calls.length,1)
   assert.ok(!calls[0].prompt.includes('North'))
+  assert.ok(!room.messages.some(m=>m.alone))
   await discuss(room,{...pair,continuing:true},signal,answer,()=>{},review)
   assert.deepEqual(calls.slice(1).map(t=>t.agent),['codex','claude'])
-  assert.ok(calls.slice(1).every(t=>t.prompt.includes('Test the opening position')))
-  assert.deepEqual(room.messages.slice(-2).map(m=>m.replyTo),[4,2])
-  assert.equal(reviews,0)
+  assert.ok(calls.slice(1).every(t=>t.prompt.includes('Anonymous peer review')))
+  assert.deepEqual(room.messages.slice(-2).map(m=>m.replyTo),[5,2])
+  assert.equal(reviews,1)
   assert.equal(debateRecovery(room).missing.length,0)
 })
 
@@ -357,7 +363,7 @@ test('Stop before any answer allows a complete independent debate on Continue',a
   const calls:Turn[]=[]
   await discuss(room,{people,summary:false,continuing:true},signal,async turn=>{calls.push(turn);return {text:'View'}},()=>{})
   assert.equal(calls.filter(t=>t.prompt.includes('independent position')).length,3)
-  assert.equal(calls.filter(t=>t.prompt.includes('Test the opening position')).length,3)
+  assert.equal(calls.filter(t=>t.prompt.includes('Anonymous peer review')).length,3)
 })
 
 test('multiline brief uncertainty is not a host blocker but direct confirmation still is',()=>{
@@ -419,14 +425,14 @@ test('explicit challenges skip an unavailable or removed interrupted seat and pe
       calls.push(t);return {text:t.agent==='codex'?'[[pass]].':'[[pass]] - nothing to add.'}
     },()=>{})
     assert.deepEqual(calls.map(t=>t.agent),['codex','claude'])
-    assert.ok(calls.every(t=>t.prompt.includes('Test the opening')))
+    assert.ok(calls.every(t=>t.prompt.includes('Anonymous peer review')))
     assert.equal(room.messages.length,4)
     assert.equal(room.messages[1].interrupted,undefined)
     assert.deepEqual(debateRecovery(restore(JSON.parse(JSON.stringify(room)),people)).missing,[])
   }
 })
 
-test('Stop during challenges retains the peer ring but offers only currently invited eligible challengers',async()=>{
+test('Stop during challenges keeps every opening but offers only currently invited eligible challengers',async()=>{
   for(const unavailable of ['removed','disconnected','full-only']){
     const room=board()
     const seats=people.slice(0,2)
@@ -444,18 +450,18 @@ test('Stop during challenges retains the peer ring but offers only currently inv
     assert.deepEqual(recovery.positions.map(m=>m.by),people)
     await again(room,current)
     assert.deepEqual(calls.map(t=>t.agent),['claude'])
-    assert.ok(calls[0].prompt.includes('Test the opening position in #4') && calls[0].prompt.includes('Evidence from gemini'))
+    assert.ok(calls[0].prompt.includes('Anonymous peer review') && calls[0].prompt.includes('Evidence from gemini') && !calls[0].prompt.includes('Evidence from claude'))
     const saved=restore(JSON.parse(JSON.stringify(room)),people)
     assert.equal(debateRecovery(saved,seats).action,'continue')
     if(unavailable==='removed') assert.deepEqual(debateRecovery(saved).missing,[])
     await again(saved,current)
     assert.deepEqual(calls.slice(1).map(t=>t.agent),seats)
-    assert.ok(calls.slice(1).every(t=>t.prompt.includes('selected Continue') && t.prompt.includes('Tested')))
+    assert.ok(calls.slice(1).every(t=>t.prompt.includes('There is no new human message') && t.prompt.includes('Tested')))
     saved.people=people
     assert.equal(debateRecovery(saved).action,'challenges')
     await again(saved,job)
     assert.deepEqual(calls.slice(3).map(t=>t.agent),['gemini'])
-    assert.ok(calls[3].prompt.includes('Test the opening position in #2'))
+    assert.ok(calls[3].prompt.includes('Evidence from codex') && !calls[3].prompt.includes('Evidence from gemini'))
     assert.equal(saved.messages.length,6)
     assert.equal(debateRecovery(restore(saved,people)).action,'continue')
   }

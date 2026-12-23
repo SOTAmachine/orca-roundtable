@@ -6,6 +6,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { libraryFrom, libraryKey } from './project.ts'
 import { registerExecution } from './executionWorker.ts'
 import type { local } from './chair.ts'
+import { pieceLimit, piecesLimit } from './transfer.ts'
 
 // Each panel has its own save queue. Serialize the read and write together
 // in the shared worker so two panels cannot both commit the same revision.
@@ -17,7 +18,47 @@ export function registerMeetingStore(orca:OrcaWorkerApi,call?:typeof local) {
     return result
   }
   registerExecution(orca,serialize,call)
-  orca.panels.handle('room.commit',({expected,room,writeId},{signal,panel})=>
+  // A meeting larger than one Orca message arrives in order as pieces of its JSON. The last request names the
+  // handler. It then runs exactly as if the request had arrived whole, with the same checks.
+  type Handler=(input:any,context:any)=>unknown
+  const large=new Map<string,Handler>()
+  const uploads=new Map<string,{total:number;pieces:string[]}>()
+  const handle=((name:string,handler:Handler)=>{
+    large.set(name,handler)
+    return orca.panels.handle(name as 'room.commit',handler as never)
+  }) as typeof orca.panels.handle
+  const interrupted='The save was interrupted. Retry it.'
+  orca.panels.handle('room.piece',({id,index,total,text},{panel})=>{
+    const key=panel.id+':'+id
+    if(index===0 && /^[a-f0-9]{32}$/.test(id) && Number.isInteger(total) && total>0 && total<=piecesLimit){
+      uploads.delete(key)
+      if(uploads.size>=8) uploads.delete(uploads.keys().next().value!)
+      uploads.set(key,{total,pieces:[]})
+    }
+    const upload=uploads.get(key)
+    if(panel.contributionId!=='roundtable' || !upload || upload.total!==total || upload.pieces.length!==index || index>=total ||
+      typeof text!=='string' || text.length>pieceLimit){
+      uploads.delete(key)
+      throw Error(interrupted)
+    }
+    return {received:upload.pieces.push(text)}
+  })
+  orca.panels.handle('room.joined',async({id,name},context)=>{
+    const key=context.panel.id+':'+id,upload=uploads.get(key),handler=large.get(name)
+    uploads.delete(key)
+    if(!handler || !upload || upload.pieces.length!==upload.total) throw Error(interrupted)
+    return handler(JSON.parse(upload.pieces.join('')),context)
+  })
+  handle('room.archiveSave',({key,room},{signal,panel})=>
+    serialize(async()=>{
+      if(panel.contributionId!=='roundtable' || !/^archive-v1-\d+-[a-f0-9]{32}$/.test(key) ||
+        !Array.isArray(room?.messages) || room.messages.length>capacity) throw Error('Invalid archive')
+      if(await orca.storage.get(key)) throw Error('Archive already exists')
+      signal.throwIfAborted()
+      await orca.storage.set(key,room)
+      return {saved:true as const}
+    }))
+  handle('room.commit',({expected,room,writeId},{signal,panel})=>
     serialize(async()=>{
       if(panel.contributionId!=='roundtable' || !Array.isArray(room?.messages) || room.messages.length>capacity)
         throw Error('Invalid meeting')
@@ -32,7 +73,7 @@ export function registerMeetingStore(orca:OrcaWorkerApi,call?:typeof local) {
     }))
   // Renames and explicit deletes share a queue and compare the exact
   // preview, so an old panel cannot erase a newer version or the live room.
-  orca.panels.handle('room.archiveEdit',({key,expected,name,confirmDelete},{panel,signal})=>
+  handle('room.archiveEdit',({key,expected,name,confirmDelete},{panel,signal})=>
     serialize(async()=>{
       if(panel.contributionId!=='roundtable' || !/^archive-v1-\d+-[a-f0-9]{32}$/.test(key)) throw Error('Invalid archive')
       const saved=await orca.storage.get(key)

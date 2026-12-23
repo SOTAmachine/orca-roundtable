@@ -44,7 +44,17 @@ const groups = {
   tests:()=>orca('test'),
   types:typecheck,
   matrix:async()=>(await node('qa/matrix.mjs')).stdout,
-  browser:async()=>(await node('qa/browser.cjs')).stdout
+  // A full meeting, the first setup of a brand-new user, and the phone page tapped the way Orca's phone app taps it.
+  browser:async()=>(await Promise.all(['qa/browser.cjs','qa/setup.cjs','qa/tap.cjs'].map(file=>node(file)))).map(({stdout})=>stdout).join(''),
+  // Concise brief and automatic research fixtures. Previews go to a temporary folder.
+  brief:async()=>(await node('qa/atlas-ui.cjs')).stdout.split('\n').filter(line=>line.startsWith('PASS')).join(' | '),
+  research:async()=>(await node('qa/automatic-research.cjs')).stdout,
+  // Independent evidence review and adaptive meeting length on desktop and phone fixtures.
+  adaptive:async()=>(await node('qa/adaptive.cjs')).stdout.split('\n').filter(line=>line.startsWith('PASS')).join(' | '),
+  // The four statuses on desktop and phone, Archive and the Advisors panel at three widths. Pictures go to a temporary folder.
+  status:async()=>(await node('qa/status.cjs')).stdout.split('\n').filter(line=>line.startsWith('PASS')).join(' | '),
+  // The typed-in reveal and the look of the desktop panel and the phone tab. Pictures go to a temporary folder.
+  visual:async()=>(await node('qa/visual-pass.cjs')).stdout.split('\n').filter(line=>line.startsWith('PASS')).join(' | ')
 }
 await Promise.all(Object.entries(groups).map(async ([name,check])=>{
   try{

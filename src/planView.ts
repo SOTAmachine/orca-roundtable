@@ -1,7 +1,11 @@
+import { shownReview } from './releaseCheck.ts'
 import { chatIdentity, speaker, type Message } from './protocol.ts'
 import { topicMessages, type Room } from './meeting.ts'
-import { isCurrentBrief, planSections, perspectives, planResult, splitLinks } from './brief.ts'
+import { withNames } from './peer.ts'
+import { advisorLine, advisorReports, isCurrentBrief, roomSections, perspectives, planResult, splitLinks } from './brief.ts'
 import { meetingState, pendingQuestion, states } from './outcomes.ts'
+import { evidenceLine,atlasBrief } from './atlasView.ts'
+import { evidenceList, meetingResearch } from './atlasPanel.ts'
 
 function node<K extends keyof HTMLElementTagNameMap>(tag:K, style:string, text='') {
   const element = document.createElement(tag)
@@ -37,14 +41,18 @@ export function renderPlan(room:Room, jump:(index:number)=>void, icon:(id:string
   const card = node('div','decision')
   card.dataset.state = outcome
   const by = node('div','decisionBy')
-  if (result) {
+  if(shownReview(room)){
+    const reviewed=atlasBrief(room)
+    card.append(node('div','decisionBy',reviewed.stateLabel))
+    for(const section of reviewed.sections)card.append(node('h4','',section.label),node('p','',section.text))
+  }else if (result) {
     const review=meetingState({messages:[result]})
-    const kind = !current ? 'Earlier brief' : blocked ? (outcome==='waiting'?'Your input needed':'To verify') :
+    const kind = !current ? 'Earlier brief' : blocked ? (outcome==='waiting'?'Your input needed':'Recommendation') :
       review==='waiting' || review==='research' ? 'Chair review' :
       result.summary || result.outcome==='decided' ? 'Recommendation' : 'Chair review'
     by.append(icon(result.by==='chair'?'logo':'sparkIcon'),speaker(result),node('span','',kind))
     card.append(by)
-    for (const section of planSections(result)) {
+    for (const section of roomSections(room,result)) {
       const part = node('section',section.missing?'finding fine missing':'finding')
       if (section.label && !(kind==='Recommendation' && section.label.toLowerCase()==='recommendation')) {
         const next = section.label==='Next action'
@@ -84,7 +92,7 @@ export function renderPlan(room:Room, jump:(index:number)=>void, icon:(id:string
       button.classList.add('position',identity)
       button.prepend(icon(identity==='chair'?'logo':identity==='you'?'chatIcon':identity))
       const text = node('span','preview')
-      text.textContent = message.text.replace(/\*\*/g,'')
+      text.textContent = withNames(message).replace(/\*\*/g,'')
       button.append(text)
       section.append(button)
     }
@@ -96,6 +104,8 @@ export function renderPlan(room:Room, jump:(index:number)=>void, icon:(id:string
   group('boardViews',openings.length?'Independent views':'Advisor perspectives',openings.length?openings:perspectives(room),true)
   group('boardChallenges','Challenges',topic.filter(m=>m.phase==='challenge' && !m.error))
   group('savedPoints','Pinned messages',topic.filter(m=>room.pins.includes(room.messages.indexOf(m))))
+  const reports = advisorLine(advisorReports(room.messages))
+  if(reports) plan.append(node('p','fine',reports))
   const sources = new Set(topic.filter(m=>!m.error).flatMap(m=>splitLinks(m.text).flatMap(p=>p.url?[p.url]:[])))
   if (sources.size) {
     const links = node('details','planGroup sources')
@@ -103,9 +113,22 @@ export function renderPlan(room:Room, jump:(index:number)=>void, icon:(id:string
     links.open=expanded.get(links.id) ?? false
     const title = node('summary','','Shared links')
     title.append(node('span','total',String(sources.size)))
-    links.append(title)
+    links.append(title,node('p','fine','A shared link alone does not establish a fact.'))
     for (const url of sources) links.append(paragraph(url,true))
     plan.append(links)
+  }
+  // Optional research evidence stays on this computer's panel.
+  const evidence = meetingResearch(room)
+  if (evidence) {
+    const group = node('details','planGroup sources')
+    group.id='boardEvidence'
+    group.open=expanded.get(group.id) ?? false
+    const title = node('summary','','Automatic research')
+    title.append(node('span','total',String(evidence.sources.length)))
+    group.append(title,node('p','fine',evidenceLine(evidence).replace(' · unverified','')))
+    if (evidence.sources.length) group.append(evidenceList(evidence))
+    if (evidence.note) group.append(node('p','fine',evidence.note))
+    plan.append(group)
   }
   const brief = document.getElementById('brief') as HTMLButtonElement
   brief.disabled = !orca.files || !room.messages.length

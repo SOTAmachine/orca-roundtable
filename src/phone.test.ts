@@ -1,5 +1,5 @@
 import { assert, test, mockHost, mountWorker } from 'orca/testing'
-import { offeredModels, parseStart, phoneOptions } from './phone.ts'
+import { offeredModels, parseStart, phoneLauncher, phoneOptions } from './phone.ts'
 import { mobileController, openViewer } from './mobile.ts'
 import { LocalCommandError } from './chair.ts'
 import { restore } from './meeting.ts'
@@ -45,6 +45,18 @@ test('the Start tab offers only usable basic-mode seats and accepts no tool or m
     assert.equal(parseStart(JSON.stringify({...input,...patch}),options),undefined)
   }
   assert.deepEqual(parseStart(JSON.stringify({...input,access:'full',models:{codex:'custom'},chairId:'custom'}),options),input)
+})
+
+test('phone Adaptive offers and dispatch use the same price, ignoring client overrides',()=>{
+  for(const automatic of [false,true])for(const web of [false,true]){
+    const quote=phoneOptions(old,roster,'Atlas',automatic)
+    assert.equal(quote.format,'adaptive')
+    const shown=quote.budgets[2]
+    assert.equal(shown.minutes,10)
+    const parsed=parseStart(JSON.stringify({...input,web,format:'adaptive',ceiling:99}),quote)
+    assert.equal(parsed?.ceiling,shown.requests+Number(web))
+    assert.equal(parsed?.ceiling,14+Number(web)+Number(automatic))
+  }
 })
 
 test('phone focus selection accepts only the built-in styles',()=>{
@@ -220,6 +232,33 @@ test('desktop offers are read-only by default and revocable while away',async()=
   } finally {tab.stop()}
 })
 
+test('a running meeting shared read-only in the Start tab has the desktop status from its first update',async()=>{
+  // The chair has answered and the fact check has not begun. Only the desktop knows the meeting is still running.
+  const answered=restore({people:['claude','codex'],messages:[{by:'you',text:'Which day suits the book swap?',at:1},
+    {by:'chair',chairName:'Atlas',at:2,outcome:'decided',summary:true,text:'Recommendation — Choose Saturday.\nNext action — Reserve the room.'}]},['claude','codex'])
+  for(const [activity,status,shown] of [['running','Discussing','running'],['checking','Checking facts','running'],['idle','Done','idle']] as const){
+    let url!:URL
+    let close!:()=>void
+    const plugin=await mountWorker({default(orca){
+      close=mobileController(orca,async args=>{
+        if(args[1]==='show') return {tab:{worktreeId:'sample'}}
+        url=new URL(args[args.indexOf('--url')+1])
+        return {browserPageId:'mine'}
+      },async()=>roster)
+    }},{host:mockHost({storage:{'meeting-v1':answered}})})
+    try{
+      await plugin.request('room.phone',{action:'enable'})
+      const phone=await connect(url)
+      await phone.read()
+      await plugin.request('room.mobile',{action:'offer',firstAt:1,participate:false,manage:false,activity},{panel:'roundtable'})
+      await phone.read()
+      assert.equal((await phone.post('rejoin',1,'rejoin')).status,204)
+      const first=await phone.read()
+      assert.deepEqual([first.status,first.activity,first.editor],[status,shown,undefined])
+    } finally {close();await plugin.deactivate()}
+  }
+})
+
 test('two simultaneous Start taps cannot launch two meetings',async()=>{
   let release!:()=>void,started=0
   const pending=new Promise<void>(resolve=>{release=resolve})
@@ -353,6 +392,30 @@ test('reconnecting while a claimed reply is saving preserves one delivery and on
     assert.equal((await next.post('message',2,'Any objections?',id)).status,204)
     assert.equal(deliveries().length,1)
   } finally {close();await plugin.deactivate()}
+})
+
+test('phone startup only writes a changed launcher address, never the meeting or ticket',async()=>{
+  const key='phone-launcher-v1'
+  const config={workspace:'sample',page:'mine',url:'http://127.0.0.1:4000/'}
+  const host=mockHost({storage:{'meeting-v1':old,[key]:config}})
+  let close!:()=>void
+  const writes:string[]=[]
+  let url=config.url
+  const plugin=await mountWorker({default(orca){
+    orca.storage.onDidChange(({key})=>{writes.push(key)})
+    close=phoneLauncher(orca,async args=>args[1]==='list'?{tabs:[{browserPageId:'mine',url:config.url}]}:{},
+      async()=>old,async()=>roster,async()=>({url:url+'#transient',stop(){},connected:()=>true}))
+  }},{host})
+  try{
+    // An enable on an already enabled launcher waits for startup in its queue.
+    assert.ok((await plugin.request('room.phone',{action:'enable'})).ready)
+    assert.deepEqual(writes,[])
+    url='http://127.0.0.1:4001/'
+    assert.ok((await plugin.request('room.phone',{action:'reopen'})).ready)
+    assert.deepEqual(writes,[key])
+    assert.deepEqual(host.data().storage[key],{...config,url})
+    assert.deepEqual(host.data().storage['meeting-v1'],old)
+  }finally{close();await plugin.deactivate()}
 })
 
 test('persistent phone setup is opt-in, reuses its own workspace tab and revokes unclaimed starts',async()=>{

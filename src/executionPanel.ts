@@ -1,31 +1,43 @@
-import { destination, draftProblem, instruction, type Review, type Receipt, type Version } from './execution.ts'
+import { sourceTitle } from './atlasView.ts'
+import { destination, draftProblem, editedMark, sendPlan, instruction, type Review, type Receipt, type Version } from './execution.ts'
+import { checkScope } from './releaseCheck.ts'
 import { title } from './brief.ts'
 import type { Room } from './meeting.ts'
-import { meetingState, pendingQuestion, statusHints, type MeetingState } from './outcomes.ts'
+import { meetingState, pendingQuestion, type MeetingState } from './outcomes.ts'
+import type { Status } from './status.ts'
 
 const el=(id:string)=>document.getElementById(id)!
 const button=(id:string)=>el(id) as HTMLButtonElement
 const select=(id:string)=>el(id) as HTMLSelectElement
 
-export function showStatus(room:Room,state:MeetingState,busy:boolean){
+export function showStatus(room:Room,state:MeetingState,busy:boolean,status:Status){
   const question=pendingQuestion(room)
-  const text=state!=='waiting'?statusHints[state]:question?'Your input needed · '+question:
-    'No question was recorded. This status only flags a need for input.'
+  const chip=el('meetingStatus')
+  chip.hidden=!room.messages.length
+  // A screen reader announces the chip when its text changes, so unchanged text is left alone.
+  if(chip.textContent!==status) chip.dataset.status=chip.textContent=status
+  const asked=status==='Needs you' && state==='waiting'
   for(const name of ['meeting','plan']){
-    const field=select(name+'Status')
-    field.value=state
-    field.disabled=busy || !room.messages.length
-    field.parentElement!.dataset.state=state
-    field.title=statusHints[state]
     const hint=el(name+'Hint')
+    const text=question?'Your input needed · '+question:asked?'The chair needs your input. Check the latest reply.':''
+    hint.parentElement!.hidden=!room.messages.length || busy || (!text && !(name==='meeting' && state==='ready'))
+    hint.hidden=!text
     if(hint.textContent!==text) hint.textContent=text
     hint.classList.toggle('question',!!question)
     hint.title=question
   }
-  el('meetingState').hidden=!room.messages.length || busy
   button('planQuestion').hidden=button('chatQuestion').hidden=!question || busy
   button('chatExecute').hidden=state!=='ready'
-  button('planExecute').disabled=busy || !room.messages.length || state==='archived'
+  // Open evidence closes review before it can be opened. The reason is the one the plan check gives.
+  const guarded=!!(room.pageReview || room.factCheck || room.adaptive || room.review || checkScope(room)?.official)
+  const reason=!busy && guarded?sendPlan(room).problem ?? '':''
+  const held=!!reason
+  const review=button('planExecute'),note=el('planExecuteNote')
+  review.disabled=busy || !room.messages.length || state==='archived' || held
+  if(note.textContent!==reason) note.textContent=reason
+  note.hidden=!reason
+  if(reason) review.setAttribute('aria-describedby','planExecuteNote')
+  else review.removeAttribute('aria-describedby')
 }
 
 type Hooks={
@@ -34,6 +46,8 @@ type Hooks={
   problem:()=>string
   saved:()=>Promise<boolean>
   mark:()=>Promise<boolean>
+  // A send was started and its approval is still open.
+  pending:(value:boolean)=>void
 }
 
 export function executionPanel(hooks:Hooks){
@@ -62,6 +76,9 @@ export function executionPanel(hooks:Hooks){
     const issue=hooks.problem() || (stale()?changed:'') || draftProblem(draft.value)
     const reason=issue || (!project.value?'Choose a local Git workspace.':!target?
       (review.targets?.some(t=>t.workspace===project.value && !t.busy)?'Choose a receiving chat.':'All chats here are busy. Wait and refresh.'):'')
+    const edited=!!review.ticket && draft.value!==review.draft
+    el('execEdited').hidden=!edited
+    el('execEdited').textContent=edited?'Edited by you. The plan is sent with this note: “'+editedMark+'”':''
     approve.disabled=!!reason
     send.disabled=busy || !review.ticket || !!reason || !approve.checked || identity()!==consent
     feedback(reason || 'Sending can start work and use the chat’s permissions and quota.',issue?'warning':'')
@@ -86,6 +103,9 @@ export function executionPanel(hooks:Hooks){
   approve.onchange=()=>{consent=approve.checked?identity():'';validate()}
   function fields(enabled:boolean){
     draft.readOnly=!enabled
+    draft.setAttribute('aria-label',enabled?'Editable plan':'Plan to send')
+    if(!enabled)el('execEdited').hidden=true
+    if(!enabled)el('execEvidence').replaceChildren()
     el('recipientFields').hidden=el('execApproval').hidden=send.hidden=!enabled
     send.disabled=true
     approve.checked=false
@@ -93,6 +113,7 @@ export function executionPanel(hooks:Hooks){
     if(!enabled) review={draft:''}
   }
   function finish(receipt:Receipt){
+    hooks.pending(false)
     fields(false)
     el('executeHeading').textContent='Delivery record'
     el('executeScope').textContent=title(original)
@@ -101,10 +122,11 @@ export function executionPanel(hooks:Hooks){
     const accepted=receipt.state==='sent'
     feedback((accepted?'Sent · Orca accepted the request. Check the chat for progress.':
       'Delivery unconfirmed. Check the chat before taking further action. Sending this plan again is locked.')+
-      '\n'+receipt.destination+'\n'+new Date(receipt.time).toLocaleString()+
+      (receipt.edited?'\nEdited by you before sending.':'')+'\n'+receipt.destination+'\n'+new Date(receipt.time).toLocaleString()+
       (receipt.requestId?'\nReceipt · '+receipt.requestId:''),accepted?'sent':'warning')
   }
   function failed(text:string){
+    hooks.pending(false)
     fields(false)
     reload.hidden=false
     feedback(text,'warning')
@@ -125,7 +147,36 @@ export function executionPanel(hooks:Hooks){
       if(current!==generation || !dialog.open) return
       if(stale()) return failed(changed)
       if(data.receipt) return finish(data.receipt)
-      if(!refresh || !draft.value) draft.value=data.draft
+      draft.value=data.draft
+      const evidence=el('execEvidence')
+      if(data.sources?.length){
+        const label=document.createElement('strong')
+        label.textContent='Sources'
+        evidence.append(label)
+        for(const link of new Set<string>(data.sources)){
+          const url=new URL(link)
+          if(url.protocol!=='https:' || url.username || url.password || url.port)continue
+          const source=document.createElement('button')
+          source.type='button'
+          source.className='source'
+          source.title=url.href
+          source.textContent=sourceTitle(link,new Map(data.titles??[]))
+          source.onclick=()=>{void orca.shell?.openExternal(link)}
+          if(!orca.shell)source.textContent+=' ('+link+')'
+          evidence.append(' ',source)
+        }
+      }
+      if(data.omitted?.length){
+        const details=document.createElement('details'),summary=document.createElement('summary')
+        summary.textContent='Left out of the plan'
+        details.append(summary)
+        for(const row of data.omitted){
+          const p=document.createElement('p')
+          p.textContent=row
+          details.append(p)
+        }
+        evidence.append(details)
+      }
       draft.rows=Math.max(9,Math.min(18,draft.value.split('\n').length+2))
       el('execMessage').hidden=!draft.value
       mark.hidden=['ready','archived'].includes(meetingState(original))
@@ -135,6 +186,7 @@ export function executionPanel(hooks:Hooks){
       if(data.problem || !data.ticket) return failed(data.problem || changed)
       review=data
       fields(true)
+      hooks.pending(true)
       project.replaceChildren(new Option('Choose a workspace…',''))
       const seen=new Set<string>()
       for(const t of review.targets??[]) if(!seen.has(t.workspace)){
@@ -164,6 +216,7 @@ export function executionPanel(hooks:Hooks){
   // The native close event is queued. A second review can already be open.
   dialog.onclose=()=>{
     if(dialog.open) return
+    hooks.pending(false)
     generation++
     draft.value=''
     fields(false)
@@ -186,8 +239,9 @@ export function executionPanel(hooks:Hooks){
     if(!event.isTrusted || busy || send.disabled) return
     validate()
     if(send.disabled || !review.ticket || !selected()) return
-    const confirmation={ticket:review.ticket,target:chat.value,draft:draft.value,approved:true}
+    const confirmation={ticket:review.ticket,target:chat.value,draft:draft.value,approved:true,...(draft.value!==review.draft?{edited:true}:{})}
     lock(true)
+    hooks.pending(false)
     feedback('Checking destination and sending…')
     try{
       const result=await orca.plugin.request('room.executionSend',confirmation,{timeoutMs:30000})

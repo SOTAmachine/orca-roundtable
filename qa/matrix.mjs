@@ -1,7 +1,7 @@
 // Exercise the production orchestration with scripted replies and synthetic rooms.
 import assert from 'node:assert/strict'
 import { discuss, restore, makePrompt, chairDiscussion, capacity, transcript, addressed, retryTargets } from '../src/meeting.ts'
-import { ids, maxPrompt, freeDeepSeek, apiIds, textAdvisor, needsFull } from '../src/protocol.ts'
+import { chairRoom, ids, maxPrompt, promptLimit, freeDeepSeek, apiIds, textAdvisor, needsFull } from '../src/protocol.ts'
 import { mentionOptions } from '../src/mentions.ts'
 import { handoff, brief } from '../src/brief.ts'
 import { decisionReference } from '../src/archives.ts'
@@ -62,7 +62,7 @@ async function capacityAndContext() {
           bad('lost latest human', key)
         if (!s.includes('LAST'))
           bad('lost latest reply', key)
-        if (s.length > 8400)
+        if (s.length > chairRoom)
           bad('large chair input', key)
         const prompt = makePrompt('claude', messages, false, false, [...ids], 'web', { url: 'https://example.org', text: body.repeat(12) }, false, {}, undefined, undefined, 'all', body)
         if (prompt.length > maxPrompt)
@@ -86,11 +86,12 @@ async function interleavedDebate() {
           const ac = new AbortController()
           // Check fixtures outside the callbacks. The engine catches provider
           // exceptions and cancelled requests can discard their results.
-          const prompts = [], reviews = []
+          const prompts = [], seats = [], reviews = []
           let requests = 0
           await discuss(room, { summary: false, full: true, people, chair, debate: true, project: '"'.repeat(1800), page: { url: 'https://example.org/', text: '\\'.repeat(4500) } }, ac.signal, async (turn) => {
             const index = people.indexOf(turn.agent)
             const challenge = prompts.push(turn.prompt) > width
+            seats.push(turn.agent)
             await new Promise(r => setTimeout(r, (index * (debounce + 1) + debounce) % 6))
             if (++requests === (cancel === 1 ? 1 : cancel === 2 ? width + 1 : -1))
               ac.abort()
@@ -106,16 +107,16 @@ async function interleavedDebate() {
             return { name: 'Atlas', text: '[[settled]] Chosen' }
           })
           for(const [index,prompt] of prompts.entries()){
-            assert.ok(prompt.includes('OPENING') && prompt.length <= maxPrompt)
+            assert.ok(prompt.includes('OPENING') && prompt.length <= promptLimit(seats[index]))
             assert.equal(prompt.includes('TEST_REPLY'),index>=width)
           }
           for(const {discussion,expected} of reviews){
-            assert.ok(discussion.length<=8400)
+            assert.ok(discussion.length<=chairRoom)
             const lines=discussion.split('\n').map(x=>JSON.parse(x))
             assert.equal(lines.length,expected)
             assert.ok(lines.slice(1).every(x=>x.message.includes('TEST_REPLY')))
           }
-          // With one opening, a challenge would ask an advisor to debate itself.
+          // One opening has nobody to review it. The chair still answers from it.
           const openings=people.filter((_,i)=>!(fail===1 && i%3===0 || fail===2 && i%3===1)).length
           const challenges=cancel!==1 && openings>1 ? openings : 0
           assert.equal(prompts.length,width+challenges)
@@ -127,7 +128,8 @@ async function interleavedDebate() {
               assert.equal(room.messages.length, 1)
           }
           else
-            assert.equal(reviews.length, openings>1 ? 1 : 0)
+            assert.equal(reviews.length, openings ? 1 : 0)
+          assert.equal(room.messages.filter(m => m.alone).length, openings===1 && cancel!==1 ? 1 : 0)
           assert.ok(!room.messages.some((m, i) => m.replyTo >= i))
           assert.ok(!room.messages.some(m => m.error && m.text !== 'offline'))
           count++
@@ -179,7 +181,8 @@ async function providerRoutes() {
   for (const agent of ids) {
     const routes = apiIds.includes(agent) ? ['direct', 'linked'] : agent === 'opencode' ? ['direct', 'free'] : ['direct']
     for (const route of routes)
-      for (const access of ['chat', 'web', 'full']) {
+      for (const selection of ['chat', 'web', 'full', 'full with Chat only']) {
+        const access = selection === 'full with Chat only' ? 'chat' : selection
         const people = [agent, agent === 'codex' ? 'claude' : 'codex']
         const models = route === 'free' ? { opencode: freeDeepSeek } : {}
         const linked = route === 'linked'
@@ -187,14 +190,14 @@ async function providerRoutes() {
         const visual = access !== 'chat' && !linked && !textAdvisor(agent)
         const handle = mentionOptions('@', 1, 1, people, models, 2000).find(row => row.id === agent).insert
         const text = handle + 'Review this proposal'
-        const room = restore({ people, models, web: access === 'web', messages: [{ by: 'you', text }], notes: 'PRIVATE_NOTES' }, people)
+        const room = restore({ people, models, web: access !== 'chat', messages: [{ by: 'you', text }], notes: 'PRIVATE_NOTES' }, people)
         const page = { url: 'https://example.org/', text: 'PUBLIC_EXCERPT', capture: 'sample-images' }
-        const job = { people, summary: false, full: access === 'full', viaOpenCode: linked ? [agent] : [], page }
+        const job = { people, summary: false, full: selection.startsWith('full'), viaOpenCode: linked ? [agent] : [], page }
         const calls = []
         async function run(options, answer) {
           await discuss(room, options, new AbortController().signal, async (turn) => { calls.push(turn); return answer; }, () => { })
         }
-        const label = [agent, route, access].join(' ')
+        const label = [agent, route, selection].join(' ')
         await run(job, { error: 'offline' })
         assert.equal(calls.length, blocked ? 0 : 1, label)
         if (!blocked) {

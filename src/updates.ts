@@ -2,8 +2,8 @@ import { execFile } from 'node:child_process'
 import { isAbsolute, join } from 'node:path'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { installedVersion as installed, type UpdateInfo } from './protocol.ts'
+import { communityCatalog, nexusRepo } from './research.ts'
 
-const catalog='https://raw.githubusercontent.com/stablyai/orca-community-plugins/main/orca-catalog.json'
 const plugin='sotamachine.roundtable'
 const day=86_400_000
 const key='catalog-update-v1'
@@ -29,23 +29,40 @@ export function offeredRelease(data:unknown,installed:string,host?:string){
   return latest===installed?undefined:latest
 }
 
-export async function publicCatalog(){
-  // Only a fixed public URL. No identity, meeting data or auth headers.
-  const response=await fetch(catalog,{redirect:'error',credentials:'omit',signal:AbortSignal.timeout(7000)})
-  if(!response.ok || !response.body) throw Error('Catalog unavailable')
+export function publicCatalog(){
+  return readPublicMetadata('catalog',AbortSignal.timeout(7000))
+}
+
+// Only fixed, anonymous reads. Never follow a URL from the panel,
+// a provider response, a redirect or the returned metadata.
+export async function readPublicMetadata(kind:'catalog'|'release',signal:AbortSignal,request:typeof fetch=fetch):Promise<unknown>{
+  const url=kind==='catalog'?communityCatalog:'https://api.github.com/repos/'+nexusRepo+'/releases/latest'
+  const limit=kind==='catalog'?12*1024*1024:256*1024
+  return boundedMetadata(url,signal,request,limit)
+}
+export async function boundedMetadata(url:string,signal:AbortSignal,request:typeof fetch,limit:number):Promise<unknown>{
+  signal.throwIfAborted()
+  const response=await request(url,{method:'GET',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal})
+  if(!response.ok || !response.body || response.redirected || (response.url && response.url!==url) ||
+      Number(response.headers.get('content-length'))>limit){
+    void response.body?.cancel().catch(()=>{})
+    throw Error('Public metadata unavailable')
+  }
   const chunks:Buffer[]=[]
   let size=0
   const reader=response.body.getReader()
   for(;;){
+    signal.throwIfAborted()
     const {done,value:chunk}=await reader.read()
     if(done) break
     size+=chunk.length
-    if(size>12*1024*1024){
-      await reader.cancel()
-      throw Error('Catalog too large')
+    if(size>limit){
+      void reader.cancel().catch(()=>{})
+      throw Error('Public metadata too large')
     }
     chunks.push(Buffer.from(chunk))
   }
+  signal.throwIfAborted()
   return JSON.parse(Buffer.concat(chunks).toString('utf8'))
 }
 

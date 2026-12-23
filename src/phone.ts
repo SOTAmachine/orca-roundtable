@@ -3,18 +3,23 @@ import { chatName, ids, needsFull, selectable, validModel, freeDeepSeek, type Ag
 import { configuredChair, listChairs, local, LocalCommandError } from './chair.ts'
 import type { Room } from './meeting.ts'
 import { defaultFocus, isFocusMode } from './focus.ts'
+import { adaptiveBounds } from './adaptive.ts'
 
-export function phoneOptions(room:Room,roster:Roster,chair?:string) {
+export function phoneOptions(room:Room,roster:Roster,chair?:string,automatic=room.autoChair) {
   const models={...room.models,opencode:freeDeepSeek}
   const people = ids.filter(id=>selectable(roster.states[id]) && !needsFull(id,models[id]) &&
     !roster.viaOpenCode?.some(other=>other===id) && (id!=='opencode' || roster.freeDeepSeekListed))
   const previous = people.filter(id=>room.people.includes(id))
   const defaults = previous.length>=2 ? previous : people.slice(0,2)
-  return {chair,format:room.format ?? 'debate',web:room.web,focus:defaultFocus,
+  const budgets=Array.from({length:people.length+1},(_,n)=>{
+    const b=adaptiveBounds(n,{positions:true,chair:!!chair && automatic})
+    return {requests:b.requests,minutes:b.ms/60000}
+  })
+  return {chair,format:room.format==='chat'?'chat' as const:room.length==='fixed'?'debate' as const:'adaptive' as const,web:room.web,focus:defaultFocus,budgets,
     people:people.map(id=>({id,name:chatName(id,models,people),selected:defaults.includes(id)}))}
 }
 
-export type Options = ReturnType<typeof phoneOptions>
+export type Options = Omit<ReturnType<typeof phoneOptions>,'budgets'> & {budgets?:{requests:number;minutes:number}[]}
 export type PhoneCatalog=(agent:Agent,signal:AbortSignal)=>Promise<Catalog>
 export function offeredModels(agent:Agent,catalog:Catalog) {
   const models=catalog.models.filter(m=>validModel(m.id) && !!m.id && !needsFull(agent,m.id))
@@ -30,7 +35,7 @@ export function parseStart(body:string,options:Options,offered=new Map<Agent,Set
   if (typeof text!=='string' || !text.trim() || text.length>2000 || text.includes('\0') ||
       !Array.isArray(people) || people.length<2 || people.length>ids.length || new Set(people).size!==people.length ||
       !people.every(id=>options.people.some(item=>item.id===id)) || typeof web!=='boolean' ||
-      (format!=='chat' && format!=='debate')) return
+      (format!=='chat' && format!=='debate' && !(format==='adaptive' && options.budgets?.[people.length]))) return
   const models:Partial<Models>={}
   // The browser can select only models previously offered for this seat in
   // this tab. It cannot set a manual model ID, a tool mode or tuning flags.
@@ -44,7 +49,8 @@ export function parseStart(body:string,options:Options,offered=new Map<Agent,Set
     }
   }
   if(people.includes('opencode')) models.opencode=freeDeepSeek
-  return {text:text.trim(),people:people as Agent[],format,web,...(focus?{focus}:{}),...(Object.keys(models).length?{models}:{})}
+  const ceiling=format==='adaptive'?options.budgets![people.length].requests+Number(web):undefined
+  return {text:text.trim(),people:people as Agent[],format,web,...(ceiling?{ceiling}:{}),...(focus?{focus}:{}),...(Object.keys(models).length?{models}:{})}
 }
 
 const key = 'phone-launcher-v1'
@@ -89,7 +95,7 @@ export function phoneLauncher(orca:OrcaWorkerApi,call:typeof local,load:()=>Prom
       const listing=chair && await listChairs(signal,call)
       signal.throwIfAborted()
       if(listing?.error) throw Error(listing.error)
-      return phoneOptions(room,accounts,listing?.bots.find(bot=>bot.id===chair?.bot.id)?.name)
+      return phoneOptions(room,accounts,listing?.bots.find(bot=>bot.id===chair?.bot.id)?.name,!!chair?.automatic)
     }
     const initial=await options()
     signal.throwIfAborted()
@@ -140,7 +146,9 @@ export function phoneLauncher(orca:OrcaWorkerApi,call:typeof local,load:()=>Prom
       if(typeof workspace!=='string' || !workspace) throw Error()
       stage='save the Start tab setting'
       const config={workspace,page,url:new URL(next.url).origin+'/'}
-      await orca.storage.set(key,config)
+      // A new connection ticket alone never changes the saved Start tab.
+      if(saved?.workspace!==workspace || saved.page!==page || saved.url!==config.url)
+        await orca.storage.set(key,config)
       saved=config
       choices=[]
       error=undefined

@@ -13,7 +13,7 @@ const button=(id:string)=>el(id) as HTMLButtonElement
 export function toolsPanel(hooks:{
   room:()=>Room
   guardRecording:()=>boolean
-  save:()=>void
+  projectChanged:()=>void
   board:()=>Board
   useBoard:(board:Board)=>string
   notice:(text:string)=>void
@@ -88,7 +88,7 @@ export function toolsPanel(hooks:{
     else{
       if(id) hooks.room().projectId=id
       else delete hooks.room().projectId
-      hooks.save()
+      hooks.projectChanged()
     }
     sync()
     dialog.close()
@@ -177,7 +177,7 @@ export function toolsPanel(hooks:{
       const id=projects.value
       if(!id || !confirmRemoval(button('forgetProject'))) return
       if(await persist({section:'projects',expected:library.projects,value:library.projects.filter(p=>p.id!==id)},message)){
-        if(hooks.room().projectId===id){delete hooks.room().projectId;hooks.save()}
+        if(hooks.room().projectId===id){delete hooks.room().projectId;hooks.projectChanged()}
         if(draftId===id) draftId=undefined
         sync()
         dialog.close()

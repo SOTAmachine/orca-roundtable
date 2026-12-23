@@ -1,111 +1,158 @@
-/* Shared by the Orca panel and the nonce-protected phone page. */
+/* Shared by the Orca panel and the nonce-protected phone page.
+   Inside Orca the page, text, surfaces and borders follow the active Orca theme (--orca-*). The phone page has
+   no theme, so the values after each comma draw it. They are Orca's own default light and dark. One accent, the Nexus cyan, is the only colour that is not
+   a neutral. Amber and green are kept for warnings and for what has been verified. */
 :root {
   color-scheme:light dark;
-  --bg:light-dark(#f3f8fb,#020b13);
-  --surface:light-dark(#fff,#071b29);
-  --bar:light-dark(#fafdff,#04131e);
-  --card:light-dark(#e9f3f8,#0b2739);
-  --ink:light-dark(#102d40,#d7ebf5);
-  --bright:light-dark(#062335,#f0faff);
-  --sub:light-dark(#4b6778,#a7c2d1);
-  --line:light-dark(#c7dbe5,#86b9cf38);
-  --accent:light-dark(#006881,#56e6f3);
-  --on:light-dark(#fff,#03141f);
-  --edge:light-dark(#8abccb,#2d5a70);
-  --wash:light-dark(#e0f5fa,#0b2d40);
-  --warm:light-dark(#974517,#ffb179);
-  --good:light-dark(#0a7157,#65e4b9);
+  --bg:var(--orca-background,light-dark(#fff,#0a0a0a));
+  --ink:var(--orca-foreground,light-dark(#0a0a0a,#fafafa));
+  --surface:var(--orca-card,light-dark(#fff,#171717));
+  --sub:var(--orca-muted-foreground,light-dark(#636363,#a1a1a1));
+  --line:var(--orca-border,light-dark(#e5e5e5,#ffffff17));
+  --bar:var(--bg);
+  --card:color-mix(in srgb,var(--ink) 7%,var(--bg));
+  --bright:color-mix(in srgb,var(--ink) 88%,light-dark(#000,#fff));
+  --edge:color-mix(in srgb,var(--ink) 24%,var(--bg));
+  --accent:light-dark(#0a6375,#78cdd8);
+  --on:light-dark(#fff,#0b1b1e);
+  --wash:color-mix(in srgb,var(--accent) 11%,var(--bg));
+  --warm:light-dark(#8c4710,#efb27c);
+  --good:light-dark(#14664c,#82d4b2);
   --green:var(--good);
-  --rim:light-dark(#08607e,#68e9ff);
-  --action:linear-gradient(165deg,light-dark(#0b7089,#127190),#0a3c55 86%);
-  --haze:light-dark(#c5edfa66,#0b2e4385);
-  --corner:6px;
-  --radius:9px;
-  --depth:0 12px 36px light-dark(#0a30421a,#0005);
+  --corner:8px;
+  --radius:12px;
+  --round:18px;
+  --depth:0 18px 48px -18px light-dark(#10202a40,#000a);
   accent-color:var(--accent);
 }
 /* Older WebKit parses custom properties without validating light-dark(). */
 @supports not (color:light-dark(white,black)) {
   :root {
   color-scheme:dark;
-  --bg:#020b13;
-  --surface:#071b29;
-  --bar:#04131e;
-  --card:#0b2739;
-  --ink:#d7ebf5;
-  --bright:#f0faff;
-  --sub:#a7c2d1;
-  --line:#86b9cf38;
-  --accent:#56e6f3;
-  --on:#03141f;
-  --edge:#2d5a70;
-  --wash:#0b2d40;
-  --warm:#ffb179;
-  --good:#65e4b9;
-  --green:var(--good);
-  --rim:#68e9ff;
-  --action:linear-gradient(165deg,#127190,#0a3c55 86%);
-  --haze:#0b2e4385;
-  --depth:0 12px 36px #0005;
+  --bg:var(--orca-background,#0a0a0a);
+  --ink:var(--orca-foreground,#fafafa);
+  --surface:var(--orca-card,#171717);
+  --sub:var(--orca-muted-foreground,#a1a1a1);
+  --line:var(--orca-border,#ffffff17);
+  --bright:color-mix(in srgb,var(--ink) 88%,#fff);
+  --accent:#78cdd8;
+  --on:#0b1b1e;
+  --warm:#efb27c;
+  --good:#82d4b2;
+  --depth:0 18px 48px -18px #000a;
   }
 }
 :root.dark { color-scheme:dark }
 :root.light { color-scheme:light }
-::selection { background:#125470; color:#e1feff }
-body { background:radial-gradient(ellipse at 48% 0,var(--haze),transparent 75%),var(--bg); color:var(--ink) }
+::selection { background:color-mix(in srgb,var(--accent) 34%,transparent) }
+body { background:var(--bg); color:var(--ink) }
 header { background:var(--bar); border-bottom:1px solid var(--line); position:relative }
-header::before {
-  content:""; position:absolute; inset:0; pointer-events:none;
-  background:radial-gradient(circle, light-dark(#11789c26,#509bcb36) .8px,transparent 1px) 50% 0/14px 14px;
-  mask-image:linear-gradient(100deg,transparent 10%,#0009 58%,transparent 95%);
-}
-.brand { color:var(--bright); letter-spacing:-.035em; font-weight:700 }
+.brand { color:var(--bright); letter-spacing:-.02em; font-weight:650 }
 .brand svg { color:var(--accent) }
 button,select { border-radius:var(--corner) }
-button.primary,#new,#startMeeting,#confirmEnd,#returnBar #rejoin {
-  background:var(--action); border:1px solid var(--rim); color:#e1feff; font-weight:600;
-  border-radius:var(--corner); box-shadow:inset 0 1px 0 #ffffff14;
+button.primary,#startMeeting,#confirmEnd,#returnBar #rejoin {
+  background:var(--accent); border:0; color:var(--on); font-weight:600; border-radius:var(--corner)
 }
-button.primary:enabled:hover,#new:enabled:hover,#startMeeting:enabled:hover,#returnBar #rejoin:hover {
-  background:var(--action); color:white; filter:brightness(1.12)
+button.primary:enabled:hover,#startMeeting:enabled:hover,#returnBar #rejoin:hover {
+  background:color-mix(in srgb,var(--accent) 88%,var(--ink)); color:var(--on)
 }
 button.primary:disabled,#startMeeting:disabled {
-  opacity:1; background:var(--card); color:var(--sub); border-color:var(--line); box-shadow:none
+  opacity:1; background:var(--card); color:var(--sub)
 }
 :focus-visible { outline:2px solid var(--accent); outline-offset:2px }
 input::placeholder,textarea::placeholder { color:var(--sub); opacity:.92 }
 textarea:focus-visible,input[type=text]:focus-visible { border-color:var(--accent); outline:none }
-dialog { color:var(--ink); background:var(--surface); border:1px solid var(--edge); border-radius:var(--radius); box-shadow:var(--depth) }
-dialog::backdrop { background:#010a12ab; backdrop-filter:blur(3px) }
+dialog { color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:16px; box-shadow:var(--depth) }
+dialog::backdrop { background:light-dark(#1e252b59,#000000a6) }
 h1,h2,h3 { color:var(--bright) }
-article.you,article.host {
-  background:var(--wash); border:1px solid var(--edge);
-  border-radius:var(--radius) var(--radius) 2px var(--radius)
-}
-article.chair,.chairSettings,.decision {
-  background:linear-gradient(120deg,var(--wash),var(--surface) 74%);
-  border:1px solid var(--edge); border-radius:var(--radius)
-}
-article.chair { box-shadow:inset 3px 0 var(--accent) }
+/* The host speaks in a soft bubble. Advisors and the chair answer in plain flowing text. */
+article.you,article.host { background:var(--card); border-radius:var(--round) }
+.chairSettings,.decision { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius) }
 .decision .nextStep:not(.missing) {
-  margin-top:12px; padding:10px 11px; border-radius:var(--corner);
-  background:color-mix(in srgb,var(--good) 8%,transparent);
-  border:1px solid color-mix(in srgb,var(--good) 24%,transparent)
+  margin-top:12px; padding:10px 12px; border-radius:var(--corner);
+  background:color-mix(in srgb,var(--good) 9%,transparent)
 }
 .decision .nextStep:not(.missing) :is(h3,h4) { color:var(--good) }
-.chair .chairBadge,.chair .badge {
-  background:color-mix(in srgb,var(--accent) 13%,transparent);
-  color:var(--accent); padding:2px 6px; border-radius:4px;
-  font-size:10px; text-transform:uppercase; font-weight:650; letter-spacing:.075em
-}
+.chair .chairBadge,.chair .badge { color:var(--sub); font-size:12px; font-weight:450 }
 #composer {
-  background:var(--surface); border:1px solid var(--edge); border-radius:var(--radius);
-  box-shadow:0 4px 18px #0001; transition:border-color .15s,box-shadow .15s
+  background:var(--surface); border:1px solid var(--line); border-radius:20px;
+  box-shadow:0 1px 2px light-dark(#10202a0f,#0003),0 10px 28px -16px light-dark(#10202a33,#0009);
+  transition:border-color .15s,box-shadow .15s
 }
-#composer:focus-within {
-  border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 8%,transparent)
-}
+#composer:focus-within { border-color:var(--edge) }
+#send { border-radius:50% }
 #send:enabled { background:var(--accent); color:var(--on); border:none }
 #send:disabled { background:var(--card); color:var(--sub); border:none; opacity:1 }
-#send:enabled:hover { background:var(--accent); color:var(--on); filter:brightness(1.08) }
-@media(prefers-reduced-motion:reduce) { #composer { transition:none } }
+#send:enabled:hover { background:color-mix(in srgb,var(--accent) 88%,var(--ink)); color:var(--on) }
+/* The tabs, the status badge, the message box controls and the answer card look the same on the panel and the phone. */
+nav button { position:relative; color:var(--sub); gap:7px; font-weight:550; border-radius:0 }
+nav button:is(:enabled:hover,[aria-pressed=true]) { background:none; color:var(--ink) }
+nav button[aria-pressed=true]::after { content:''; position:absolute; inset:auto 0 -1px; height:2px; background:var(--accent); border-radius:3px }
+.outcome {
+  --tone:var(--accent);
+  flex:none; position:relative; white-space:nowrap; padding:4px 10px 4px 22px; font-size:11.5px; font-weight:600;
+  border-radius:18px; background:color-mix(in srgb,var(--tone) 9%,transparent);
+  border:1px solid color-mix(in srgb,var(--tone) 21%,transparent); color:var(--tone);
+}
+.outcome::before { content:''; position:absolute; left:9px; top:calc(50% - 3.5px); width:7px; height:7px; border-radius:50%; background:var(--tone) }
+.outcome[data-status=Discussing] { --tone:var(--sub) }
+.outcome[data-status='Needs you'] { --tone:light-dark(#925800,#f0c16e) }
+.outcome[data-status=Done] { --tone:var(--good) }
+.controls label,.chip { border:1px solid var(--line); border-radius:999px; font-weight:500 }
+.target { color:var(--accent) }
+/* Web search as an on or off chip. */
+[data-web=on] { color:var(--ink) }
+[data-web=on] svg { color:var(--accent) }
+[data-web=off] { border-style:dashed }
+.atlasLabel,.briefLabel { font-size:12px; font-weight:600; color:var(--sub) }
+#atlasAnswer,.briefAnswer { margin-top:14px; padding:12px 0 0; border-top:1px solid var(--line) }
+.plainAdvice { white-space:pre-line; margin:0; font-size:17px; line-height:1.4; font-weight:650; color:var(--bright) }
+.plainLabel { margin:3px 0 0; font-size:12px; color:var(--sub) }
+.plainLabel.open { color:var(--warm) }
+.plainRow { margin:10px 0 0; font-size:14px; line-height:1.55; color:var(--ink); overflow-wrap:anywhere; user-select:text }
+.plainWhole,.plainWhole+.plainRow { margin-top:14px }
+.plainRow strong { font-weight:600; color:var(--bright) }
+.plainList { margin:6px 0 0; padding-left:18px; font-size:14px; line-height:1.55 }
+.plainList li+li { margin-top:1px }
+.plainWhole+.plainList { margin-top:3px }
+.plainWhole+.plainList li+li { margin-top:5px }
+.plainWhole+.plainList+.plainRow { margin-top:18px }
+.plainMore { margin:2px 0 0; font-size:12px; color:var(--sub) }
+.atlasDetails,.briefDetails { margin-left:8px; color:var(--ink); text-decoration:underline; text-underline-offset:3px }
+:is(.atlasActions,.briefActions) svg { width:14px; height:14px; transition:transform .14s }
+:is(.atlasActions,.briefActions) [aria-expanded=true] svg { transform:rotate(180deg) }
+:is(.atlasClaims,.atlasOpenAll) h4,:is(.briefStatusMore,.briefPart) h3 { margin:0 0 2px; font-size:14px; font-weight:600; color:var(--bright) }
+.atlasClaims h5,:is(.briefStatusMore,.briefPart) h4 { margin:8px 0 2px; font-size:13px; font-weight:600; color:var(--sub) }
+.claimGroup:is([data-state=contradicted],[data-state=unsupported],[data-state=stale]) :is(h4,h5) { color:var(--warm) }
+.claimGroup[data-state=confirmed] :is(h4,h5) { color:var(--good) }
+:is(.atlasClaims,.atlasOpenAll,.briefStatusMore,.briefPart) ul { margin:0; padding-left:17px }
+:is(.atlasClaims,.atlasOpenAll,.briefStatusMore,.briefPart) li { font-size:14px; line-height:1.5; overflow-wrap:anywhere }
+.atlasClaims li+li,:is(.briefStatusMore,.briefPart) li+li { margin-top:3px }
+.claimMeta { font-size:12px; color:var(--sub) }
+/* The typed-in reveal. Words not yet written keep their place in the document without taking any room. */
+.unwritten,.unwritten * { font-size:0 !important; white-space:nowrap !important }
+.unwritten { opacity:0; padding:0 !important; margin:0 !important; border:0 !important; background:none !important }
+.ink:not(.unwritten) { animation:ink .24s ease-out }
+.ink.tip::after {
+  content:''; position:absolute; width:2px; height:1.1em; margin:.26em 0 0 2px; border-radius:1px;
+  background:var(--accent); opacity:.75
+}
+@keyframes ink { from { opacity:0 } }
+/* Who is writing: a quiet line whose mark breathes. */
+.writer,#writingNow { display:flex; align-items:center; gap:8px; margin:0; color:var(--sub); font-size:13px }
+:is(.writer,#writingNow) svg { width:16px; height:16px; animation:breathe 1.8s ease-in-out infinite }
+@keyframes breathe { 50% { opacity:.35 } }
+@media(prefers-reduced-motion:reduce) {
+  #composer { transition:none }
+  .ink:not(.unwritten),:is(.writer,#writingNow) svg { animation:none }
+}
+
+/* Transcript, evidence and answer blocks share the phone and desktop renderer. */
+.replyTable {display:block;max-width:100%;overflow-x:auto;margin:.55em 0;overscroll-behavior-inline:contain}
+.replyTable table {border-collapse:collapse;width:100%;text-align:left;font:inherit;line-height:1.45}
+.replyTable th,.replyTable td {padding:.42em .65em;min-width:7em;vertical-align:top;border:1px solid color-mix(in srgb,currentColor 20%,transparent);white-space:normal;overflow-wrap:anywhere}
+.replyTable th {background:color-mix(in srgb,currentColor 7%,transparent)}
+.replyList,.atlasChecked ul,.briefChecked ul {margin:.3em 0 .55em;padding-inline-start:1.65em}
+.replyList li {display:list-item;white-space:pre-wrap;overflow-wrap:anywhere}
+ul.replyList {list-style:disc}
+ol.replyList {list-style:decimal}

@@ -1,4 +1,4 @@
-import { freeDeepSeek, names, providerNames, providerOrder, modelDefaults, validModel, type Agent, type Catalog, type Models, type Preferences, type Tuning } from './protocol.ts'
+import { advisorsName, freeDeepSeek, names, providerNames, providerOrder, modelDefaults, validModel, type Agent, type Catalog, type Models, type Preferences, type Tuning } from './protocol.ts'
 
 type Commit = (agent:Agent, model:string|null, settings:Tuning)=>void
 
@@ -128,7 +128,7 @@ export function modelMenu(icon:(id:string)=>SVGSVGElement) {
         if (available.includes(id) || !providerNames[id].toLowerCase().includes(match)) continue
         const b = document.createElement('button')
         b.disabled = true
-        b.append(icon(id),providerNames[id]+' · Set up in People')
+        b.append(icon(id),providerNames[id]+' · Set up in '+advisorsName)
         results.append(b)
         matches++
       }
@@ -150,7 +150,7 @@ export function modelMenu(icon:(id:string)=>SVGSVGElement) {
       const tab = document.createElement('button')
       tab.className = id
       tab.disabled = !available.includes(id)
-      tab.title = providerNames[id]+(tab.disabled ? ' · Connect in People' : '')
+      tab.title = providerNames[id]+(tab.disabled ? ' · Connect in '+advisorsName : '')
       tab.setAttribute('aria-label',tab.disabled ? tab.title : tab.title+' models')
       tab.append(icon(id))
       tab.onclick = ()=>select(id)
